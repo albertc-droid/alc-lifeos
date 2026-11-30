@@ -26,6 +26,7 @@ _Last updated: 2026-11-30 (sixth chat: both phones installed (iPhone PWA via Ver
 - **Not done yet:** coach Edge Function deploy + `ANTHROPIC_API_KEY` secret.
 
 ## Next, in order
+0. **Next chat: Buddy as an assistant** (user's request, 2026-11-30, end of the sixth chat): turn the mascot into an in-app AI assistant you can talk to. Builds on item 3 (the coach Edge Function, not deployed yet) and item 5 (AI provider switch). Settle first, in plain words: whether the user has or wants an Anthropic API key (needed for a Claude-powered Buddy; the user sets it as a Supabase secret themselves), what Buddy may read (journal entries are private: ask before sending them to Claude), and whether Buddy may act (add tasks, goals, journal prompts) with a confirm step. The prompt for that chat is in the sixth chat's last message.
 1. **User: use the journal for a few days** (~~run the journal SQL~~, ~~sync between phones~~ done 2026-11-30): try the guides with tap-tags, the weekly theme and prompt cards; after a week of rated evenings, look at Insights → Patterns. Report what feels off.
 2. **User: set up and install** (code is ready; guide the user click by click, see START-HERE "How to talk to the user"; technical detail in `programs/app.md` → "Install on phones"):
    - ~~GitHub secrets~~ done 2026-11-30; first APK installed. Keyboard fix confirmed on the phone (`apk-6`). **Android recheck:** reinstall from the phone link once the status-bar build is published, scroll Today up and check nothing runs under the clock; test the daily reminder.
