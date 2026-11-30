@@ -79,6 +79,10 @@ export function startSync(): () => void {
     if (event === 'SIGNED_OUT') useSyncStatus.setState({ status: 'signed-out', email: null });
   });
   const appSub = AppState.addEventListener('change', (s) => { if (s === 'active') void syncNow(); });
+  // Web / home-screen app: catch up as soon as the connection comes back.
+  const online = () => void syncNow();
+  const win = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null;
+  win?.addEventListener('online', online);
   const unsubStore = useStore.subscribe((s, prev) => {
     if (COLLECTIONS.some((c) => s[c] !== prev[c])) soon();
   });
@@ -87,6 +91,7 @@ export function startSync(): () => void {
     if (timer) clearTimeout(timer);
     authSub.subscription.unsubscribe();
     appSub.remove();
+    win?.removeEventListener('online', online);
     unsubStore();
   };
 }
