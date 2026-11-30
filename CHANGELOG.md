@@ -6,6 +6,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 
 ## 1.3.1 (2026-11-30)
 - The version number now shows in Settings and in the desktop sidebar, and this change log starts.
+- Buddy replaces the old "L" logo at the top of the desktop sidebar.
 
 ## 1.3.0 (2026-11-30)
 - Journal, inspired by Stoic: tap-tags in the morning (sleep, today's focus) and evening (how the day was, feelings) guides; entries shown as cards; a week strip; "On this day" memories; a weekly theme with a question a day; two prompt cards a day.

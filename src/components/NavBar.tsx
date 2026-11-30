@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { APP_VERSION } from '@/lib/version';
@@ -40,9 +40,8 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       <View style={{ paddingTop: insets.top + 20, paddingLeft: insets.left + 20, paddingBottom: 20, backgroundColor: t.ground }}>
         <Glass radius={22} style={{ width: 232, paddingVertical: 14, paddingHorizontal: 10, gap: 2 }}>
           <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 14 }}>
-            <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
-              <Text style={{ fontFamily: font.serif, fontSize: 16, lineHeight: 20, color: t.onInk }}>L</Text>
-            </View>
+            <Image source={require('../../assets/buddy-mark.png')} style={{ width: 32, height: 32, marginVertical: -3 }}
+              accessibilityIgnoresInvertColors accessible={false} />
             <Text style={[type.bodyMedium, { fontFamily: font.sansSemi, fontSize: 15, color: t.ink }]}>LifeOS</Text>
           </View>
           <View accessibilityRole="tablist" style={{ gap: 2 }}>

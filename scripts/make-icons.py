@@ -100,3 +100,6 @@ save(icon(48, 1.15, INK), "assets/favicon.png", rgb=True)  # a touch bigger so t
 save(icon(1024, 0.78, CLEAR), "assets/android-icon-foreground.png")
 save(Image.new("RGBA", (1024, 1024), INK), "assets/android-icon-background.png")
 save(icon(1024, 0.78, CLEAR, mono=True), "assets/android-icon-monochrome.png")
+
+# In-app mark (desktop sidebar): Buddy on transparent, drawn at 3× for sharp screens.
+save(icon(192, 1.2, CLEAR), "assets/buddy-mark.png")
