@@ -36,5 +36,6 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 ## Known gaps / next
 - **Android:** glass is a near-solid surface. Real blur needs `expo-blur` `BlurView` with `blurMethod="dimezisBlurViewSdk31Plus"` and `blurTarget` = ref of a `BlurTargetView` wrapping the screen content behind the bar (SDK 58 API). Not wired because it can't be verified without a device.
 - **iOS:** checked in Expo Go on the user's iPhone (2026-11-30): tab bar, + button, sheets over the backdrop, Reduce Transparency fallback and evening mode all looked good; no changes.
+- **Status bar on phones:** apps draw edge to edge, so `Screen` lays a `t.ground` strip of height `insets.top` over the top of the scroll view; content scrolls under it, not under the clock.
 - **iPhone home-screen web app (PWA):** glass is the CSS blur version, as on web. The status bar uses `apple-mobile-web-app-status-bar-style: default` and takes `theme-color`, which the root layout keeps on `t.ground` (white, `#0C0C0D` in dark and evening). Not yet seen on the phone.
 - No haptics or press animations on the glass yet.
