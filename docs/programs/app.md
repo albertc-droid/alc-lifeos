@@ -1,6 +1,9 @@
 # Program: the LifeOS app (Expo)
 
-_State as of 2026-11-30 (v1.4.0: … + Journal + Stoic ideas + version numbers + **Buddy, the in-app assistant**). Repo: github.com/albertc-droid/alc-lifeos._
+_State as of 2026-12-01 (v1.4.2, renamed "Buddy: a LifeOS"; v1.4.0: … + Journal + Stoic ideas + version numbers + **Buddy, the in-app assistant**). Repo: github.com/albertc-droid/alc-lifeos._
+
+## Name
+The app is **"Buddy: a LifeOS"** (v1.4.2). Full name: Settings eyebrow and footer, desktop sidebar brand and version line, `web.name` in `app.json` (document title), `public/manifest.json` `name`, the Android release title, README. Short name **"Buddy"** where a home screen cuts labels off: `app.json` `name` (Android launcher label, iOS display name), `web.shortName`, manifest `short_name`, `apple-mobile-web-app-title`. Never renamed (changing would break installs, data or links): app id `com.albertcdroid.lifeos`, `slug`/`scheme` `lifeos`, storage keys `lifeos-v1` and `lifeos-buddy-v1`, `LifeOS.apk` (the stable phone link), the repo and Supabase project names. An installed iPhone home-screen app keeps its old label until re-added.
 
 ## Stack
 Expo SDK 58, React Native 0.88, Expo Router (file routes in `src/app`; tabs from `expo-router/js-tabs`), TypeScript, Zustand + AsyncStorage persistence, react-native-svg, expo-notifications, @supabase/supabase-js, **expo-font + @expo-google-fonts/newsreader + @expo-google-fonts/inter (per-weight imports), expo-glass-effect, expo-blur (installed, not yet used)**, expo-system-ui (standalone Android builds follow system dark mode), workbox-cli (dev; PWA service worker). Path alias `@/*` → `src/*`. Pure lib files import siblings with `.ts` extensions so Node can run the tests (`allowImportingTsExtensions`).

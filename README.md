@@ -1,4 +1,4 @@
-# LifeOS
+# Buddy: a LifeOS
 
 Your personal operating system for growth, tasks, goals and work. One codebase, three apps: **website, iPhone, Android** (Expo SDK 58 + Expo Router).
 

@@ -1,4 +1,4 @@
-// Service worker for the home-screen web app: precaches the whole web export so LifeOS opens offline.
+// Service worker for the home-screen web app: precaches the whole web export so Buddy opens offline.
 // Generated into dist/sw.js by `npm run build:web` (after `expo export`). Registered in src/lib/pwa.ts.
 module.exports = {
   globDirectory: 'dist/',

@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "LifeOS",
-  "short_name": "LifeOS",
+  "name": "Buddy: a LifeOS",
+  "short_name": "Buddy",
   "description": "Tasks, goals, habits, journal and a weekly review.",
   "start_url": "/",
   "scope": "/",
