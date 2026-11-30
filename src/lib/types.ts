@@ -109,6 +109,8 @@ export interface Entry extends Base {
   date: string;
   createdAt: number;
   kind: EntryKind;
+  /** Card title when it isn't the kind's own, e.g. "on time. · Day 3" for a weekly-theme entry */
+  title?: string | null;
   /** Free writing: the prompt shown when it was written (if any) */
   prompt?: string | null;
   /** Free writing and quote reflections */

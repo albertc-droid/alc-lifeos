@@ -20,7 +20,7 @@ const TITLES: Record<EntryKind, string> = { free: 'Write', morning: 'Morning', e
  */
 export default function EntryEditor() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ id?: string; kind?: EntryKind; date?: string; quote?: string; by?: string }>();
+  const params = useLocalSearchParams<{ id?: string; kind?: EntryKind; date?: string; quote?: string; by?: string; prompt?: string; title?: string }>();
   const { day } = useJournalDay();
   const existing = useStore((s) => (params.id ? s.entries[params.id] : undefined));
   const { upsert, remove } = useStore.getState();
@@ -32,13 +32,16 @@ export default function EntryEditor() {
     const date = existing?.date ?? params.date ?? day;
     return {
       id, kind, date, createdAt: existing?.createdAt ?? Date.now(),
+      // A prompt chosen on the Journal page (weekly theme, prompt card) stays fixed.
+      title: existing?.title ?? params.title ?? null,
+      fixedPrompt: !!(existing ? existing.title || (existing.prompt && params.prompt) : params.prompt),
       quote: kind === 'quote' ? existing?.quote ?? (params.quote ? { text: params.quote, by: params.by ?? '' } : pickQuote(date)) : null,
     };
   });
   const guide = base.kind === 'morning' || base.kind === 'evening' ? GUIDES[base.kind] : null;
 
   const [promptOffset, setPromptOffset] = useState(0);
-  const [prompt, setPrompt] = useState<string | null>(base.kind === 'free' ? existing?.prompt ?? pickPrompt(base.id) : null);
+  const [prompt, setPrompt] = useState<string | null>(base.kind === 'free' ? existing?.prompt ?? params.prompt ?? pickPrompt(base.id) : null);
   const [body, setBody] = useState(existing?.body ?? '');
   const [answers, setAnswers] = useState<{ q: string; a: string }[]>(
     existing?.answers ?? guide?.questions.map((x) => ({ q: x.q, a: '' })) ?? [],
@@ -56,7 +59,7 @@ export default function EntryEditor() {
 
   type Next = { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null; sleep?: number | null; focus?: string[]; feelings?: string[] };
   const build = (next: Next): Entry => ({
-    id: base.id, date: base.date, createdAt: base.createdAt, updatedAt: Date.now(), kind: base.kind, deleted: false,
+    id: base.id, date: base.date, createdAt: base.createdAt, updatedAt: Date.now(), kind: base.kind, deleted: false, title: base.title,
     prompt: next.prompt !== undefined ? next.prompt : prompt,
     body: next.body !== undefined ? next.body : body,
     answers: guide ? (next.answers ?? answers) : undefined,
@@ -132,11 +135,11 @@ export default function EntryEditor() {
   const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
   return (
-    <Screen eyebrow={`${fmtLong(base.date)} · ${time}`} title={TITLES[base.kind]} back>
+    <Screen eyebrow={`${fmtLong(base.date)} · ${time}`} title={base.title ?? TITLES[base.kind]} back>
       {base.kind === 'free' ? (
         <View style={{ gap: 10 }}>
           {prompt ? <T v="quote" c="ink2">{prompt}</T> : null}
-          {!body.trim() ? (
+          {!body.trim() && !base.fixedPrompt ? (
             <Row>
               <Btn small kind="quiet" icon="refresh" label="Another prompt" onPress={() => {
                 const o = promptOffset + 1; setPromptOffset(o); setPrompt(pickPrompt(base.id, o));

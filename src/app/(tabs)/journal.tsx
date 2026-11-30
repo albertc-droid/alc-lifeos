@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Btn, Empty, Field, Muted, Row, Screen, Section, T, Tag } from '@/components/ui';
 import { addDays, dayInitial, fmtDay, fmtLong, toDate, weekStart } from '@/lib/dates';
 import {
-  checkInWritten, entryText, groupDays, isEmptyEntry, journalStreak, KIND_LABEL, memoryDay, pickQuote, SLEEP, weekDays, type Day,
+  checkInWritten, entryText, groupDays, isEmptyEntry, journalStreak, KIND_LABEL, memoryDay, pickQuote, promptCards, SLEEP, themeToday, weekDays, type Day,
 } from '@/lib/journal';
 import { MOODS } from '@/lib/labels';
 import { weekStats } from '@/lib/stats';
@@ -53,6 +54,8 @@ export default function JournalTab() {
       <WeekStrip today={day} written={allDays} picked={picked} onPick={(d) => setPicked((p) => (p === d ? null : d))} />
       <WriteButtons day={day} entries={entries} />
       {memory ? <MemoryCard memory={memory} day={days.find((d) => d.date === memory.date)} onOpen={() => setPicked(memory.date)} /> : null}
+      <ThemeCard day={day} entries={entries} />
+      <PromptCards day={day} entries={entries} />
       {!wide ? side : null}
       <Section label="Entries" gap={14}>
         <Field value={q} onChangeText={(v) => { setQ(v); setShown(PAGE_DAYS); }} placeholder="Search your journal" accessibilityLabel="Search your journal" />
@@ -129,9 +132,56 @@ function WeekCard({ date }: { date: string }) {
   return (
     <Section label="Weekly review" meta={reflected ? 'Reflected ✓' : isSunday ? 'It’s Sunday' : undefined} gap={8}>
       <Muted>This week so far: {bits}.</Muted>
-      <View style={{ alignItems: 'flex-start' }}>
+      <Row wrap>
         <Btn small kind={isSunday && !reflected ? 'primary' : 'ghost'} icon="compass-outline" label="Open weekly review" onPress={() => router.push('/review')} />
+        <Btn small kind="ghost" icon="analytics-outline" label="Insights" a11y="See insights" onPress={() => router.push('/insights')} />
+      </Row>
+    </Section>
+  );
+}
+
+/** This week's theme (like Stoic): one question a day, Monday = day 1. */
+function ThemeCard({ day, entries }: { day: string; entries: Entry[] }) {
+  const t = useTheme();
+  const { theme, day: n, question } = themeToday(weekStart(day), day);
+  const done = entries.find((e) => e.date === day && e.prompt === question && !isEmptyEntry(e));
+  return (
+    <Section label="Weekly theme" meta={`Day ${n} of 7`} gap={10}>
+      <View style={[cardStyle(t), { gap: 10, alignItems: 'center', paddingVertical: 22 }]}>
+        <T v="title" style={{ textAlign: 'center' }}>{theme.name}</T>
+        <T v="body" c="ink2" style={{ textAlign: 'center', maxWidth: 420 }}>{question}</T>
+        <Btn small kind={done ? 'quiet' : 'ghost'} icon={done ? 'checkmark' : 'create-outline'} label={done ? 'Reflected' : 'Reflect'}
+          a11y={done ? 'Open your reflection' : `Reflect: ${question}`}
+          onPress={() => openEntry(done ? { id: done.id } : { kind: 'free', date: day, prompt: question, title: `${theme.name} · Day ${n}` })} />
       </View>
+    </Section>
+  );
+}
+
+/** Two single-question cards a day, swipe sideways on a phone. */
+function PromptCards({ day, entries }: { day: string; entries: Entry[] }) {
+  const t = useTheme();
+  const wide = useWide();
+  const cards = promptCards(day);
+  const body = cards.map((q) => {
+    const done = entries.find((e) => e.date === day && e.prompt === q && !isEmptyEntry(e));
+    return (
+      <View key={q} style={[cardStyle(t), { width: wide ? undefined : 260, flex: wide ? 1 : undefined, gap: 12, alignItems: 'center', paddingVertical: 20 }]}>
+        <Ionicons name="bulb-outline" size={22} color={t.ember} />
+        <T v="quote" style={{ textAlign: 'center', fontSize: 18, lineHeight: 24, flexGrow: 1 }}>{q}</T>
+        <Btn small kind={done ? 'quiet' : 'ghost'} icon={done ? 'checkmark' : undefined} label={done ? 'Written' : 'Write it out'}
+          a11y={done ? `Open what you wrote: ${q}` : `Write it out: ${q}`}
+          onPress={() => openEntry(done ? { id: done.id } : { kind: 'free', date: day, prompt: q })} />
+      </View>
+    );
+  });
+  return (
+    <Section label="Prompts for today" gap={10}>
+      {wide ? <Row style={{ alignItems: 'stretch', gap: 12 }}>{body}</Row> : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 22 }} style={{ marginRight: -22 }}>
+          {body}
+        </ScrollView>
+      )}
     </Section>
   );
 }
@@ -209,10 +259,10 @@ function EntryCard({ e, areas }: { e: Entry; areas: Area[] }) {
   const tags = !!(e.sleep || focus.length || e.feelings?.length);
   return (
     <Pressable onPress={() => openEntry({ id: e.id })} accessibilityRole="button"
-      accessibilityLabel={`${KIND_LABEL[e.kind]}, ${hhmm(e.createdAt)}: ${entryText(e).slice(0, 80) || (e.feelings ?? []).join(', ')}`}
+      accessibilityLabel={`${e.title ?? KIND_LABEL[e.kind]}, ${hhmm(e.createdAt)}: ${entryText(e).slice(0, 80) || (e.feelings ?? []).join(', ')}`}
       style={({ pressed }) => [cardStyle(t), { gap: 6, opacity: pressed ? 0.85 : 1 }]}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T v="bodyMedium">{KIND_LABEL[e.kind]}</T>
+        <T v="bodyMedium" style={{ flexShrink: 1 }} numberOfLines={1}>{e.title ?? KIND_LABEL[e.kind]}</T>
         <T v="meta" c="mute">{hhmm(e.createdAt)}</T>
       </Row>
       {question ? (
