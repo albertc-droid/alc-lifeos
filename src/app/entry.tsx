@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { GuideCards } from '@/components/GuideCards';
 import { Btn, ConfirmBtn, Field, Muted, Row, Screen, T } from '@/components/ui';
 import { fmtLong } from '@/lib/dates';
 import { GUIDES, isEmptyEntry, pickPrompt, pickQuote } from '@/lib/journal';
@@ -40,6 +41,8 @@ export default function EntryEditor() {
   const [answers, setAnswers] = useState<{ q: string; a: string }[]>(
     existing?.answers ?? guide?.questions.map((x) => ({ q: x.q, a: '' })) ?? [],
   );
+  // Guides: one card at a time for a new entry; an existing one opens on the summary.
+  const [step, setStep] = useState<number | 'summary'>(existing ? 'summary' : 0);
   const stored = useStore((s) => !!s.entries[base.id] && !s.entries[base.id].deleted);
 
   const build = (next: { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null }): Entry => ({
@@ -99,25 +102,17 @@ export default function EntryEditor() {
       ) : null}
 
       {guide ? (
-        <View style={{ gap: 26 }}>
+        <View style={{ gap: 14 }}>
           <Muted>{guide.intro}</Muted>
-          {answers.map((x, i) => {
-            const hint = guide.questions.find((g) => g.q === x.q)?.hint;
-            return (
-              <View key={x.q} style={{ gap: 6 }}>
-                <T v="quote">{x.q}</T>
-                {hint ? <T v="small" c="mute">{hint}</T> : null}
-                <Field multiline value={x.a} accessibilityLabel={x.q} placeholder="Write here…"
-                  onChangeText={(v) => {
-                    const next = answers.map((y, j) => (j === i ? { ...y, a: v } : y));
-                    setAnswers(next); save({ answers: next });
-                  }} />
-              </View>
-            );
-          })}
+          <GuideCards guide={guide} answers={answers} step={step} onStep={setStep}
+            onAnswer={(i, v) => {
+              const next = answers.map((y, j) => (j === i ? { ...y, a: v } : y));
+              setAnswers(next); save({ answers: next });
+            }} />
         </View>
       ) : null}
 
+      {guide && step !== 'summary' ? null : (
       <Row style={{ justifyContent: 'space-between' }}>
         <Row>
           <Btn icon="checkmark" label="Done" onPress={close} />
@@ -125,6 +120,7 @@ export default function EntryEditor() {
         </Row>
         {stored ? <ConfirmBtn label="Delete" a11y="Delete entry" onConfirm={() => { remove('entries', base.id); close(); }} /> : null}
       </Row>
+      )}
     </Screen>
   );
 }
