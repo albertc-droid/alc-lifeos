@@ -1,14 +1,17 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { Btn, Card, Check, Chip, ConfirmBtn, Empty, Field, Muted, Progress, Row, Screen } from '@/components/ui';
+import {
+  Btn, Check, Chip, ConfirmBtn, Divider, Empty, Field, Muted, Progress, RemoveX, Row, Screen, Section, T, Tag, Toggle,
+} from '@/components/ui';
 import { daysBetween, fmtDay, isValidYmd } from '@/lib/dates';
 import { goalProgress } from '@/lib/stats';
 import { selectAreas, selectGoals, selectSparks, selectTasks, today, uid, useStore } from '@/lib/store';
+import type { Area, Goal } from '@/lib/types';
 import { parseSpark } from '@/lib/why';
-import type { Goal } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { font, radius, useTheme } from '@/theme';
 
 export default function Goals() {
   const t = useTheme();
@@ -33,37 +36,39 @@ export default function Goals() {
 
   return (
     <Screen
+      eyebrow="12-week season"
       title="Goals"
-      sub={active.length ? `${active.length} active · ${avg}% average progress` : 'Pick a 12-week season and aim at something.'}
+      sub={active.length ? `${active.length} active · ${avg}% average progress` : 'Pick a season and aim at something.'}
       right={<Btn small label="New" icon="add" onPress={() => { setPrefillArea(null); setAdding((v) => !v); }} />}
     >
-      <Sparks key={prefillArea ? 'nudged' : 'sparks'} />
+      <Sparks />
 
       {adding || !goals.length ? <NewGoal key={prefillArea ?? 'new'} initialAreaId={prefillArea} onDone={() => { setAdding(false); setPrefillArea(null); }} /> : null}
 
-      {active.map((g) => (
-        <GoalCard key={g.id} goal={g} areaColor={areas.find((a) => a.id === g.areaId)?.color ?? t.accent}
-          areaName={areas.find((a) => a.id === g.areaId)?.name} openTasks={tasks.filter((x) => x.goalId === g.id && !x.done).length} />
+      {active.map((g, i) => (
+        <View key={g.id} style={{ gap: 28 }}>
+          {i > 0 ? <Divider /> : null}
+          <GoalPage goal={g} area={areas.find((a) => a.id === g.areaId)} openTasks={tasks.filter((x) => x.goalId === g.id && !x.done).length} />
+        </View>
       ))}
 
       {achieved.length ? (
-        <Card>
-          <Pressable onPress={() => setShowAchieved((v) => !v)} accessibilityRole="button">
-            <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>{showAchieved ? '▾' : '▸'} Achieved ({achieved.length})</Text>
-          </Pressable>
-          {showAchieved ? achieved.map((g) => (
-            <Row key={g.id} style={{ justifyContent: 'space-between' }}>
-              <Text style={{ color: t.mute, fontSize: 15, flex: 1 }}>✓ {g.title}</Text>
+        <Toggle label="Achieved" meta={String(achieved.length)} open={showAchieved} onToggle={() => setShowAchieved((v) => !v)}>
+          {achieved.map((g) => (
+            <Row key={g.id} style={{ justifyContent: 'space-between', minHeight: 44 }}>
+              <Ionicons name="checkmark" size={16} color={t.mute} />
+              <T v="body" c="mute" style={{ flex: 1 }}>{g.title}</T>
               <Btn small kind="ghost" label="Reopen" onPress={() => useStore.getState().patch('goals', g.id, { status: 'active' })} />
             </Row>
-          )) : null}
-        </Card>
+          ))}
+        </Toggle>
       ) : null}
     </Screen>
   );
 }
 
 function NewGoal({ onDone, initialAreaId }: { onDone: () => void; initialAreaId?: string | null }) {
+  const t = useTheme();
   const areas = useStore(useShallow(selectAreas));
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
@@ -82,21 +87,27 @@ function NewGoal({ onDone, initialAreaId }: { onDone: () => void; initialAreaId?
   };
 
   return (
-    <Card title="New goal" hint="Specific, finishable, and something you'd be proud of in 12 weeks.">
+    <View style={{ backgroundColor: t.block, borderRadius: radius.l, padding: 18, gap: 14 }}>
+      <View style={{ gap: 2 }}>
+        <T v="label" c="mute" accessibilityRole="header">New goal</T>
+        <Muted>Specific, finishable, and something you’d be proud of in 12 weeks.</Muted>
+      </View>
       <Field label="Goal" value={title} onChangeText={setTitle} placeholder="Run a 10K under 60 minutes" />
-      <Field label="Why it matters" value={why} onChangeText={setWhy} placeholder="The reason you'll read on a bad day" />
+      <Field label="Why it matters" value={why} onChangeText={setWhy} placeholder="The reason you’ll read on a bad day" />
       <Field label="Target date" value={target} onChangeText={setTarget} placeholder="YYYY-MM-DD (optional)" autoCapitalize="none" />
       <Row wrap>
         {areas.map((a) => <Chip key={a.id} label={a.name} color={a.color} active={areaId === a.id} onPress={() => setAreaId(areaId === a.id ? null : a.id)} />)}
       </Row>
       <Row style={{ justifyContent: 'flex-end' }}>
+        <Btn kind="quiet" label="Cancel" onPress={onDone} />
         <Btn label="Create goal" icon="flag" onPress={save} disabled={!ok} />
       </Row>
-    </Card>
+    </View>
   );
 }
 
-function GoalCard({ goal: g, areaColor, areaName, openTasks }: { goal: Goal; areaColor: string; areaName?: string; openTasks: number }) {
+/** A goal as a page: properties, serif title, the why in italics, progress, steps as a checklist. */
+function GoalPage({ goal: g, area, openTasks }: { goal: Goal; area?: Area; openTasks: number }) {
   const t = useTheme();
   const [step, setStep] = useState('');
   const { patch, toggleMilestone, remove } = useStore.getState();
@@ -110,89 +121,73 @@ function GoalCard({ goal: g, areaColor, areaName, openTasks }: { goal: Goal; are
   };
 
   return (
-    <Card style={{ borderLeftWidth: 4, borderLeftColor: areaColor }}>
-      <Row style={{ justifyContent: 'space-between' }} wrap>
-        <Muted>{areaName ?? 'No area'}</Muted>
-        {g.target ? (
-          <Muted style={left !== null && left < 0 ? { color: t.late } : undefined}>
-            by {fmtDay(g.target)} · {left! < 0 ? `${-left!}d past` : `${left}d left`}
-          </Muted>
-        ) : null}
+    <View style={{ gap: 12 }}>
+      <Row wrap style={{ gap: 6 }}>
+        {area ? <Tag label={area.name} color={area.color} /> : <Tag label="No area" />}
+        {g.target ? <Tag label={`by ${fmtDay(g.target)}`} /> : null}
+        {left !== null ? <T v="metaMedium" c={left < 0 ? 'ember' : 'mute'}>{left < 0 ? `${-left}d past` : `${left}d left`}</T> : null}
       </Row>
-      <Text style={{ color: t.ink, fontSize: 20, fontWeight: '800' }}>{g.title}</Text>
-      {g.why ? <Text style={{ color: t.mute, fontSize: 15, fontStyle: 'italic' }}>“{g.why}”</Text> : null}
-      <Progress value={p} color={areaColor} />
-      <Muted>
-        {Math.round(p * 100)}% · {g.milestones.filter((m) => m.done).length} of {g.milestones.length} steps
-        {openTasks ? ` · ${openTasks} open task${openTasks > 1 ? 's' : ''}` : ''}
-      </Muted>
+      <T v="title" accessibilityRole="header">{g.title}</T>
+      {g.why ? <T v="quote" c="mute" style={{ fontFamily: font.serifItalic, fontSize: 17, lineHeight: 24 }}>“{g.why}”</T> : null}
+      <View style={{ gap: 6 }}>
+        <Progress value={p} />
+        <T v="meta" c="mute">
+          {Math.round(p * 100)}% · {g.milestones.filter((m) => m.done).length} of {g.milestones.length} steps
+          {openTasks ? ` · ${openTasks} open task${openTasks > 1 ? 's' : ''}` : ''}
+        </T>
+      </View>
 
       <View>
         {g.milestones.map((m) => (
-          <Row key={m.id} style={{ gap: 2 }}>
-            <Check done={m.done} onPress={() => toggleMilestone(g.id, m.id)} label={m.title} color={areaColor} />
-            <Text style={{ flex: 1, color: m.done ? t.mute : t.ink, fontSize: 15, textDecorationLine: m.done ? 'line-through' : 'none' }}>{m.title}</Text>
-            <Pressable hitSlop={10} accessibilityLabel={`Remove step ${m.title}`}
-              onPress={() => patch('goals', g.id, { milestones: g.milestones.filter((x) => x.id !== m.id) })}>
-              <Text style={{ color: t.mute, fontSize: 18, paddingHorizontal: 8 }}>×</Text>
-            </Pressable>
+          <Row key={m.id} style={{ gap: 0 }}>
+            <Check done={m.done} onPress={() => toggleMilestone(g.id, m.id)} label={m.title} />
+            <T v="body" c={m.done ? 'faint' : 'ink'} style={{ flex: 1, textDecorationLine: m.done ? 'line-through' : 'none' }}>{m.title}</T>
+            <RemoveX label={`Remove step ${m.title}`} onPress={() => patch('goals', g.id, { milestones: g.milestones.filter((x) => x.id !== m.id) })} />
           </Row>
         ))}
         {!g.milestones.length ? <Empty text="Break it into 3–7 steps. Progress is measured by these." /> : null}
+        <Row style={{ gap: 14 }}>
+          <Ionicons name="add" size={18} color={t.faint} style={{ width: 18 }} />
+          <View style={{ flex: 1 }}>
+            <Field look="bare" value={step} onChangeText={setStep} onSubmitEditing={addStep} submitBehavior="submit" placeholder="Add a step" accessibilityLabel="Add a step" />
+          </View>
+          {step.trim() ? <Btn small kind="ghost" label="Add" onPress={addStep} /> : null}
+        </Row>
       </View>
 
-      <Row>
-        <View style={{ flex: 1 }}>
-          <Field value={step} onChangeText={setStep} onSubmitEditing={addStep} placeholder="Add a step" accessibilityLabel="Add a step" />
-        </View>
-        <Btn kind="ghost" label="Add" onPress={addStep} disabled={!step.trim()} />
-      </Row>
-
-      <Row wrap style={{ justifyContent: 'space-between' }}>
-        <Row wrap>
-          <Btn small kind="ghost" icon="add" label="Task" onPress={() => router.push({ pathname: '/task', params: { goalId: g.id, areaId: g.areaId ?? '' } })} />
-          <Btn small label="Achieved" icon="trophy-outline" onPress={() => patch('goals', g.id, { status: 'achieved' })} />
+      <Row wrap style={{ justifyContent: 'space-between', marginLeft: -6 }}>
+        <Row wrap style={{ gap: 2 }}>
+          <Btn small kind="quiet" icon="add" label="Task" onPress={() => router.push({ pathname: '/task', params: { goalId: g.id, areaId: g.areaId ?? '' } })} />
+          <Btn small kind="quiet" label="Mark achieved" icon="trophy-outline" onPress={() => patch('goals', g.id, { status: 'achieved' })} />
         </Row>
         <ConfirmBtn label="Delete" onConfirm={() => remove('goals', g.id)} />
       </Row>
-    </Card>
+    </View>
   );
 }
 
-/** Sparks: things that light you up. Today shows one a day. Collapsed by default to keep goals first. */
+/** Sparks: things that light you up. Today shows one a day. Folded by default to keep goals first. */
 function Sparks() {
-  const t = useTheme();
   const sparks = useStore(useShallow(selectSparks));
   const { addSpark } = useStore.getState();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
-
-  const add = () => {
-    if (addSpark(text)) setText('');
-  };
+  const add = () => { if (addSpark(text)) setText(''); };
 
   return (
-    <Card>
-      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
-        <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>
-          {open ? '▾' : '▸'} ✦ Sparks{sparks.length ? ` (${sparks.length})` : ''}
-        </Text>
-        {!open ? <Muted>{sparks.length ? 'What lights you up. One shows on Today each day.' : 'Add what lights you up. One shows on Today each day.'}</Muted> : null}
-      </Pressable>
-      {open ? (
-        <>
-          {sparks.map((sp) => <SparkRow key={sp.id} id={sp.id} text={sp.text} category={sp.category ?? null} />)}
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Field value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit"
-                placeholder="Live music on a weeknight #fun" accessibilityLabel="Add a spark" />
-            </View>
-            <Btn label="Add" icon="add" onPress={add} disabled={!text.trim()} />
-          </Row>
-          <Muted style={{ fontSize: 13 }}>A #word at the end sets a category.</Muted>
-        </>
-      ) : null}
-    </Card>
+    <Section>
+      <Toggle label="Sparks" meta={sparks.length ? `${sparks.length} · one shows on Today each day` : 'what lights you up'} open={open} onToggle={() => setOpen((v) => !v)}>
+        {sparks.map((sp) => <SparkRow key={sp.id} id={sp.id} text={sp.text} category={sp.category ?? null} />)}
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Field value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit"
+              placeholder="Live music on a weeknight #fun" accessibilityLabel="Add a spark" />
+          </View>
+          <Btn label="Add" icon="add" onPress={add} disabled={!text.trim()} />
+        </Row>
+        <T v="meta" c="mute">A #word at the end sets a category.</T>
+      </Toggle>
+    </Section>
   );
 }
 
@@ -209,13 +204,12 @@ function SparkRow({ id, text, category }: { id: string; text: string; category: 
     if (p.text !== text || p.category !== category) patch('sparks', id, { text: p.text, category: p.category });
   };
   return (
-    <Row>
+    <Row style={{ borderBottomWidth: 1, borderColor: t.lineSoft, gap: 12 }}>
+      <Ionicons name="sparkles-outline" size={16} color={t.ember} />
       <View style={{ flex: 1 }}>
-        <Field value={draft} onChangeText={setDraft} onBlur={save} onSubmitEditing={save} accessibilityLabel="Edit spark" />
+        <Field look="bare" value={draft} onChangeText={setDraft} onBlur={save} onSubmitEditing={save} accessibilityLabel="Edit spark" />
       </View>
-      <Pressable hitSlop={10} accessibilityLabel={`Remove spark ${text}`} onPress={() => remove('sparks', id)}>
-        <Text style={{ color: t.mute, fontSize: 18, paddingHorizontal: 8 }}>×</Text>
-      </Pressable>
+      <RemoveX label={`Remove spark ${text}`} onPress={() => remove('sparks', id)} />
     </Row>
   );
 }

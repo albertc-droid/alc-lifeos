@@ -1,0 +1,66 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
+import { useQuickPreview } from '@/components/QuickAdd';
+import { closeSheet, Sheet } from '@/components/Sheet';
+import { Btn, Field, Muted, Row, Segmented } from '@/components/ui';
+import { selectAreas, today, useStore } from '@/lib/store';
+import { parseFriction } from '@/lib/why';
+
+type Kind = 'task' | 'friction' | 'spark';
+
+const COPY: Record<Kind, { placeholder: string; hint: string; done: string }> = {
+  task: { placeholder: 'Pay rent tomorrow #money !1', hint: '#area, !1 for high priority, and a day like “fri” or “next week”.', done: 'Add task' },
+  friction: { placeholder: 'Meetings ran over again #work', hint: 'One line. It shows up in this week’s review.', done: 'Log it' },
+  spark: { placeholder: 'Live music on a weeknight #fun', hint: 'Something that lights you up. One shows on Today each day.', done: 'Save spark' },
+};
+
+/** Quick capture from anywhere: the glass + button, or ⌘K on the web. */
+export default function Capture() {
+  const [kind, setKind] = useState<Kind>('task');
+  const [text, setText] = useState('');
+  const areas = useStore(useShallow(selectAreas));
+  const preview = useQuickPreview(kind === 'task' ? text : '');
+  const frictionArea = kind === 'friction' && text.trim() ? areas.find((a) => a.id === parseFriction(text, areas).areaId) : undefined;
+  const c = COPY[kind];
+
+  const submit = () => {
+    if (!text.trim()) return;
+    const s = useStore.getState();
+    const ok = kind === 'task' ? s.quickAdd(text) : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
+    if (ok) closeSheet();
+  };
+
+  return (
+    <Sheet
+      title="Capture"
+      footer={
+        <Row style={{ justifyContent: 'space-between' }}>
+          {kind === 'task' ? (
+            <Btn kind="quiet" small label="More details" icon="open-outline"
+              onPress={() => router.replace({ pathname: '/task', params: { title: text } })} />
+          ) : <View />}
+          <Btn label={c.done} icon="arrow-up" onPress={submit} disabled={!text.trim()} />
+        </Row>
+      }
+    >
+      <Segmented<Kind> label="What are you capturing?" value={kind} onChange={setKind}
+        options={[{ value: 'task', label: 'Task' }, { value: 'friction', label: 'Bugged me' }, { value: 'spark', label: 'Spark' }]} />
+      <View style={{ gap: 6 }}>
+        <Field
+          key={kind}
+          autoFocus
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={submit}
+          returnKeyType="done"
+          submitBehavior="submit"
+          placeholder={c.placeholder}
+          accessibilityLabel={kind === 'task' ? 'New task' : kind === 'friction' ? 'Something bugged me' : 'New spark'}
+        />
+        <Muted style={{ fontSize: 13 }}>{preview ?? (frictionArea ? `→ ${frictionArea.name}` : c.hint)}</Muted>
+      </View>
+    </Sheet>
+  );
+}

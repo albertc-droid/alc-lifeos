@@ -1,26 +1,46 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { Btn, Card, Chip, ConfirmBtn, Field, Muted, Row } from '@/components/ui';
+import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
 import { syncConfigured } from '@/lib/supabase';
 import { sendCode, signOut, syncNow, useSyncStatus, verifyCode } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
+import { EVENING_DEFAULT } from '@/lib/evening';
 import { useTheme } from '@/theme';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
 
 export default function Settings() {
-  const t = useTheme();
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 16, maxWidth: 720, width: '100%', alignSelf: 'center', paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <Screen eyebrow="LifeOS" title="Settings" back>
+      <Appearance />
       <Areas />
       <Reminders />
       <SyncCard />
       <Backup />
-    </ScrollView>
+    </Screen>
+  );
+}
+
+const EVENING_HOURS = [17, 18, 19, 20, 21];
+
+function Appearance() {
+  const appearance = useStore((s) => s.settings.appearance ?? 'system');
+  const from = useStore((s) => (s.settings.eveningFrom === undefined ? EVENING_DEFAULT : s.settings.eveningFrom));
+  const setSettings = useStore((s) => s.setSettings);
+  return (
+    <Section label="Appearance" gap={10}>
+      <Segmented label="Appearance" value={appearance} onChange={(v) => setSettings({ appearance: v })}
+        options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+      <Muted style={{ marginTop: 8 }}>Evening mode: from this hour until 4am, the app goes dark and Today becomes a short reflection (tonight’s question, mood, tomorrow’s big three).</Muted>
+      <Row wrap>
+        <Chip label="Off" active={from === null} onPress={() => setSettings({ eveningFrom: null })} />
+        {EVENING_HOURS.map((h) => <Chip key={h} label={`${pad(h)}:00`} active={from === h} onPress={() => setSettings({ eveningFrom: h })} />)}
+      </Row>
+    </Section>
   );
 }
 
@@ -38,7 +58,7 @@ function Areas() {
   const nextColor = (c: string) => AREA_COLORS[(AREA_COLORS.indexOf(c) + 1) % AREA_COLORS.length];
 
   return (
-    <Card title="Life areas" hint="5–8 areas works best. Tap a colour to change it. Tasks use the first word as a #tag.">
+    <Section label="Life areas" gap={10} hint="5–8 areas works best. Tap a colour to change it. Tasks use the first word as a #tag.">
       {areas.map((a) => (
         <Row key={a.id}>
           <Pressable onPress={() => patch('areas', a.id, { color: nextColor(a.color) })} accessibilityLabel={`Change colour of ${a.name}`}
@@ -48,7 +68,7 @@ function Areas() {
           <View style={{ flex: 1 }}>
             <Field value={a.name} onChangeText={(v) => patch('areas', a.id, { name: v })} accessibilityLabel="Area name" />
           </View>
-          <ConfirmBtn label="" confirmLabel="Sure?" onConfirm={() => remove('areas', a.id)} />
+          <ConfirmBtn label="" a11y={`Delete ${a.name}`} confirmLabel="Sure?" onConfirm={() => remove('areas', a.id)} />
         </Row>
       ))}
       <Row>
@@ -57,8 +77,8 @@ function Areas() {
         </View>
         <Btn label="Add" icon="add" onPress={add} disabled={!name.trim()} />
       </Row>
-      <Muted style={{ color: t.mute }}>Tip: in quick add, “#health” or “#rel” files a task under that area.</Muted>
-    </Card>
+      <Muted>Tip: in quick add, “#health” or “#rel” files a task under that area.</Muted>
+    </Section>
   );
 }
 
@@ -76,7 +96,7 @@ function Reminders() {
   };
 
   return (
-    <Card title="Daily check-in reminder" hint="One nudge a day to tick habits, log mood and set tomorrow's big three.">
+    <Section label="Daily check-in reminder" gap={10} hint="One nudge a day to tick habits, log mood and set tomorrow's big three.">
       {remindersSupported ? (
         <>
           <Row style={{ justifyContent: 'space-between' }}>
@@ -94,7 +114,7 @@ function Reminders() {
       ) : (
         <Muted>Reminders run on the iPhone and Android apps. On the web, install the app on your phone to get them.</Muted>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -114,14 +134,14 @@ function SyncCard() {
 
   if (!syncConfigured) {
     return (
-      <Card title="Sync across devices" hint="Everything is saved on this device right now.">
+      <Section label="Sync across devices" gap={10} hint="Everything is saved on this device right now.">
         <Muted>To sync your phone and the website, add your Supabase URL and key to the .env file (see README → “Turn on sync”), then restart the app.</Muted>
-      </Card>
+      </Section>
     );
   }
 
   return (
-    <Card title="Sync across devices" hint={email ? `Signed in as ${email}` : 'Sign in with a one-time email code — no password.'}>
+    <Section label="Sync across devices" gap={10} hint={email ? `Signed in as ${email}` : 'Sign in with a one-time email code — no password.'}>
       {status === 'signed-out' ? (
         <>
           <Field label="Email" value={addr} onChangeText={setAddr} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
@@ -148,8 +168,8 @@ function SyncCard() {
           </Row>
         </>
       )}
-      {err ? <Text style={{ color: t.late }}>{err}</Text> : null}
-    </Card>
+      {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
+    </Section>
   );
 }
 
@@ -160,8 +180,8 @@ function Backup() {
     Share.share({ message: JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2) }).catch(() => {});
   };
   return (
-    <Card title="Backup" hint="Your data, your exit. Export everything as JSON any time.">
+    <Section label="Backup" gap={10} hint="Your data, your exit. Export everything as JSON any time.">
       <Row><Btn kind="ghost" label="Export all data" icon="download-outline" onPress={exportAll} /></Row>
-    </Card>
+    </Section>
   );
 }

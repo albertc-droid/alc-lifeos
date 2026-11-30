@@ -1,35 +1,33 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
-import type { IconName } from '@/components/ui';
-import { useTheme } from '@/theme';
-
-const tabs: { name: string; title: string; icon: IconName }[] = [
-  { name: 'index', title: 'Today', icon: 'sunny-outline' },
-  { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline' },
-  { name: 'goals', title: 'Goals', icon: 'flag-outline' },
-  { name: 'habits', title: 'Habits', icon: 'repeat-outline' },
-  { name: 'review', title: 'Review', icon: 'compass-outline' },
-];
+import { Tabs } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { NavBar, openCapture, TABS } from '@/components/NavBar';
+import { useTheme, useWide } from '@/theme';
 
 export default function TabsLayout() {
   const t = useTheme();
+  const wide = useWide();
+
+  // ⌘K / Ctrl+K opens quick capture on the web.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCapture(); }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
   return (
     <Tabs
+      tabBar={(p) => <NavBar {...p} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: t.accent,
-        tabBarInactiveTintColor: t.mute,
-        tabBarStyle: { backgroundColor: t.bg, borderTopColor: t.line },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
+        tabBarPosition: wide ? 'left' : 'bottom',
+        sceneStyle: { backgroundColor: t.ground },
       }}
     >
-      {tabs.map((tab) => (
-        <Tabs.Screen
-          key={tab.name}
-          name={tab.name}
-          options={{ title: tab.title, tabBarIcon: ({ color, size }) => <Ionicons name={tab.icon} color={color as string} size={size} /> }}
-        />
-      ))}
+      {TABS.map((tab) => <Tabs.Screen key={tab.name} name={tab.name} options={{ title: tab.title }} />)}
     </Tabs>
   );
 }

@@ -8,77 +8,178 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dueLabel } from '@/lib/dates';
 import type { Area, Goal, Task } from '@/lib/types';
-import { radius, useTheme } from '@/theme';
+import { font, PAGE, radius, type, useTheme, useWide, type Theme } from '@/theme';
+import { Glass } from './Glass';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
+type Ink = 'ink' | 'ink2' | 'mute' | 'faint' | 'ember' | 'onInk' | 'ground';
+type Variant = keyof typeof type;
 
-/** Scrollable screen with a deep-green header band. */
-export function Screen({ title, sub, right, children }: { title: string; sub?: string; right?: ReactNode; children: ReactNode }) {
+/** Text in the type scale. `c` picks a token colour. */
+export function T({ v = 'body', c = 'ink', style, children, ...rest }: {
+  v?: Variant; c?: Ink; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; selectable?: boolean;
+  accessibilityLabel?: string; accessibilityRole?: 'header' | 'text';
+}) {
   const t = useTheme();
+  return <Text {...rest} style={[type[v], { color: t[c] }, style]}>{children}</Text>;
+}
+
+/**
+ * A page: eyebrow, serif title, sub line, then sections on a white ground.
+ * On wide screens `aside` becomes a side column; on phones it follows the main column.
+ */
+export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
+  eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
+}) {
+  const t = useTheme();
+  const wide = useWide();
   const insets = useSafeAreaInsets();
+  const max = aside && wide ? PAGE + 48 + 300 : PAGE;
   return (
-    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-      <View style={[s.band, { backgroundColor: t.brand, paddingTop: insets.top + 20 }]}>
-        <View style={s.bandInner}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.h1, { color: t.brandInk }]}>{title}</Text>
-            {sub ? <Text style={[s.sub, { color: t.brandMute }]}>{sub}</Text> : null}
+    <ScrollView
+      style={{ backgroundColor: t.ground }}
+      contentContainerStyle={{
+        paddingTop: insets.top + (wide ? 48 : 22),
+        paddingBottom: wide ? 64 : insets.bottom + 124,
+        paddingHorizontal: wide ? 32 : 22,
+      }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={{ maxWidth: max, width: '100%', alignSelf: 'center', gap: 28 }}>
+        {back ? (
+          <View style={{ alignItems: 'flex-start', marginBottom: -12 }}>
+            <GlassIconButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          </View>
+        ) : null}
+        <View style={[s.head]}>
+          <View style={{ flex: 1, gap: 6 }}>
+            {eyebrow ? <T v="eyebrow" c="mute">{eyebrow}</T> : null}
+            <T v={wide ? 'displayWide' : 'display'} accessibilityRole="header">{title}</T>
+            {sub ? <T v="small" c="mute">{sub}</T> : null}
           </View>
           {right}
         </View>
+        {aside && wide ? (
+          <View style={{ flexDirection: 'row', gap: 48, alignItems: 'flex-start' }}>
+            <View style={{ flex: 1, minWidth: 0, maxWidth: PAGE, gap: 28 }}>{children}</View>
+            <View style={{ width: 300, gap: 28 }}>{aside}</View>
+          </View>
+        ) : (
+          <>
+            {children}
+            {aside}
+          </>
+        )}
       </View>
-      <View style={s.body}>{children}</View>
     </ScrollView>
   );
 }
 
-export function Card({ title, hint, children, style, right }: { title?: string; hint?: string; children: ReactNode; style?: StyleProp<ViewStyle>; right?: ReactNode }) {
-  const t = useTheme();
+/** A section of a page: small uppercase label, optional meta on the right, then content. No card. */
+export function Section({ label, meta, right, hint, children, style, gap = 2 }: {
+  label?: string; meta?: string; right?: ReactNode; hint?: string; children?: ReactNode; style?: StyleProp<ViewStyle>; gap?: number;
+}) {
   return (
-    <View style={[s.card, { backgroundColor: t.card, borderColor: t.line }, style]}>
-      {title ? (
-        <View style={s.cardHead}>
-          <View style={{ flex: 1 }}>
-            <Text style={[s.h2, { color: t.ink }]}>{title}</Text>
-            {hint ? <Text style={[s.hint, { color: t.mute }]}>{hint}</Text> : null}
-          </View>
-          {right}
+    <View style={[{ gap }, style]}>
+      {label || meta || right ? (
+        <View style={s.sectionHead}>
+          {label ? <T v="label" c="mute" accessibilityRole="header" style={{ flexShrink: 0 }}>{label}</T> : <View />}
+          {right ?? (meta ? <T v="meta" c="mute" style={{ flexShrink: 1, textAlign: 'right' }}>{meta}</T> : null)}
         </View>
       ) : null}
+      {hint ? <T v="small" c="mute" style={{ marginBottom: 6 }}>{hint}</T> : null}
       {children}
     </View>
   );
 }
 
-export function Btn({ label, onPress, kind = 'primary', icon, small, disabled }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'danger'; icon?: IconName; small?: boolean; disabled?: boolean;
+export function Divider() {
+  const t = useTheme();
+  return <View style={{ height: StyleSheet.hairlineWidth * 2, backgroundColor: t.line }} />;
+}
+
+/** Notion callout: soft block with an icon. */
+export function Callout({ icon = 'sparkles-outline', iconColor, children, right, style }: {
+  icon?: IconName; iconColor?: string; children: ReactNode; right?: ReactNode; style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const bg = kind === 'primary' ? t.accent : 'transparent';
-  const fg = kind === 'primary' ? t.accentInk : kind === 'danger' ? t.late : t.ink;
+  return (
+    <View style={[s.callout, { backgroundColor: t.block }, style]}>
+      <Ionicons name={icon} size={18} color={iconColor ?? t.ember} style={{ marginTop: 3 }} />
+      <View style={{ flex: 1, gap: 4 }}>{children}</View>
+      {right}
+    </View>
+  );
+}
+
+/** Notion toggle: ▸ label, content when open. */
+export function Toggle({ label, meta, open, onToggle, children }: {
+  label: string; meta?: string; open: boolean; onToggle: () => void; children?: ReactNode;
+}) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open}
+        style={({ pressed }) => [s.toggle, pressed && { backgroundColor: t.selected }]}>
+        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={14} color={t.mute} />
+        <T v="label" c="mute">{label}</T>
+        {meta ? <T v="meta" c="faint" style={{ marginLeft: 'auto' }}>{meta}</T> : null}
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+export function Btn({ label, onPress, kind = 'primary', icon, small, disabled, a11y }: {
+  label: string; onPress: () => void; kind?: 'primary' | 'ghost' | 'quiet' | 'danger'; icon?: IconName; small?: boolean; disabled?: boolean;
+  /** Accessible name when the visible label is empty or ambiguous. */
+  a11y?: string;
+}) {
+  const t = useTheme();
+  const fill = kind === 'primary';
+  const fg = fill ? t.onInk : kind === 'danger' ? t.ember : kind === 'quiet' ? t.mute : t.ink;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={a11y ?? (label || undefined)}
+      aria-disabled={!!disabled}
       onPress={onPress}
       disabled={disabled}
       style={({ pressed }) => [
-        s.btn, small && s.btnSmall,
-        { backgroundColor: bg, borderColor: kind === 'primary' ? bg : t.line, opacity: disabled ? 0.5 : pressed ? 0.75 : 1 },
+        s.btn, small && s.btnSmall, kind === 'quiet' && { paddingHorizontal: 6 },
+        {
+          backgroundColor: fill ? t.ink : pressed ? t.selected : 'transparent',
+          borderColor: kind === 'ghost' ? t.field : 'transparent',
+          opacity: disabled ? 0.4 : pressed && fill ? 0.8 : 1,
+        },
       ]}
     >
-      {icon ? <Ionicons name={icon} size={18} color={fg} /> : null}
-      <Text style={[s.btnText, { color: fg }]}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
+      {label ? <Text style={[small ? type.smallMedium : type.bodyMedium, { color: fg }]}>{label}</Text> : null}
+    </Pressable>
+  );
+}
+
+/** Round glass button that floats over the page (settings, back). */
+export function GlassIconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
+      <Glass radius={22} interactive style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={20} color={t.ink} />
+      </Glass>
     </Pressable>
   );
 }
 
 /** A button that asks for a second tap — Alert dialogs don't work on web. */
-export function ConfirmBtn({ label, confirmLabel = 'Tap again to delete', onConfirm }: { label: string; confirmLabel?: string; onConfirm: () => void }) {
+export function ConfirmBtn({ label, confirmLabel = 'Tap again to delete', onConfirm, a11y }: { label: string; confirmLabel?: string; onConfirm: () => void; a11y?: string }) {
   const [armed, setArmed] = useState(false);
   return (
     <Btn
       small kind="danger" icon="trash-outline"
       label={armed ? confirmLabel : label}
+      a11y={armed ? confirmLabel : a11y}
       onPress={() => {
         if (armed) onConfirm();
         else { setArmed(true); setTimeout(() => setArmed(false), 3000); }
@@ -87,34 +188,77 @@ export function ConfirmBtn({ label, confirmLabel = 'Tap again to delete', onConf
   );
 }
 
-export function Field(props: TextInputProps & { label?: string }) {
+/**
+ * Text input. `box` (default): hairline box. `bare`: no chrome, for Notion-style inline editing.
+ * `line`: underline only, serif italic, for evening prompts.
+ */
+export function Field(props: TextInputProps & { label?: string; look?: 'box' | 'bare' | 'line' }) {
   const t = useTheme();
-  const { label, style, ...rest } = props;
+  const { label, style, look = 'box', ...rest } = props;
+  const looks: Record<string, TextStyle> = {
+    box: { ...type.body, minHeight: 44, borderWidth: 1, borderColor: t.field, borderRadius: radius.m, paddingHorizontal: 12, backgroundColor: t.ground },
+    bare: { ...type.body, minHeight: 40, paddingHorizontal: 0, paddingVertical: 8 },
+    line: { fontFamily: font.serifItalic, fontSize: 18, lineHeight: 24, minHeight: 44, borderBottomWidth: 1, borderColor: t.field, paddingVertical: 8 },
+  };
   return (
     <View style={{ gap: 6 }}>
-      {label ? <Text style={[s.label, { color: t.mute }]}>{label}</Text> : null}
+      {label ? <T v="smallMedium" c="mute">{label}</T> : null}
       <TextInput
-        placeholderTextColor={t.mute}
+        placeholderTextColor={t.faint}
+        accessibilityLabel={rest.accessibilityLabel ?? label}
         {...rest}
-        style={[s.input, { color: t.ink, backgroundColor: t.input, borderColor: t.line }, rest.multiline && { minHeight: 88, textAlignVertical: 'top', paddingTop: 12 }, style as StyleProp<TextStyle>]}
+        style={[
+          looks[look], { color: t.ink },
+          rest.multiline && look === 'box' && { minHeight: 88, textAlignVertical: 'top', paddingTop: 11, paddingBottom: 11 },
+          webNoOutline, style as StyleProp<TextStyle>,
+        ]}
       />
     </View>
   );
 }
+const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
 
-export function Chip({ label, active, onPress, color, count }: { label: string; active?: boolean; onPress: () => void; color?: string; count?: number }) {
+/** Pill used for filters, choices and habits. Active = ink fill. */
+export function Chip({ label, active, onPress, color, count, accessibilityRole = 'button' }: {
+  label: string; active?: boolean; onPress: () => void; color?: string; count?: number; accessibilityRole?: 'button' | 'checkbox';
+}) {
   const t = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!active }}
-      style={[s.chip, { borderColor: active ? t.ink : t.line, backgroundColor: active ? t.ink : 'transparent' }]}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={count !== undefined ? `${label}, ${count}` : label}
+      aria-checked={accessibilityRole === 'checkbox' ? !!active : undefined}
+      aria-selected={accessibilityRole === 'checkbox' ? undefined : !!active}
+      style={({ pressed }) => [s.chip, {
+        borderColor: active ? t.ink : t.field,
+        backgroundColor: active ? t.ink : pressed ? t.selected : t.ground,
+      }]}
     >
       {color ? <View style={[s.dot, { backgroundColor: color }]} /> : null}
-      <Text style={[s.chipText, { color: active ? t.bg : t.ink }]}>{label}</Text>
-      {count !== undefined ? <Text style={[s.chipText, { color: active ? t.bg : t.mute }]}>{count}</Text> : null}
+      <Text style={[type.smallMedium, { color: active ? t.onInk : t.ink }]}>{label}</Text>
+      {count !== undefined ? <Text style={[type.small, { color: active ? t.onInk : t.mute, opacity: active ? 0.75 : 1 }]}>{count}</Text> : null}
     </Pressable>
+  );
+}
+
+/** Segmented choice (Appearance, capture kind). */
+export function Segmented<V extends string>({ value, options, onChange, label }: {
+  value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; label: string;
+}) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[s.segment, { backgroundColor: t.block }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" aria-checked={on}
+            style={[s.segmentItem, on && { backgroundColor: t.ground, shadowColor: '#000', shadowOpacity: t.dark ? 0 : 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, borderWidth: t.dark ? 1 : 0, borderColor: t.field }]}>
+            <Text style={[on ? type.smallSemi : type.smallMedium, { color: on ? t.ink : t.mute }]}>{o.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -122,50 +266,55 @@ export function Row({ children, style, wrap }: { children: ReactNode; style?: St
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: wrap ? 'wrap' : 'nowrap' }, style]}>{children}</View>;
 }
 
-export function Check({ done, onPress, label, color }: { done: boolean; onPress: () => void; label: string; color?: string }) {
+/** Square Notion checkbox with a 44 pt hit area. */
+export function Check({ done, onPress, label }: { done: boolean; onPress: () => void; label: string; color?: string }) {
   const t = useTheme();
-  const c = color ?? t.good;
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={label} style={s.checkHit}>
-      <View style={[s.check, { borderColor: done ? c : t.mute, backgroundColor: done ? c : 'transparent' }]}>
-        {done ? <Ionicons name="checkmark" size={16} color="#fff" /> : null}
+    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={label} style={s.checkHit}>
+      <View style={[s.check, done ? { backgroundColor: t.ink, borderColor: t.ink } : { borderColor: t.box }]}>
+        {done ? <Ionicons name="checkmark" size={13} color={t.onInk} /> : null}
       </View>
     </Pressable>
   );
 }
 
-export function Progress({ value, color }: { value: number; color?: string }) {
+export function Progress({ value }: { value: number; color?: string }) {
   const t = useTheme();
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
-    <View style={[s.track, { backgroundColor: t.line }]}>
-      <View style={[s.fill, { width: `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`, backgroundColor: color ?? t.accent }]} />
+    <View style={[s.track, { backgroundColor: t.line }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
+      <View style={[s.fill, { width: `${pct}%`, backgroundColor: t.ink }]} />
     </View>
   );
 }
 
 export function Empty({ text }: { text: string }) {
-  const t = useTheme();
-  return <Text style={[s.empty, { color: t.mute }]}>{text}</Text>;
+  return <T v="small" c="mute" style={{ paddingVertical: 8 }}>{text}</T>;
 }
 
 export function Muted({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
-  const t = useTheme();
-  return <Text style={[{ color: t.mute, fontSize: 14 }, style]}>{children}</Text>;
+  return <T v="small" c="mute" style={style}>{children}</T>;
 }
 
-export function AreaTag({ area }: { area?: Area }) {
+/** Property chip (Notion): date, area, status. Tinted when given a colour. */
+export function Tag({ label, color }: { label: string; color?: string }) {
   const t = useTheme();
-  if (!area) return null;
   return (
-    <Row style={{ gap: 5 }}>
-      <View style={[s.dot, { backgroundColor: area.color }]} />
-      <Text style={[s.meta, { color: t.mute }]} numberOfLines={1}>{area.name}</Text>
-    </Row>
+    <View style={[s.tag, { backgroundColor: color ? tint(color, t) : t.lineSoft }]}>
+      {color ? <View style={[s.dot, { width: 6, height: 6, backgroundColor: color }]} /> : null}
+      <Text style={[type.meta, { color: t.ink2 }]} numberOfLines={1}>{label}</Text>
+    </View>
   );
+}
+const tint = (hex: string, t: Theme) => (/^#[0-9a-f]{6}$/i.test(hex) ? `${hex}${t.dark ? '33' : '1F'}` : t.lineSoft);
+
+export function AreaTag({ area }: { area?: Area }) {
+  if (!area) return null;
+  return <Tag label={area.name} color={area.color} />;
 }
 
 /** 1–5 scale used for mood and energy. */
-export function Scale({ value, onChange, labels }: { value?: number; onChange: (v: number) => void; labels: string[] }) {
+export function Scale({ value, onChange, labels, name }: { value?: number; onChange: (v: number) => void; labels: string[]; name?: string }) {
   const t = useTheme();
   return (
     <Row style={{ gap: 6 }}>
@@ -174,10 +323,11 @@ export function Scale({ value, onChange, labels }: { value?: number; onChange: (
         const on = value === v;
         return (
           <Pressable
-            key={l} onPress={() => onChange(v)} accessibilityRole="button" accessibilityState={{ selected: on }}
-            style={[s.scale, { borderColor: on ? t.accent : t.line, backgroundColor: on ? t.accent : 'transparent' }]}
+            key={l} onPress={() => onChange(v)} accessibilityRole="button" aria-selected={on}
+            accessibilityLabel={name ? `${name}: ${l}` : l}
+            style={({ pressed }) => [s.scale, { borderColor: on ? t.ink : t.field, backgroundColor: on ? t.ink : pressed ? t.selected : 'transparent' }]}
           >
-            <Text style={[s.scaleText, { color: on ? t.accentInk : t.ink }]} numberOfLines={1}>{l}</Text>
+            <Text style={[on ? type.smallSemi : type.small, { color: on ? t.onInk : t.ink2, fontSize: 13 }]} numberOfLines={1}>{l}</Text>
           </Pressable>
         );
       })}
@@ -185,53 +335,53 @@ export function Scale({ value, onChange, labels }: { value?: number; onChange: (
   );
 }
 
-export function TaskRow({ task, area, goal, today, onToggle }: { task: Task; area?: Area; goal?: Goal; today: string; onToggle: () => void }) {
+/** Task line: square checkbox, title, one meta line ("Yesterday · Money · High"). Overdue meta is ember. */
+export function TaskRow({ task, area, goal, today, onToggle, last }: { task: Task; area?: Area; goal?: Goal; today: string; onToggle: () => void; last?: boolean }) {
   const t = useTheme();
   const due = task.due ? dueLabel(task.due, today) : null;
+  const late = !!due?.late && !task.done;
+  const meta = [due?.text, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
   return (
-    <View style={[s.taskRow, { borderBottomColor: t.line }]}>
-      <Check done={task.done} onPress={onToggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} color={area?.color} />
-      <Pressable style={{ flex: 1, paddingVertical: 10 }} onPress={() => router.push({ pathname: '/task', params: { id: task.id } })}>
-        <Text style={[s.taskTitle, { color: task.done ? t.mute : t.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]}>
+    <View style={[s.taskRow, { borderBottomColor: t.lineSoft, borderBottomWidth: last ? 0 : 1 }]}>
+      <Check done={task.done} onPress={onToggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} />
+      <Pressable style={{ flex: 1, paddingVertical: 8, gap: 2 }} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}
+        onPress={() => router.push({ pathname: '/task', params: { id: task.id } })}>
+        <Text style={[type.body, { color: task.done ? t.faint : t.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]}>
           {task.title}
         </Text>
-        <Row wrap style={{ gap: 10, marginTop: 3 }}>
-          {due ? <Text style={[s.meta, { color: due.late ? t.late : t.mute, fontWeight: due.late ? '600' : '400' }]}>{due.text}</Text> : null}
-          <AreaTag area={area} />
-          {task.priority === 1 ? <Text style={[s.meta, { color: t.accent, fontWeight: '700' }]}>High</Text> : null}
-          {goal ? <Text style={[s.meta, { color: t.mute }]} numberOfLines={1}>↳ {goal.title}</Text> : null}
-        </Row>
+        {meta ? <Text style={[late ? type.metaMedium : type.meta, { color: late ? t.ember : t.mute }]} numberOfLines={1}>{meta}</Text> : null}
       </Pressable>
     </View>
   );
 }
 
+/** Small × to remove a row. */
+export function RemoveX({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name="close" size={18} color={t.faint} />
+    </Pressable>
+  );
+}
+
 export const s = StyleSheet.create({
-  band: { paddingHorizontal: 20, paddingBottom: 22 },
-  bandInner: { maxWidth: 1080, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  h1: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5, lineHeight: 36 },
-  sub: { fontSize: 15, marginTop: 6, lineHeight: 21 },
-  body: { maxWidth: 1080, width: '100%', alignSelf: 'center', padding: 16, gap: 16 },
-  card: { borderRadius: radius.l, borderWidth: 1, padding: 16, gap: 12 },
-  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  h2: { fontSize: 18, fontWeight: '700' },
-  hint: { fontSize: 13, marginTop: 2 },
-  label: { fontSize: 13, fontWeight: '600' },
-  input: { minHeight: 46, borderWidth: 1, borderRadius: radius.s, paddingHorizontal: 12, fontSize: 16 },
-  btn: { minHeight: 46, paddingHorizontal: 16, borderRadius: radius.s, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 6, gap: 8 },
+  callout: { borderRadius: radius.l, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, borderRadius: radius.s, marginHorizontal: -6, paddingHorizontal: 6 },
+  btn: { minHeight: 44, paddingHorizontal: 16, borderRadius: radius.m, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   btnSmall: { minHeight: 38, paddingHorizontal: 12 },
-  btnText: { fontSize: 15, fontWeight: '700' },
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chipText: { fontSize: 14, fontWeight: '600' },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  checkHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  check: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  track: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4 },
-  empty: { fontSize: 15, paddingVertical: 8, lineHeight: 21 },
-  meta: { fontSize: 13 },
-  scale: { flex: 1, minHeight: 40, borderRadius: radius.s, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
-  scaleText: { fontSize: 13, fontWeight: '600' },
-  taskRow: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
-  taskTitle: { fontSize: 16, fontWeight: '500' },
+  chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  segment: { flexDirection: 'row', borderRadius: radius.m, padding: 3, gap: 2 },
+  segmentItem: { flex: 1, minHeight: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start', maxWidth: 220 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  checkHit: { width: 32, minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' },
+  check: { width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  track: { height: 4, borderRadius: 2, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2 },
+  scale: { flex: 1, minHeight: 44, borderRadius: radius.l, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  taskRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52, gap: 4 },
 });

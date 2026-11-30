@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { QuickAdd } from '@/components/QuickAdd';
-import { Btn, Card, Chip, Empty, Field, Row, Screen, TaskRow } from '@/components/ui';
+import { Btn, Chip, Empty, Field, Screen, Section, TaskRow } from '@/components/ui';
 import { filterTasks, selectAreas, selectGoals, selectTasks, today, useStore, type TaskFilter } from '@/lib/store';
 
 const FILTERS: { key: TaskFilter; label: string }[] = [
@@ -31,14 +31,16 @@ export default function Tasks() {
 
   const open = tasks.filter((x) => !x.done);
   const overdue = open.filter((x) => x.due && x.due < d).length;
+  const label = FILTERS.find((f) => f.key === filter)!.label;
 
   return (
     <Screen
+      eyebrow="Capture fast, sort later"
       title="Tasks"
-      sub={`${open.length} open${overdue ? ` · ${overdue} overdue` : ''} · capture fast, sort later`}
+      sub={`${open.length} open${overdue ? ` · ${overdue} overdue` : ''}`}
       right={<Btn small label="New" icon="add" onPress={() => router.push('/task')} />}
     >
-      <Card>
+      <View style={{ gap: 12 }}>
         <QuickAdd />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {FILTERS.map((f) => (
@@ -52,17 +54,18 @@ export default function Tasks() {
           ))}
         </ScrollView>
         <Field value={q} onChangeText={setQ} placeholder="Search tasks" accessibilityLabel="Search tasks" clearButtonMode="while-editing" />
-      </Card>
+      </View>
 
-      <Card>
+      <Section label={label} meta={list.length ? String(list.length) : undefined}>
         {list.length ? (
-          list.map((x) => (
+          list.map((x, i) => (
             <TaskRow
               key={x.id}
               task={x}
               area={areas.find((a) => a.id === x.areaId)}
               goal={goals.find((g) => g.id === x.goalId)}
               today={d}
+              last={i === list.length - 1}
               onToggle={() => toggleTask(x.id)}
             />
           ))
@@ -75,8 +78,7 @@ export default function Tasks() {
               : 'Nothing here.'
           } />
         )}
-        {filter === 'done' && list.length > 0 ? <Row><Empty text={`${list.length} completed`} /></Row> : null}
-      </Card>
+      </Section>
     </Screen>
   );
 }

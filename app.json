@@ -32,7 +32,8 @@
         {
           "color": "#0F3D2E"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "scheme": "lifeos"
   }

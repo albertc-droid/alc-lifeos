@@ -115,3 +115,17 @@ test('why: friction in week keeps only that Monday–Sunday, skips deleted', () 
   const list = [f('before', '2026-11-29'), f('mon', '2026-11-30'), f('sun', '2026-12-06'), f('gone', '2026-12-01', true), f('after', '2026-12-07')];
   assert.deepEqual(frictionInWeek(list, '2026-11-30').map((x) => x.id), ['mon', 'sun']);
 });
+
+import { isEveningHour, EVENING_DEFAULT } from '../src/lib/evening.ts';
+
+test('evening window: default 18:00 until 4am, off when null', () => {
+  assert.equal(EVENING_DEFAULT, 18);
+  assert.equal(isEveningHour(17, undefined), false);
+  assert.equal(isEveningHour(18, undefined), true);
+  assert.equal(isEveningHour(23, 20), true);
+  assert.equal(isEveningHour(19, 20), false);
+  assert.equal(isEveningHour(2, 18), true);
+  assert.equal(isEveningHour(4, 18), false);
+  assert.equal(isEveningHour(22, null), false);
+  assert.equal(isEveningHour(1, null), false);
+});

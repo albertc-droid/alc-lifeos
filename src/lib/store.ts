@@ -21,6 +21,10 @@ export interface Settings {
   /** server cursor (ISO) for pulls */
   pulledAt: string | null;
   seeded: boolean;
+  /** Settings → Appearance. Missing on older installs = 'system'. */
+  appearance?: 'system' | 'light' | 'dark';
+  /** Evening mode starts at this hour (null = off). Missing on older installs = 18. */
+  eveningFrom?: number | null;
 }
 
 interface State extends Tables {
@@ -70,7 +74,7 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       ...emptyTables(),
-      settings: { remindersOn: false, reminderHour: 20, reminderMinute: 30, pushedAt: 0, pulledAt: null, seeded: false },
+      settings: { remindersOn: false, reminderHour: 20, reminderMinute: 30, pushedAt: 0, pulledAt: null, seeded: false, appearance: 'system', eveningFrom: 18 },
       hydrated: false,
 
       upsert: (coll, item) =>

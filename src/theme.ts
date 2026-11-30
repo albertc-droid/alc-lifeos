@@ -1,42 +1,29 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, useWindowDimensions } from 'react-native';
+import { useClock } from '@/lib/clock';
+import { isEveningHour } from '@/lib/evening';
+import { useStore } from '@/lib/store';
+import { palettes, WIDE, type Theme } from '@/tokens';
 
-const light = {
-  bg: '#FFFFFF',
-  card: '#F3F7F5',
-  ink: '#0F1F19',
-  mute: '#5B6D65',
-  line: '#E1EAE5',
-  brand: '#0F3D2E',
-  brandInk: '#FFFFFF',
-  brandMute: '#A9C9BB',
-  accent: '#FF6A3D',
-  accentInk: '#FFFFFF',
-  good: '#16A34A',
-  late: '#DC2626',
-  input: '#FFFFFF',
-};
+export { font, PAGE, palettes, radius, space, type, WIDE } from '@/tokens';
+export type { Theme } from '@/tokens';
 
-const dark: typeof light = {
-  bg: '#0B1612',
-  card: '#12221C',
-  ink: '#E8F1EC',
-  mute: '#93A89E',
-  line: '#203A30',
-  brand: '#0F3D2E',
-  brandInk: '#FFFFFF',
-  brandMute: '#9DBFB0',
-  accent: '#FF7A50',
-  accentInk: '#1A0B05',
-  good: '#4ADE80',
-  late: '#F87171',
-  input: '#0E1C17',
-};
-
-export type Theme = typeof light;
-
-export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? dark : light;
+/** True in the evening window (Settings → Evening mode). */
+export function useEvening(): boolean {
+  const from = useStore((s) => s.settings.eveningFrom);
+  const hour = useClock((s) => s.hour);
+  return isEveningHour(hour, from);
 }
 
-export const radius = { s: 10, m: 14, l: 20 };
-export const space = (n: number) => n * 4;
+/** Active palette: evening forces dark; otherwise Settings → Appearance (System / Light / Dark). */
+export function useTheme(): Theme {
+  const scheme = useColorScheme();
+  const appearance = useStore((s) => s.settings.appearance ?? 'system');
+  const evening = useEvening();
+  const dark = evening || appearance === 'dark' || (appearance === 'system' && scheme === 'dark');
+  return dark ? palettes.dark : palettes.light;
+}
+
+/** Desktop web, iPad, Mac: sidebar nav and a side column. */
+export function useWide(): boolean {
+  return useWindowDimensions().width >= WIDE;
+}
