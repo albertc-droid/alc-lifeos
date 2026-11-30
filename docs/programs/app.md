@@ -48,11 +48,11 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `npm run typecheck`, `npm test` (14 tests), `npm run build:web`.
 - Click-through: serve `dist/` with a single-page fallback and drive it with Playwright + Chrome. Set the time with `page.clock.set_fixed_time(...)` (09:00 for morning, 20:00 for evening) and carry data between contexts with `storage_state`. Inactive tab screens stay mounted on web, so scope locators to visible elements and use **exact** role names (Today's "Mood: Low" vs the sheet's "Low"). Wait for the sheet's "Task" radio before typing into capture. The 2026-11-30 run: 31 checks (morning light, system dark, evening, next-morning carry-over of tomorrow's big three, desktop 1280 with ⌘K/Escape), 0 console errors.
 - Web hosting: `vercel.json` / `public/_redirects`.
-- Phones: `eas.json` profiles. Change `com.yourname.lifeos` in `app.json` first.
+- Phones: `eas.json` profiles. Change `com.yourname.lifeos` in `app.json` first. Private install only (no store listing); options and constraints (Apple US$99/yr without a Mac, Android developer verification in Indonesia) are in STATUS Next 1.
 
 ## Known limits
 - Dates are typed as text or picked from chips; no native date picker yet.
 - No undo after delete (two-tap confirm or ×).
 - Sync is last-writer-wins per record.
-- Never run on a real phone yet; iOS glass and Android rendering unverified on device. Android glass is a solid surface (see design.md).
+- Checked on an iPhone in Expo Go (2026-11-30, all good). Runs only through Expo Go + the PC dev server until a standalone build is made (see STATUS Next 1). Android glass is a near-solid surface (see design.md).
 - Long single-line inline fields (e.g. a spark with a long #tag) clip at the right edge instead of wrapping.

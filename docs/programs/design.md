@@ -35,5 +35,5 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 
 ## Known gaps / next
 - **Android:** glass is a near-solid surface. Real blur needs `expo-blur` `BlurView` with `blurMethod="dimezisBlurViewSdk31Plus"` and `blurTarget` = ref of a `BlurTargetView` wrapping the screen content behind the bar (SDK 58 API). Not wired because it can't be verified without a device.
-- **iOS:** glass verified only by API reading; needs a run in Expo Go on iOS 26+ (tint strength, legibility of sheets over the dim backdrop).
+- **iOS:** checked in Expo Go on the user's iPhone (2026-11-30): tab bar, + button, sheets over the backdrop, Reduce Transparency fallback and evening mode all looked good; no changes.
 - No haptics or press animations on the glass yet; no app icon redesign.
