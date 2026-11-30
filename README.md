@@ -1,0 +1,107 @@
+# LifeOS
+
+Your personal operating system for growth, tasks, goals and work. One codebase, three apps: **website, iPhone, Android** (Expo SDK 58 + Expo Router).
+
+| Screen | What it does |
+|---|---|
+| **Today** | Big three, tasks due today, one-tap habits, mood/energy check-in, wheel of life |
+| **Tasks** | Natural-language quick add, Today / Next 14 days / Inbox / All / Done, area filter, search, full editor |
+| **Goals** | 12-week goals with a "why", milestones, progress, linked tasks |
+| **Habits** | 14-day grid you can edit, streaks, 30-day consistency |
+| **Review** | Weekly stats, reflection prompts, AI coach, wheel-of-life rescoring, journal history |
+| **Settings** | Life areas, daily reminder, cross-device sync, JSON export |
+
+**Quick add syntax:** `Book dentist fri #health !1`
+- `#tag` puts the task in a life area (matches the start of any word: `#rel` → Relationships)
+- `!1` / `!2` / `!3` sets priority (1 = high)
+- `today`, `tomorrow`, `mon`…`sun`, `next week`, `in 3 days` and `2026-12-24` set the due date
+
+Everything works offline and is saved on the device. Sync is optional.
+
+---
+
+## 1. Run it (5 minutes)
+
+Needs [Node.js 20+](https://nodejs.org).
+
+```bash
+cd lifeos
+npm install
+npx expo start
+```
+
+- **Phone:** install **Expo Go** from the App Store or Play Store and scan the QR code.
+- **Browser:** press `w`.
+
+## 2. Turn on sync (phone ⇄ web), ~10 minutes
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. **SQL Editor** → paste `supabase/schema.sql` → **Run**. This creates one `items` table with row-level security, so each account only sees its own data.
+3. **Authentication → Providers → Email:** keep it enabled. Under **Email Templates → Magic Link**, make sure the template includes `{{ .Token }}` so the email contains a 6-digit code.
+4. Copy `.env.example` to `.env` and fill in the values from **Project Settings → API**.
+5. Restart `npx expo start`, then sign in from **Settings** on each device.
+
+How sync works: there's one row per record. When two devices edit the same record, the newer edit wins. A server-side trigger makes sure an older edit never overwrites a newer one. The app syncs on launch, when you return to it, and 3 seconds after each change.
+
+## 3. Turn on the AI coach (optional)
+
+The coach runs as a Supabase Edge Function, so your Anthropic API key never ships inside the app.
+
+```bash
+npx supabase login
+npx supabase link --project-ref YOUR-PROJECT-REF
+npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
+npx supabase functions deploy coach
+```
+
+No API key? **Review → Share to Claude app** sends your week summary, with the coaching prompt, to the Claude app on your phone.
+
+## 4. Ship it
+
+**Website:** `npm run build:web` creates `dist/`, ready to deploy to Vercel (`vercel.json` included) or Netlify (`public/_redirects` included). You can also "Add to Home Screen" from the phone browser.
+
+**Your phone, installed like a real app** (no Mac needed; builds run in the cloud):
+
+```bash
+npm i -g eas-cli && eas login
+eas build:configure
+eas build --profile preview --platform android    # .apk you can sideload today
+eas build --profile production --platform ios     # needs an Apple Developer account ($99/yr)
+eas submit --platform ios                         # TestFlight / App Store
+```
+
+Before your first build, change `com.yourname.lifeos` in `app.json` to your own ID. Daily reminders work best in a real build; Expo Go is fine for everything else.
+
+## Project map
+
+```
+src/app/              screens (Expo Router: each file is a route)
+  (tabs)/index.tsx    Today
+  (tabs)/tasks.tsx    Tasks
+  (tabs)/goals.tsx    Goals
+  (tabs)/habits.tsx   Habits
+  (tabs)/review.tsx   Weekly review + coach
+  task.tsx            Task editor (modal)
+  settings.tsx        Areas, reminders, sync, backup
+src/lib/
+  store.ts            Zustand store, saved to AsyncStorage (works on web too)
+  quickAdd.ts         natural-language parser
+  stats.ts            streaks, rates, weekly stats
+  sync.ts             Supabase push/pull, email-code sign-in
+  coach.ts            week summary + coach call
+  notifications.ts    daily check-in reminder
+src/components/       UI kit, QuickAdd, Wheel (react-native-svg)
+supabase/             schema.sql, functions/coach
+tests/                unit tests (npm test)
+```
+
+Checks: `npm run typecheck` · `npm test` · `npm run build:web`
+
+## Roadmap (suggested next builds)
+
+1. **Home-screen widgets:** "today's big three" plus a habit tick, via `expo-widgets` / a config plugin.
+2. **Auto-logging:** steps and sleep from Apple HealthKit / Android Health Connect turned into auto-ticked habits.
+3. **Capture anywhere:** share-sheet "Add to LifeOS", a Telegram/WhatsApp bot that writes to the `items` table, and voice input.
+4. **LifeOS MCP server:** expose `items` to Claude so you can say "move everything overdue to Saturday" from any chat.
+5. **Calendar:** read Google Calendar and time-block the big three.
+6. **Seasons:** 12-week cycles with a quarterly retro and an area-score trend chart.

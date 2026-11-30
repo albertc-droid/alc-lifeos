@@ -1,0 +1,113 @@
+// Two-way sync with Supabase: one generic `items` table, last-writer-wins per record.
+//   push: every local record changed since `pushedAt`
+//   pull: every server row whose `synced_at` is past our cursor (server clock, so device clock skew can't hide rows)
+import { AppState } from 'react-native';
+import { create } from 'zustand';
+import { supabase } from './supabase.ts';
+import { useStore } from './store.ts';
+import { COLLECTIONS, type Coll, type Entities } from './types.ts';
+
+type Status = 'off' | 'signed-out' | 'idle' | 'syncing' | 'error';
+
+export const useSyncStatus = create<{ status: Status; error: string | null; lastSync: number | null; email: string | null }>(
+  () => ({ status: supabase ? 'signed-out' : 'off', error: null, lastSync: null, email: null }),
+);
+
+let running: Promise<void> | null = null;
+let queued = false;
+
+export function syncNow(): Promise<void> {
+  if (running) { queued = true; return running; }
+  running = doSync().finally(() => {
+    running = null;
+    if (queued) { queued = false; void syncNow(); }
+  });
+  return running;
+}
+
+async function doSync() {
+  if (!supabase) return;
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { useSyncStatus.setState({ status: 'signed-out', email: null }); return; }
+  useSyncStatus.setState({ status: 'syncing', email: session.user.email ?? null });
+
+  try {
+    const store = useStore.getState();
+    const cutoff = Date.now();
+    const since = store.settings.pushedAt;
+
+    const rows = COLLECTIONS.flatMap((c) =>
+      Object.values(store[c] as Record<string, Entities[Coll]>)
+        .filter((r) => r.updatedAt > since)
+        .map((r) => ({
+          user_id: session.user.id, collection: c, id: r.id, data: r, updated_at: r.updatedAt, deleted: !!r.deleted,
+        })),
+    );
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await supabase.from('items').upsert(rows.slice(i, i + 500), { onConflict: 'user_id,collection,id' });
+      if (error) throw error;
+    }
+
+    let cursor = store.settings.pulledAt;
+    for (;;) {
+      let q = supabase.from('items').select('collection,data,synced_at').order('synced_at', { ascending: true }).limit(1000);
+      if (cursor) q = q.gt('synced_at', cursor);
+      const { data, error } = await q;
+      if (error) throw error;
+      if (!data?.length) break;
+      useStore.getState().mergeRemote(data as { collection: Coll; data: Entities[Coll] }[]);
+      cursor = data[data.length - 1].synced_at as string;
+      if (data.length < 1000) break;
+    }
+
+    useStore.getState().setSettings({ pushedAt: cutoff, pulledAt: cursor });
+    useSyncStatus.setState({ status: 'idle', error: null, lastSync: Date.now() });
+  } catch (e) {
+    useSyncStatus.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+  }
+}
+
+/** Call once from the root layout: syncs on start, on foreground, and a few seconds after edits. */
+export function startSync(): () => void {
+  if (!supabase) return () => {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const soon = () => { if (timer) clearTimeout(timer); timer = setTimeout(() => void syncNow(), 3000); };
+
+  void syncNow();
+  const { data: authSub } = supabase.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_IN') void syncNow();
+    if (event === 'SIGNED_OUT') useSyncStatus.setState({ status: 'signed-out', email: null });
+  });
+  const appSub = AppState.addEventListener('change', (s) => { if (s === 'active') void syncNow(); });
+  const unsubStore = useStore.subscribe((s, prev) => {
+    if (COLLECTIONS.some((c) => s[c] !== prev[c])) soon();
+  });
+
+  return () => {
+    if (timer) clearTimeout(timer);
+    authSub.subscription.unsubscribe();
+    appSub.remove();
+    unsubStore();
+  };
+}
+
+// ---------- email one-time-code sign-in (no deep links needed) ----------
+export async function sendCode(email: string) {
+  if (!supabase) throw new Error('Sync is not configured');
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  if (error) throw error;
+}
+
+export async function verifyCode(email: string, token: string) {
+  if (!supabase) throw new Error('Sync is not configured');
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
+  if (error) throw error;
+  // Force a full push + pull for this account.
+  useStore.getState().setSettings({ pushedAt: 0, pulledAt: null });
+  await syncNow();
+}
+
+export async function signOut() {
+  await supabase?.auth.signOut();
+  useStore.getState().setSettings({ pushedAt: 0, pulledAt: null });
+}

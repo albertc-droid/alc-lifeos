@@ -1,0 +1,205 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { addDays, ymd } from './dates.ts';
+import { parseQuickAdd } from './quickAdd.ts';
+import type { Area, Coll, Entities, Goal, Habit, ID, Journal, Review, Task } from './types.ts';
+import { COLLECTIONS } from './types.ts';
+
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+export const today = () => ymd(new Date());
+
+type Tables = { [K in Coll]: Record<ID, Entities[K]> };
+
+export interface Settings {
+  remindersOn: boolean;
+  reminderHour: number;
+  reminderMinute: number;
+  /** ms timestamp: local changes newer than this still need pushing */
+  pushedAt: number;
+  /** server cursor (ISO) for pulls */
+  pulledAt: string | null;
+  seeded: boolean;
+}
+
+interface State extends Tables {
+  settings: Settings;
+  hydrated: boolean;
+
+  upsert<K extends Coll>(coll: K, item: Entities[K]): void;
+  patch<K extends Coll>(coll: K, id: ID, changes: Partial<Entities[K]>): void;
+  remove(coll: Coll, id: ID): void;
+  restore(coll: Coll, id: ID): void;
+  mergeRemote(rows: { collection: Coll; data: Entities[Coll] }[]): void;
+  setSettings(s: Partial<Settings>): void;
+
+  quickAdd(text: string, extra?: Partial<Task>): Task | null;
+  toggleTask(id: ID): void;
+  toggleHabit(id: ID, date: string): void;
+  journalFor(date: string): Journal;
+  patchJournal(date: string, changes: Partial<Journal>): void;
+  patchReview(week: string, changes: Partial<Review>): void;
+  toggleMilestone(goalId: ID, msId: ID): void;
+  seedIfEmpty(): void;
+}
+
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {} });
+
+export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
+  { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
+  { id: 'area-work', name: 'Work & career', color: '#3B82F6', score: 5, order: 1 },
+  { id: 'area-growth', name: 'Mind & growth', color: '#8B5CF6', score: 5, order: 2 },
+  { id: 'area-people', name: 'Relationships', color: '#F43F5E', score: 5, order: 3 },
+  { id: 'area-money', name: 'Money', color: '#F59E0B', score: 5, order: 4 },
+  { id: 'area-fun', name: 'Fun & adventure', color: '#06B6D4', score: 5, order: 5 },
+];
+
+export const AREA_COLORS = ['#22C55E', '#3B82F6', '#8B5CF6', '#F43F5E', '#F59E0B', '#06B6D4', '#EC4899', '#84CC16', '#64748B'];
+
+const emptyJournal = (date: string): Journal => ({
+  id: date, date, updatedAt: 0,
+  big3: [{ title: '', done: false }, { title: '', done: false }, { title: '', done: false }],
+});
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      ...emptyTables(),
+      settings: { remindersOn: false, reminderHour: 20, reminderMinute: 30, pushedAt: 0, pulledAt: null, seeded: false },
+      hydrated: false,
+
+      upsert: (coll, item) =>
+        set((s) => ({ [coll]: { ...s[coll], [item.id]: { ...item, updatedAt: Date.now() } } }) as Partial<State>),
+
+      patch: (coll, id, changes) => {
+        const cur = get()[coll][id];
+        if (!cur) return;
+        get().upsert(coll, { ...cur, ...changes } as never);
+      },
+
+      remove: (coll, id) => get().patch(coll, id, { deleted: true } as never),
+      restore: (coll, id) => get().patch(coll, id, { deleted: false } as never),
+
+      // Last-writer-wins by updatedAt; remote timestamps are kept as-is.
+      mergeRemote: (rows) =>
+        set((s) => {
+          const next = { ...emptyTables() } as Tables;
+          for (const c of COLLECTIONS) next[c] = { ...s[c] } as never;
+          for (const { collection, data } of rows) {
+            if (!COLLECTIONS.includes(collection)) continue;
+            const local = next[collection][data.id];
+            if (!local || data.updatedAt > local.updatedAt) (next[collection] as Record<ID, unknown>)[data.id] = data;
+          }
+          return next;
+        }),
+
+      setSettings: (changes) => set((s) => ({ settings: { ...s.settings, ...changes } })),
+
+      quickAdd: (text, extra) => {
+        const areas = Object.values(get().areas).filter((a) => !a.deleted);
+        const p = parseQuickAdd(text, areas, today());
+        if (!p.title) return null;
+        // Screen defaults (e.g. due today) fill gaps; anything typed explicitly wins.
+        const t: Task = {
+          id: uid(), done: false, createdAt: Date.now(), updatedAt: Date.now(), ...extra,
+          title: p.title,
+          areaId: p.areaId ?? extra?.areaId ?? null,
+          due: p.due ?? extra?.due ?? null,
+          priority: p.priority !== 2 ? p.priority : (extra?.priority ?? 2),
+        };
+        get().upsert('tasks', t);
+        return t;
+      },
+
+      toggleTask: (id) => {
+        const t = get().tasks[id];
+        if (t) get().patch('tasks', id, { done: !t.done, doneAt: t.done ? null : today() });
+      },
+
+      toggleHabit: (id, date) => {
+        const h = get().habits[id];
+        if (!h) return;
+        const log = { ...h.log };
+        if (log[date]) delete log[date]; else log[date] = 1;
+        get().patch('habits', id, { log });
+      },
+
+      journalFor: (date) => get().journal[date] ?? emptyJournal(date),
+
+      patchJournal: (date, changes) => get().upsert('journal', { ...get().journalFor(date), ...changes }),
+
+      patchReview: (week, changes) =>
+        get().upsert('reviews', { ...(get().reviews[week] ?? { id: week, week, updatedAt: 0 }), ...changes }),
+
+      toggleMilestone: (goalId, msId) => {
+        const g = get().goals[goalId];
+        if (!g) return;
+        const milestones = g.milestones.map((m) => (m.id === msId ? { ...m, done: !m.done, doneAt: m.done ? null : today() } : m));
+        get().patch('goals', goalId, { milestones });
+      },
+
+      // Deterministic ids, so a second device that seeds before its first sync merges instead of duplicating.
+      seedIfEmpty: () => {
+        const s = get();
+        if (s.settings.seeded) return;
+        const now = Date.now();
+        const areas: Record<ID, Area> = {};
+        STARTER_AREAS.forEach((a) => (areas[a.id] = { ...a, updatedAt: 1 }));
+        const d = today();
+        const onboarding: [string, string, string | null][] = [
+          ['onboard-1', 'Score your 6 life areas in Review', 'area-growth'],
+          ['onboard-2', 'Set one goal for the area that needs it most', 'area-growth'],
+          ['onboard-3', 'Add 2–3 daily habits worth tracking', 'area-health'],
+        ];
+        const tasks: Record<ID, Task> = {};
+        onboarding.forEach(([id, title, areaId]) => {
+          tasks[id] = { id, title, areaId, due: d, priority: 2, done: false, createdAt: now, updatedAt: 1 };
+        });
+        set({
+          areas: Object.keys(s.areas).length ? s.areas : areas,
+          tasks: Object.keys(s.tasks).length ? s.tasks : tasks,
+          settings: { ...s.settings, seeded: true },
+        });
+      },
+    }),
+    {
+      name: 'lifeos-v1',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, settings }) as unknown as State,
+      onRehydrateStorage: () => (state) => {
+        useStore.setState({ hydrated: true });
+        state?.seedIfEmpty();
+      },
+    },
+  ),
+);
+
+// ---------- selectors (filter out soft-deleted rows) ----------
+const live = <T extends { deleted?: boolean }>(r: Record<string, T>) => Object.values(r).filter((x) => !x.deleted);
+
+export const selectAreas = (s: State) => live(s.areas).sort((a, b) => a.order - b.order);
+export const selectHabits = (s: State) => live(s.habits).sort((a, b) => a.order - b.order);
+export const selectGoals = (s: State) => live(s.goals).sort((a, b) => (a.target ?? '9999').localeCompare(b.target ?? '9999'));
+export const selectTasks = (s: State) => live(s.tasks);
+
+export function sortTasks(list: Task[]): Task[] {
+  return [...list].sort(
+    (a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.priority - b.priority || a.createdAt - b.createdAt,
+  );
+}
+
+export type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'all' | 'done';
+
+export function filterTasks(list: Task[], f: TaskFilter, d = today()): Task[] {
+  switch (f) {
+    case 'today': return sortTasks(list.filter((t) => !t.done && t.due && t.due <= d));
+    case 'upcoming': return sortTasks(list.filter((t) => !t.done && t.due && t.due > d && t.due <= addDays(d, 14)));
+    case 'inbox': return sortTasks(list.filter((t) => !t.done && !t.due));
+    case 'all': return sortTasks(list.filter((t) => !t.done));
+    case 'done': return [...list.filter((t) => t.done)].sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? '') || b.updatedAt - a.updatedAt);
+  }
+}
+
+export type { State as LifeState };
+export type { Goal, Habit };

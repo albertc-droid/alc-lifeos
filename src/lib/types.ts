@@ -1,0 +1,96 @@
+export type ID = string;
+
+/** Every synced record carries these. `deleted` is a soft delete so removals sync too. */
+export interface Base {
+  id: ID;
+  updatedAt: number;
+  deleted?: boolean;
+}
+
+export interface Area extends Base {
+  name: string;
+  color: string;
+  /** Wheel-of-life score, 1–10 */
+  score: number;
+  order: number;
+}
+
+export type Priority = 1 | 2 | 3;
+export type Energy = 'low' | 'med' | 'high';
+
+export interface Task extends Base {
+  title: string;
+  notes?: string;
+  areaId?: ID | null;
+  goalId?: ID | null;
+  /** YYYY-MM-DD, local */
+  due?: string | null;
+  priority: Priority;
+  energy?: Energy | null;
+  done: boolean;
+  doneAt?: string | null;
+  createdAt: number;
+}
+
+export interface Milestone {
+  id: ID;
+  title: string;
+  done: boolean;
+  doneAt?: string | null;
+}
+
+export interface Goal extends Base {
+  title: string;
+  why?: string;
+  areaId?: ID | null;
+  target?: string | null;
+  milestones: Milestone[];
+  status: 'active' | 'achieved';
+  createdAt: number;
+}
+
+export interface Habit extends Base {
+  name: string;
+  areaId?: ID | null;
+  /** date (YYYY-MM-DD) -> 1 when done */
+  log: Record<string, 1>;
+  order: number;
+  createdAt: number;
+}
+
+export interface BigThree {
+  title: string;
+  done: boolean;
+}
+
+/** One per day; id is the date. */
+export interface Journal extends Base {
+  date: string;
+  mood?: number;
+  energy?: number;
+  big3: BigThree[];
+  win?: string;
+  grateful?: string;
+  notes?: string;
+}
+
+/** One per week; id is the Monday date. */
+export interface Review extends Base {
+  week: string;
+  wins?: string;
+  friction?: string;
+  focus?: string;
+  coach?: string;
+}
+
+export interface Entities {
+  areas: Area;
+  tasks: Task;
+  goals: Goal;
+  habits: Habit;
+  journal: Journal;
+  reviews: Review;
+}
+
+export type Coll = keyof Entities;
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews'];

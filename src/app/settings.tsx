@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
+import { Btn, Card, Chip, ConfirmBtn, Field, Muted, Row } from '@/components/ui';
+import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
+import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
+import { syncConfigured } from '@/lib/supabase';
+import { sendCode, signOut, syncNow, useSyncStatus, verifyCode } from '@/lib/sync';
+import { COLLECTIONS } from '@/lib/types';
+import { pad } from '@/lib/dates';
+import { useTheme } from '@/theme';
+
+const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
+
+export default function Settings() {
+  const t = useTheme();
+  return (
+    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, gap: 16, maxWidth: 720, width: '100%', alignSelf: 'center', paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+      <Areas />
+      <Reminders />
+      <SyncCard />
+      <Backup />
+    </ScrollView>
+  );
+}
+
+function Areas() {
+  const t = useTheme();
+  const areas = useStore(useShallow(selectAreas));
+  const { patch, remove, upsert } = useStore.getState();
+  const [name, setName] = useState('');
+
+  const add = () => {
+    if (!name.trim()) return;
+    upsert('areas', { id: uid(), name: name.trim(), color: AREA_COLORS[areas.length % AREA_COLORS.length], score: 5, order: areas.length, updatedAt: Date.now() });
+    setName('');
+  };
+  const nextColor = (c: string) => AREA_COLORS[(AREA_COLORS.indexOf(c) + 1) % AREA_COLORS.length];
+
+  return (
+    <Card title="Life areas" hint="5–8 areas works best. Tap a colour to change it. Tasks use the first word as a #tag.">
+      {areas.map((a) => (
+        <Row key={a.id}>
+          <Pressable onPress={() => patch('areas', a.id, { color: nextColor(a.color) })} accessibilityLabel={`Change colour of ${a.name}`}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: a.color }} />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Field value={a.name} onChangeText={(v) => patch('areas', a.id, { name: v })} accessibilityLabel="Area name" />
+          </View>
+          <ConfirmBtn label="" confirmLabel="Sure?" onConfirm={() => remove('areas', a.id)} />
+        </Row>
+      ))}
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Field value={name} onChangeText={setName} onSubmitEditing={add} placeholder="Add an area — e.g. Home, Faith, Creativity" />
+        </View>
+        <Btn label="Add" icon="add" onPress={add} disabled={!name.trim()} />
+      </Row>
+      <Muted style={{ color: t.mute }}>Tip: in quick add, “#health” or “#rel” files a task under that area.</Muted>
+    </Card>
+  );
+}
+
+function Reminders() {
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const apply = async (on: boolean, hour = settings.reminderHour, minute = settings.reminderMinute) => {
+    setSettings({ remindersOn: on, reminderHour: hour, reminderMinute: minute });
+    if (!on) { await cancelDailyCheckin(); setMsg(null); return; }
+    const ok = await scheduleDailyCheckin(hour, minute);
+    if (!ok) { setSettings({ remindersOn: false }); setMsg('Notifications are blocked — allow them in your phone’s settings.'); }
+    else setMsg(`Daily check-in set for ${pad(hour)}:${pad(minute)}.`);
+  };
+
+  return (
+    <Card title="Daily check-in reminder" hint="One nudge a day to tick habits, log mood and set tomorrow's big three.">
+      {remindersSupported ? (
+        <>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Muted>Remind me</Muted>
+            <Switch value={settings.remindersOn} onValueChange={(v) => void apply(v)} />
+          </Row>
+          <Row wrap>
+            {REMINDER_TIMES.map(([h, m]) => (
+              <Chip key={`${h}${m}`} label={`${pad(h)}:${pad(m)}`} active={settings.reminderHour === h && settings.reminderMinute === m}
+                onPress={() => void apply(true, h, m)} />
+            ))}
+          </Row>
+          {msg ? <Muted>{msg}</Muted> : null}
+        </>
+      ) : (
+        <Muted>Reminders run on the iPhone and Android apps. On the web, install the app on your phone to get them.</Muted>
+      )}
+    </Card>
+  );
+}
+
+function SyncCard() {
+  const t = useTheme();
+  const { status, error, lastSync, email } = useSyncStatus();
+  const [addr, setAddr] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true); setErr(null);
+    try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+
+  if (!syncConfigured) {
+    return (
+      <Card title="Sync across devices" hint="Everything is saved on this device right now.">
+        <Muted>To sync your phone and the website, add your Supabase URL and key to the .env file (see README → “Turn on sync”), then restart the app.</Muted>
+      </Card>
+    );
+  }
+
+  return (
+    <Card title="Sync across devices" hint={email ? `Signed in as ${email}` : 'Sign in with a one-time email code — no password.'}>
+      {status === 'signed-out' ? (
+        <>
+          <Field label="Email" value={addr} onChangeText={setAddr} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
+          {sent ? <Field label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="123456" /> : null}
+          <Row wrap>
+            {!sent ? (
+              <Btn label="Email me a code" icon="mail-outline" disabled={busy || !addr.includes('@')} onPress={() => run(async () => { await sendCode(addr.trim()); setSent(true); })} />
+            ) : (
+              <>
+                <Btn label="Sign in" icon="log-in-outline" disabled={busy || code.trim().length < 6} onPress={() => run(() => verifyCode(addr.trim(), code.trim()))} />
+                <Btn kind="ghost" label="Resend" disabled={busy} onPress={() => run(() => sendCode(addr.trim()))} />
+              </>
+            )}
+          </Row>
+        </>
+      ) : (
+        <>
+          <Muted>
+            {status === 'syncing' ? 'Syncing…' : status === 'error' ? `Sync error: ${error}` : lastSync ? `Last synced ${new Date(lastSync).toLocaleTimeString()}` : 'Ready'}
+          </Muted>
+          <Row wrap>
+            <Btn label="Sync now" icon="sync-outline" disabled={status === 'syncing'} onPress={() => void syncNow()} />
+            <Btn kind="ghost" label="Sign out" onPress={() => run(signOut)} />
+          </Row>
+        </>
+      )}
+      {err ? <Text style={{ color: t.late }}>{err}</Text> : null}
+    </Card>
+  );
+}
+
+function Backup() {
+  const exportAll = () => {
+    const s = useStore.getState();
+    const data = Object.fromEntries(COLLECTIONS.map((c) => [c, Object.values(s[c]).filter((x) => !x.deleted)]));
+    Share.share({ message: JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2) }).catch(() => {});
+  };
+  return (
+    <Card title="Backup" hint="Your data, your exit. Export everything as JSON any time.">
+      <Row><Btn kind="ghost" label="Export all data" icon="download-outline" onPress={exportAll} /></Row>
+    </Card>
+  );
+}

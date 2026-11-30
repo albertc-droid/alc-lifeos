@@ -1,0 +1,39 @@
+-- LifeOS sync schema. Paste into Supabase → SQL Editor → Run.
+-- One generic table: every record (task, goal, habit, journal day, review, area) is a JSON row.
+
+create table if not exists public.items (
+  user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
+  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews')),
+  id         text        not null,
+  data       jsonb       not null,
+  updated_at bigint      not null,              -- client ms timestamp, used for last-writer-wins
+  deleted    boolean     not null default false,
+  synced_at  timestamptz not null default clock_timestamp(),  -- server clock, used as the pull cursor
+  primary key (user_id, collection, id)
+);
+
+create index if not exists items_user_synced on public.items (user_id, synced_at);
+
+-- Last-writer-wins: an older write never overwrites a newer one.
+create or replace function public.items_lww() returns trigger
+language plpgsql as $$
+begin
+  if tg_op = 'UPDATE' and new.updated_at <= old.updated_at then
+    return old;
+  end if;
+  new.synced_at := clock_timestamp();
+  return new;
+end $$;
+
+drop trigger if exists items_lww on public.items;
+create trigger items_lww before insert or update on public.items
+  for each row execute function public.items_lww();
+
+-- Row level security: each person only ever sees their own rows.
+alter table public.items enable row level security;
+
+drop policy if exists "own rows" on public.items;
+create policy "own rows" on public.items
+  for all to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
