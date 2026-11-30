@@ -1,5 +1,5 @@
 // Journal tab: prompts, Stoic guides, daily quotes, streak, timeline and search. Pure, so Node can test it.
-import { addDays } from './dates.ts';
+import { addDays, toDate, ymd } from './dates.ts';
 import type { Entry, EntryKind, Journal } from './types.ts';
 
 function hash(s: string): number {
@@ -69,6 +69,18 @@ export const GUIDES: Record<'morning' | 'evening', Guide> = {
   },
 };
 
+// ---------- tap-tags ----------
+export const SLEEP = ['Poor sleep', 'Light sleep', 'Restful sleep', 'Great sleep'];
+export const FEELINGS_GOOD = ['Calm', 'Grateful', 'Proud', 'Loved', 'Energised', 'Focused', 'Hopeful', 'Content'];
+export const FEELINGS_HARD = ['Anxious', 'Stressed', 'Tired', 'Frustrated', 'Sad', 'Lonely', 'Overwhelmed', 'Bored'];
+export const FEELINGS = [...FEELINGS_GOOD, ...FEELINGS_HARD];
+export const isHardFeeling = (f: string) => FEELINGS_HARD.includes(f);
+
+export const toggleIn = <T,>(list: T[] | undefined, x: T): T[] => {
+  const l = list ?? [];
+  return l.includes(x) ? l.filter((y) => y !== x) : [...l, x];
+};
+
 // ---------- daily quote ----------
 export interface Quote { text: string; by: string }
 
@@ -113,8 +125,9 @@ export function entryText(e: Entry): string {
   return parts.filter((p) => p.trim()).join('\n');
 }
 
-export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'>) =>
-  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim());
+/** Nothing written and nothing tapped. */
+export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'> & Partial<Pick<Entry, 'sleep' | 'focus' | 'feelings'>>) =>
+  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim()) && !e.sleep && !e.focus?.length && !e.feelings?.length;
 
 /** A check-in counts as journaling once it has a mood or any words. */
 export const checkInWritten = (j: Journal) => !!(j.mood || j.win?.trim() || j.grateful?.trim() || j.notes?.trim());
@@ -130,7 +143,7 @@ export function journalStreak(days: Set<string>, today: string): number {
 export function matchesQuery(e: Entry, q: string): boolean {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
-  const hay = [entryText(e), e.prompt ?? '', e.quote?.text ?? '', ...(e.answers ?? []).map((x) => x.q)].join('\n').toLowerCase();
+  const hay = [entryText(e), e.prompt ?? '', e.quote?.text ?? '', ...(e.answers ?? []).map((x) => x.q), ...(e.feelings ?? [])].join('\n').toLowerCase();
   return hay.includes(needle);
 }
 
@@ -149,4 +162,33 @@ export function groupDays(entries: Entry[], checkIns: Journal[], q = ''): Day[] 
   }
   for (const d of days.values()) d.entries.sort((a, b) => b.createdAt - a.createdAt);
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// ---------- week strip + on this day ----------
+/** The seven days (Mon–Sun) of the week containing `date`. */
+export function weekDays(monday: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/** Same day of the month, n months back (clamped to the month's last day). */
+export function monthsAgo(date: string, n: number): string {
+  const d = toDate(date);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - n);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return ymd(d);
+}
+
+/** "On this day": the first of a year / six months / a month / a week ago that has writing. */
+export function memoryDay(days: Set<string>, today: string): { date: string; label: string } | null {
+  const tries: [string, string][] = [
+    [monthsAgo(today, 12), 'A year ago today'],
+    [monthsAgo(today, 6), 'Six months ago today'],
+    [monthsAgo(today, 1), 'A month ago today'],
+    [addDays(today, -7), 'A week ago today'],
+  ];
+  for (const [date, label] of tries) if (days.has(date)) return { date, label };
+  return null;
 }

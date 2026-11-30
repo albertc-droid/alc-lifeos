@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { GuideCards } from '@/components/GuideCards';
-import { Btn, ConfirmBtn, Field, Muted, Row, Screen, T } from '@/components/ui';
+import { useShallow } from 'zustand/react/shallow';
+import { GuideCards, TagGroup, type TagCard } from '@/components/GuideCards';
+import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, T, Tag } from '@/components/ui';
 import { fmtLong } from '@/lib/dates';
-import { GUIDES, isEmptyEntry, pickPrompt, pickQuote } from '@/lib/journal';
-import { uid, useStore } from '@/lib/store';
+import { FEELINGS_GOOD, FEELINGS_HARD, GUIDES, isEmptyEntry, pickPrompt, pickQuote, SLEEP, toggleIn } from '@/lib/journal';
+import { MOODS } from '@/lib/labels';
+import { selectAreas, uid, useStore } from '@/lib/store';
 import type { Entry, EntryKind } from '@/lib/types';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useTheme } from '@/theme';
@@ -41,16 +43,26 @@ export default function EntryEditor() {
   const [answers, setAnswers] = useState<{ q: string; a: string }[]>(
     existing?.answers ?? guide?.questions.map((x) => ({ q: x.q, a: '' })) ?? [],
   );
+  const [sleep, setSleep] = useState<number | null>(existing?.sleep ?? null);
+  const [focus, setFocus] = useState<string[]>(existing?.focus ?? []);
+  const [feelings, setFeelings] = useState<string[]>(existing?.feelings ?? []);
+  const areas = useStore(useShallow(selectAreas));
+  // The evening's mood is the day's check-in mood (one source of truth, also shown on Today).
+  const mood = useStore((s) => s.journal[base.date]?.mood);
+  const patchJournal = useStore((s) => s.patchJournal);
   // Guides: one card at a time for a new entry; an existing one opens on the summary.
   const [step, setStep] = useState<number | 'summary'>(existing ? 'summary' : 0);
   const stored = useStore((s) => !!s.entries[base.id] && !s.entries[base.id].deleted);
 
-  const build = (next: { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null }): Entry => ({
+  type Next = { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null; sleep?: number | null; focus?: string[]; feelings?: string[] };
+  const build = (next: Next): Entry => ({
     id: base.id, date: base.date, createdAt: base.createdAt, updatedAt: Date.now(), kind: base.kind, deleted: false,
     prompt: next.prompt !== undefined ? next.prompt : prompt,
     body: next.body !== undefined ? next.body : body,
     answers: guide ? (next.answers ?? answers) : undefined,
     quote: base.quote,
+    ...(base.kind === 'morning' ? { sleep: next.sleep !== undefined ? next.sleep : sleep, focus: next.focus ?? focus } : {}),
+    ...(base.kind === 'evening' ? { feelings: next.feelings ?? feelings } : {}),
   });
   const save = (next: Parameters<typeof build>[0]) => {
     const e = build(next);
@@ -58,12 +70,62 @@ export default function EntryEditor() {
   };
 
   // Leaving with everything cleared: drop the entry instead of keeping an empty one.
-  const latest = useRef({ body, answers });
-  latest.current = { body, answers };
+  const latest = useRef({ body, answers, sleep, focus, feelings });
+  latest.current = { body, answers, sleep, focus, feelings };
   useEffect(() => () => {
     const e = useStore.getState().entries[base.id];
     if (e && !e.deleted && isEmptyEntry(latest.current)) useStore.getState().remove('entries', base.id);
   }, [base.id]);
+
+  const areaById = (id: string) => areas.find((a) => a.id === id);
+  const tags: TagCard | undefined = base.kind === 'morning' ? {
+    title: 'Sleep and focus',
+    body: (
+      <>
+        <TagGroup label="How did you sleep?">
+          {SLEEP.map((l, i) => (
+            <Chip key={l} label={l} active={sleep === i + 1}
+              onPress={() => { const v = sleep === i + 1 ? null : i + 1; setSleep(v); save({ sleep: v }); }} />
+          ))}
+        </TagGroup>
+        <TagGroup label="What’s today about?">
+          {areas.map((a) => (
+            <Chip key={a.id} label={a.name} color={a.color} accessibilityRole="checkbox" active={focus.includes(a.id)}
+              onPress={() => { const v = toggleIn(focus, a.id); setFocus(v); save({ focus: v }); }} />
+          ))}
+        </TagGroup>
+      </>
+    ),
+    summary: sleep || focus.length ? (
+      <Row wrap style={{ gap: 6 }}>
+        {sleep ? <Tag label={SLEEP[sleep - 1]} /> : null}
+        {focus.map((id) => areaById(id)).filter(Boolean).map((a) => <Tag key={a!.id} label={a!.name} color={a!.color} />)}
+      </Row>
+    ) : null,
+  } : base.kind === 'evening' ? {
+    title: 'Mood and feelings',
+    body: (
+      <>
+        <TagGroup label="How was today?">
+          {MOODS.map((l, i) => (
+            <Chip key={l} label={l} active={mood === i + 1} onPress={() => patchJournal(base.date, { mood: i + 1 })} />
+          ))}
+        </TagGroup>
+        <TagGroup label="How did you feel?">
+          {[...FEELINGS_GOOD, ...FEELINGS_HARD].map((f) => (
+            <Chip key={f} label={f} accessibilityRole="checkbox" active={feelings.includes(f)}
+              onPress={() => { const v = toggleIn(feelings, f); setFeelings(v); save({ feelings: v }); }} />
+          ))}
+        </TagGroup>
+      </>
+    ),
+    summary: mood || feelings.length ? (
+      <Row wrap style={{ gap: 6 }}>
+        {mood ? <Tag label={`Day: ${MOODS[mood - 1]}`} /> : null}
+        {feelings.map((f) => <Tag key={f} label={f} />)}
+      </Row>
+    ) : null,
+  } : undefined;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/journal'));
   const now = new Date(base.createdAt);
@@ -104,7 +166,7 @@ export default function EntryEditor() {
       {guide ? (
         <View style={{ gap: 14 }}>
           <Muted>{guide.intro}</Muted>
-          <GuideCards guide={guide} answers={answers} step={step} onStep={setStep}
+          <GuideCards guide={guide} answers={answers} tags={tags} step={step} onStep={setStep}
             onAnswer={(i, v) => {
               const next = answers.map((y, j) => (j === i ? { ...y, a: v } : y));
               setAnswers(next); save({ answers: next });

@@ -117,6 +117,11 @@ export interface Entry extends Base {
   answers?: { q: string; a: string }[];
   /** Quote reflections: the quote reflected on */
   quote?: { text: string; by: string } | null;
+  /** Morning tap-tags: sleep 1–4 (SLEEP labels) and the life areas today is about */
+  sleep?: number | null;
+  focus?: ID[];
+  /** Evening tap-tags: feelings (FEELINGS words). The day's mood lives on the check-in (journal.mood). */
+  feelings?: string[];
 }
 
 export interface Entities {

@@ -178,3 +178,22 @@ test('journal: timeline groups by day, newest first, with check-ins', () => {
   assert.equal(days[1].checkIn?.win, 'Shipped it');
   assert.deepEqual(groupDays(entries, checkIns, 'shipped').map((d) => d.date), [y]);
 });
+
+import { memoryDay, monthsAgo, toggleIn, weekDays } from '../src/lib/journal.ts';
+
+test('journal: tap-tags count as content', () => {
+  assert.ok(!isEmptyEntry({ body: '', feelings: ['Calm'] }));
+  assert.ok(!isEmptyEntry({ body: '', sleep: 3 }));
+  assert.ok(isEmptyEntry({ body: '', focus: [], feelings: [] }));
+  assert.deepEqual(toggleIn(['a'], 'b'), ['a', 'b']);
+  assert.deepEqual(toggleIn(['a', 'b'], 'a'), ['b']);
+});
+
+test('journal: week strip and on this day', () => {
+  assert.deepEqual(weekDays('2026-11-30'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.equal(monthsAgo('2026-03-31', 1), '2026-02-28');
+  assert.equal(monthsAgo('2026-11-30', 12), '2025-11-30');
+  assert.deepEqual(memoryDay(new Set(['2026-10-30', '2026-11-23']), '2026-11-30'), { date: '2026-10-30', label: 'A month ago today' });
+  assert.deepEqual(memoryDay(new Set(['2025-11-30', '2026-10-30']), '2026-11-30'), { date: '2025-11-30', label: 'A year ago today' });
+  assert.equal(memoryDay(new Set(['2026-11-29']), '2026-11-30'), null);
+});
