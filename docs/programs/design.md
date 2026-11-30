@@ -29,7 +29,7 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 - **Habits, Tasks, Settings** in the same system. Settings adds **Appearance** (System / Light / Dark) and **Evening mode** (Off, 17–21:00; default 18:00).
 
 ## Decided defaults (open questions not yet answered by the user)
-- UI fully monochrome + ember. **App icon (2026-11-30):** ink `#1F1E1C` square, serif "L" (Newsreader 500) in paper `#F6F5F2`, ember full stop `#E26A45`; the same mark as the sidebar. Android adaptive icon on ink, monochrome layer for themed icons; notification colour ember `#C2492A`. Drawn by `scripts/make-icons.py` (replaced the Expo template icon). Change when the user decides.
+- UI fully monochrome + ember. **App icon: "Buddy" (user's pick, 2026-11-30):** a wobbly ember `#E26A45` blob, tilted slightly, with two paper googly eyes looking up-right (ink pupils) and a small ink grin, on ink `#1F1E1C`. Android adaptive icon: Buddy at 78% on a transparent foreground over an ink background; the monochrome layer is a white silhouette with the eyes and grin cut out (themed icons). Notification colour ember `#C2492A`. All drawn by `scripts/make-icons.py`. The in-app mark (desktop sidebar "L" square) is unchanged; Buddy could appear in the app later (empty states, coach).
 - Evening mode at a set hour (default 18:00), forcing dark. Sunset-based switching not built.
 - Goals and Habits built from the system without separate mockups.
 
