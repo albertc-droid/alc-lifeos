@@ -3,7 +3,7 @@
 _Last updated: 2026-11-30 (sixth chat: iPhone home-screen web app (PWA) and Android APK set up in code; waiting on the user's deploy, build and phone check)_
 
 ## Where things stand
-**Code: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos) (public). App code is at `e0076f6` "Install: iPhone home-screen web app (PWA) and Android APK setup", with this STATUS in the docs commit after it. Both were pushed to branch `claude/iphone-pwa-android-apk-e5kcrk` (this chat could only push there); `main` gets them when the user merges it (fast-forward from `e5972ab`).**
+**Code: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos) (public). App code is at `e0076f6` "Install: iPhone home-screen web app (PWA) and Android APK setup", with this STATUS in the docs commit after it. Both were pushed to branch `claude/iphone-pwa-android-apk-e5kcrk` and merged into `main` through a pull request (merge commit). From now on every chat opens a PR and merges it itself (see START-HERE).**
 
 - v0.1 (commit `6fc9381`): Today, Tasks, Goals, Habits, Weekly review + coach, Settings, task editor, quick-add parser, local storage, Supabase sync code, coach Edge Function, daily reminder. Details in `programs/app.md`.
 - Why layer part 1 (commit `a4c4221`): target scores, Sparks, friction log, fed into the coach. See `programs/why-layer.md`.
@@ -21,7 +21,6 @@ _Last updated: 2026-11-30 (sixth chat: iPhone home-screen web app (PWA) and Andr
 
 ## Next, in order
 1. **User: deploy and install** (code is ready; full steps in `programs/app.md` → "Install on phones"):
-   - Merge branch `claude/iphone-pwa-android-apk-e5kcrk` into `main` and push.
    - **iPhone:** Vercel → Add New Project → import `alc-lifeos` (preset "Other"; `vercel.json` sets build and output) → Environment Variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (same values as `.env`) → Deploy. Open the URL in Safari on the iPhone → Share → **Add to Home Screen** (Open as Web App on). Open it from the icon, **Settings → Sign in** (the home-screen app has its own storage, separate from Safari). Check: status bar colour in light/dark/evening, safe areas round the floating tab bar and sheets, keyboard over the capture sheet, airplane mode → still opens, close and reopen → data still there.
    - **Android:** on the PC: `npx eas-cli@latest login`, `npx eas-cli@latest init` (adds `extra.eas.projectId` + `owner` to `app.json`; commit that), `npx eas-cli@latest env:set --environment preview --visibility plaintext --name … --value …` for both `EXPO_PUBLIC_` variables, `npx eas-cli@latest build --profile preview --platform android`. Install the APK with **`adb install`** from the PC (Indonesia's developer verification since 30 Sep 2026), or register the package under **limited distribution** in the Android Developer Console. Check: dark mode follows the phone, glass bar (near-solid), keyboard over sheets, daily reminder fires.
    - Report back anything off; the next chat fixes it.
