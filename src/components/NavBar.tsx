@@ -4,6 +4,7 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { useKeyboardOpen } from '@/lib/keyboard';
+import { APP_VERSION } from '@/lib/version';
 import { Glass } from './Glass';
 import type { IconName } from './ui';
 
@@ -80,6 +81,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <Ionicons name="settings-outline" size={18} color={t.ink2} />
             <Text style={[type.small, { color: t.ink2 }]}>Settings</Text>
           </Pressable>
+          <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>LifeOS v{APP_VERSION}</Text>
         </Glass>
       </View>
     );

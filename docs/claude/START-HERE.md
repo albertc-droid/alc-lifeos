@@ -31,6 +31,7 @@ The same seven docs exist in two places, kept identical:
 **GitHub: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos)** (public, branch `main`). A chat that changes code clones it (attach the repo to the session with push access; no zip needed), commits on the session's working branch, pushes it, then **opens a pull request into `main` and merges it straight away** (user's standing rule, 2026-11-30; merge commit, not squash, so the commit hashes STATUS names stay valid). STATUS names the commit it describes. The repo is public: never commit `.env`, API keys or exported personal data, and keep personal details out of the docs.
 
 ## Working rules
+- **Every update gets a version number** (user's rule, 2026-11-30): bump `expo.version` in `app.json` (middle number for features, last number for fixes and small changes) and add an entry at the top of `CHANGELOG.md` (version, date, plain-words summary for the user). The app shows it in Settings and the desktop sidebar; `npm test` fails if `app.json` and the newest CHANGELOG entry disagree. Docs-only changes don't need a bump. Tell the user the new version number when an update ships.
 - Verify before calling anything done: `npm run typecheck`, `npm test`, `npm run build:web`, plus a click-through of the web build at phone size (390×844) in light, dark and evening mode, and at desktop width (1280). Inactive tab screens stay mounted on web, so scope click-through locators to the visible screen and use exact role names (details in `programs/app.md`).
 - Expo SDK 58: check the current Expo docs (docs.expo.dev, `.md` URLs) before using an Expo API. Install packages with `npx expo install` (`EXPO_OFFLINE=1` when the version server is unreachable).
 - Every synced record type must be in `COLLECTIONS` (src/lib/types.ts) **and** in the `collection` check constraint in `supabase/schema.sql`. A new type needs a file in `supabase/migrations/`.
@@ -42,5 +43,5 @@ The same seven docs exist in two places, kept identical:
 2. Update the `programs/` doc(s) for every area touched (files, data model, behaviour).
 3. Append any new decision to `claude/DECISIONS.md` (date, decision, why).
 4. **Write the changed docs to both places**: the Project and the repo's `docs/` (same content).
-5. If code or docs changed, commit, push the branch, **open a PR into `main` and merge it** (no need to ask), and note in STATUS which commit it describes.
+5. If code or docs changed, commit, push the branch, **open a PR into `main` and merge it** (no need to ask), and note in STATUS which commit and version it describes. App changes also bump the version and CHANGELOG (Working rules). After the merge, log the release (merge commit, version, Android build) in STATUS with a docs-only PR, and merge that too.
 6. Tell the user what the next chat should be and what to attach.

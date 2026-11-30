@@ -52,7 +52,8 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 
 ## Run, verify, ship
 - `git clone https://github.com/albertc-droid/alc-lifeos && cd alc-lifeos && npm install && npx expo start` (Expo Go on the phone, `w` for web).
-- `npm run typecheck`, `npm test` (23 tests), `npm run build:web`.
+- `npm run typecheck`, `npm test` (24 tests, incl. app.json version = newest `CHANGELOG.md` entry), `npm run build:web` (exports with `--clear`, so `app.json` changes such as the version always reach the bundle).
+- **Version:** `app.json` `expo.version`, bumped with every app update and logged in `CHANGELOG.md`; `src/lib/version.ts` (`APP_VERSION` from `expo-constants`) shows it at the bottom of Settings and of the desktop sidebar; the Android workflow names releases "LifeOS v<version> for Android (build <run>)" and Android's versionName comes from it too.
 - Click-through: serve `dist/` with a single-page fallback and drive it with Playwright + Chrome. Set the time with `page.clock.set_fixed_time(...)` (09:00 for morning, 20:00 for evening) and carry data between contexts with `storage_state`. Inactive tab screens stay mounted on web, so scope locators to visible elements and use **exact** role names (Today's "Mood: Low" vs the sheet's "Low"). Wait for the sheet's "Task" radio before typing into capture. The 2026-11-30 run: 31 checks (morning light, system dark, evening, next-morning carry-over of tomorrow's big three, desktop 1280 with ⌘K/Escape), 0 console errors.
 - Web hosting: `vercel.json` (build `npm run build:web`, output `dist`, SPA rewrite **except `/_expo/`, `/assets/`, `/icons/`** (a missing app file must 404, not come back as index.html), `no-cache` on `sw.js` and `manifest.json`, immutable `/_expo/static/*`) / `public/_redirects` (Netlify).
 
