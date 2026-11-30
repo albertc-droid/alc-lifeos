@@ -76,5 +76,6 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - No undo after delete (two-tap confirm or ×).
 - Sync is last-writer-wins per record.
 - Checked on an iPhone in Expo Go (2026-11-30, all good). The PWA and the APK are built and checked in the cloud sandbox only; not yet on a phone (see STATUS Next 1). Android glass is a near-solid surface (see design.md).
+- Keyboard: `Screen` (ui.tsx) wraps its ScrollView in a `KeyboardAvoidingView` (`padding` on Android, where edge-to-edge means the window never resizes for the keyboard) and sets `automaticallyAdjustKeyboardInsets` (iOS); `Sheet` uses `padding` on both. Seen on a real Android phone 2026-11-30: without it the capture sheet sat behind the keyboard.
 - Daily reminder only in native builds (Android APK, Expo Go), not in the web / iPhone home-screen app.
 - Long single-line inline fields (e.g. a spark with a long #tag) clip at the right edge instead of wrapping.

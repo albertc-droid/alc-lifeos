@@ -28,7 +28,9 @@ export function Sheet({ title, children, footer, onClose = () => closeSheet() }:
   }, [onClose]);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    // 'padding' on Android too: with edge-to-edge (RN 0.8x) the window no longer resizes for the keyboard,
+    // so without it the sheet sat behind the keyboard (seen on a real phone, 2026-11-30).
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={{ flex: 1, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center', padding: wide ? 24 : 8, paddingBottom: wide ? 24 : Math.max(insets.bottom, 8) }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.backdrop }} />

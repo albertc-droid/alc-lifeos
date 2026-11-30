@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,8 +36,12 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
   const insets = useSafeAreaInsets();
   const max = aside && wide ? PAGE + 48 + 300 : PAGE;
   return (
+    // Keyboard: iOS insets the scroll view itself; Android (edge-to-edge, window doesn't resize) shrinks it
+    // with padding so the focused field scrolls into view above the keyboard.
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.ground }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
     <ScrollView
       style={{ backgroundColor: t.ground }}
+      automaticallyAdjustKeyboardInsets
       contentContainerStyle={{
         paddingTop: insets.top + (wide ? 48 : 22),
         paddingBottom: wide ? 64 : insets.bottom + 124,
@@ -72,6 +76,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
         )}
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
