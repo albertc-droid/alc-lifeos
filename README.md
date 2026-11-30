@@ -61,16 +61,7 @@ No API key? **Review → Share to Claude app** sends your week summary, with the
 
 **Website + iPhone (home-screen web app):** `npm run build:web` creates `dist/` with a service worker, so the site opens offline. Deploy to Vercel (`vercel.json` included; add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` as environment variables) or Netlify (`public/_redirects`). On the iPhone: open the site in Safari → Share → **Add to Home Screen**, then sign in inside the installed app. (No daily reminder there yet.)
 
-**Android (APK, no store):**
-
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest init
-npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-PROJECT.supabase.co
-npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_KEY --value sb_publishable_...
-npx eas-cli@latest build --profile preview --platform android
-adb install path/to/the.apk
-```
+**Android (APK, no store):** GitHub builds it for you (`.github/workflows/android-apk.yml`) every time app code lands on `main`. Add the repository secrets `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` once (Settings → Secrets and variables → Actions), then download the newest build on the phone from **Releases** (`/releases/latest/download/LifeOS.apk`) or run `adb install -r LifeOS.apk` from a PC. EAS (`eas build --profile preview --platform android`) works too.
 
 Using this as your own app? Change `com.albertcdroid.lifeos` in `app.json` first. A native iPhone build needs an Apple Developer account ($99/yr): `eas build --profile production --platform ios`.
 
