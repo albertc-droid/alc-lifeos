@@ -1,0 +1,38 @@
+# LifeOS — start here
+
+LifeOS is a personal life operating system: tasks, goals, habits, journal and a weekly review with an AI coach. It is **one Expo (React Native) codebase** that runs as a website and as iPhone and Android apps. A planned bridge lets Claude Code and local models use the same data.
+
+## Reading order for every chat
+1. This file.
+2. `claude/STATUS.md`: what exists, what's next, open questions.
+3. The `programs/` doc for whatever the task touches:
+   - `programs/app.md`: the Expo app (screens, data model, sync, coach, how to run, verify and ship).
+   - `programs/design.md`: the look (Notion × Stoic × Liquid Glass, same on iOS, Android and desktop): tokens, glass, nav, sheets, UI kit. **Any UI work follows it.**
+   - `programs/why-layer.md`: Why layer (target scores, sparks, friction log done; Why screen, interview next).
+   - `programs/claude-code-bridge.md`: connecting LifeOS data to Claude Code and local models.
+4. `claude/DECISIONS.md` when a choice is being revisited.
+
+The docs are the source of truth. If memory notes disagree with them, the docs win.
+
+## Where the docs live
+The same seven docs exist in two places, kept identical:
+- the claude.ai **Project "LifeOS"** (`claude/…`, `programs/…`), read by chats in the Project;
+- the repo, under **`docs/claude/…` and `docs/programs/…`**, read by any Claude Code session in the repo (the root `CLAUDE.md` points here), so nothing needs attaching by hand.
+
+## Where the code is
+**GitHub: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos)** (public, branch `main`). A chat that changes code clones it (attach the repo to the session with push access; no zip needed), commits to `main` and pushes. STATUS names the commit it describes. The repo is public: never commit `.env`, API keys or exported personal data, and keep personal details out of the docs.
+
+## Working rules
+- Verify before calling anything done: `npm run typecheck`, `npm test`, `npm run build:web`, plus a click-through of the web build at phone size (390×844) in light, dark and evening mode, and at desktop width (1280). Inactive tab screens stay mounted on web, so scope click-through locators to the visible screen and use exact role names (details in `programs/app.md`).
+- Expo SDK 58: check the current Expo docs (docs.expo.dev, `.md` URLs) before using an Expo API. Install packages with `npx expo install` (`EXPO_OFFLINE=1` when the version server is unreachable).
+- Every synced record type must be in `COLLECTIONS` (src/lib/types.ts) **and** in the `collection` check constraint in `supabase/schema.sql`. A new type needs a file in `supabase/migrations/`.
+- Keep API keys out of the app. AI calls to Claude go through a Supabase Edge Function. Local models are called directly from the device.
+- UI uses the tokens and kit in `programs/design.md`; screen-reader state uses `aria-*` props (React Native Web ignores `accessibilityState`).
+
+## Handoff (do this before ending any chat that changed code, the server, a decision or the plan)
+1. Update `claude/STATUS.md`: what was done (with date), what's next in order, open questions.
+2. Update the `programs/` doc(s) for every area touched (files, data model, behaviour).
+3. Append any new decision to `claude/DECISIONS.md` (date, decision, why).
+4. **Write the changed docs to both places**: the Project and the repo's `docs/` (same content).
+5. If code or docs changed, commit and push to `main`, and note in STATUS which commit it describes.
+6. Tell the user what the next chat should be and what to attach.
