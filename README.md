@@ -9,7 +9,8 @@ Your personal operating system for growth, tasks, goals and work. One codebase, 
 | **Goals** | Sparks (what lights you up), 12-week goals with a "why", milestones, progress, linked tasks |
 | **Habits** | 14-day grid you can edit, streaks, 30-day consistency |
 | **Journal** | Free writing with prompts, Stoic morning and evening guides, a daily Stoic quote, your streak and a searchable timeline. The weekly review (stats, friction log, reflection, AI coach, wheel of life) opens from here |
-| **Settings** | Life areas, daily reminder, cross-device sync, JSON export |
+| **Buddy** | The mascot as an AI assistant: tap Buddy (above the + on phones, in the desktop sidebar) to chat. Knows your tasks, goals, habits, check-ins, weekly review and journal patterns; suggests changes as cards you confirm. Claude (through your own Supabase Edge Function) or a local model |
+| **Settings** | Life areas, daily reminder, cross-device sync, Buddy's AI (Claude or local), JSON export |
 
 **Quick add syntax:** `Book dentist fri #health !1`
 - `#tag` puts the task in a life area (matches the start of any word: `#rel` → Relationships)
@@ -44,16 +45,18 @@ npx expo start
 
 How sync works: there's one row per record. When two devices edit the same record, the newer edit wins. A server-side trigger makes sure an older edit never overwrites a newer one. The app syncs on launch, when you return to it, and 3 seconds after each change.
 
-## 3. Turn on the AI coach (optional)
+## 3. Turn on Buddy and the AI coach (optional)
 
-The coach runs as a Supabase Edge Function, so your Anthropic API key never ships inside the app.
+Buddy (the in-app assistant) and the weekly coach run on Claude through one Supabase Edge Function, `buddy`, so your Anthropic API key never ships inside the app. Deploy it with **Verify JWT off** (the function checks the caller's login itself):
 
 ```bash
 npx supabase login
 npx supabase link --project-ref YOUR-PROJECT-REF
 npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
-npx supabase functions deploy coach
+npx supabase functions deploy buddy --no-verify-jwt
 ```
+
+Or use a model on your own computer instead: **Settings → Buddy → Local model** (Ollama or LM Studio, OpenAI-compatible `/v1` address). For the website to reach Ollama, start it with your site's address allowed, e.g. `OLLAMA_ORIGINS="https://your-site.vercel.app" ollama serve`; in LM Studio turn on **Enable CORS**.
 
 No API key? **Journal → Open weekly review → Share to Claude app** sends your week summary, with the coaching prompt, to the Claude app on your phone.
 
@@ -78,6 +81,7 @@ src/app/              screens (Expo Router: each file is a route)
   (tabs)/journal.tsx  Journal: quote, guides, timeline
   entry.tsx           Write / edit a journal entry
   review.tsx          Weekly review + coach
+  buddy.tsx           Buddy chat (sheet on phones, panel on desktop)
   task.tsx            Task editor (modal)
   settings.tsx        Areas, reminders, sync, backup
 src/lib/
@@ -86,14 +90,17 @@ src/lib/
   stats.ts            streaks, rates, weekly stats
   sync.ts             Supabase push/pull, email + password sign-in
   coach.ts            week summary + coach call
+  buddy.ts            Buddy's personality, tools, LifeOS snapshot (pure, tested)
+  buddyChat.ts        send / retry / do a confirmed suggestion; buddyStore.ts: chat + settings (device only)
+  ai.ts               Claude via the Edge Function, or a local model
   why.ts              target scores, biggest gaps, sparks, friction log
   journal.ts          prompts, Stoic guides and quotes, streak, timeline
   notifications.ts    daily check-in reminder
   pwa.ts              service worker + theme-color for the home-screen web app
-src/components/       UI kit, QuickAdd, Wheel (react-native-svg), Gaps
+src/components/       UI kit, QuickAdd, Wheel (react-native-svg), Gaps, Buddy (face, cards, button)
 public/               index.html template, PWA manifest, icons
 scripts/make-icons.py draws all icons
-supabase/             schema.sql, migrations/, functions/coach
+supabase/             schema.sql, migrations/, functions/buddy (Claude for Buddy + coach)
 tests/                unit tests (npm test)
 ```
 

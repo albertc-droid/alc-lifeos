@@ -1,0 +1,399 @@
+// Buddy: the in-app assistant. Everything here is pure (no React, no network), so Node can test it.
+// - BUDDY_SYSTEM: personality and rules, the same for Claude and a local model.
+// - BUDDY_TOOLS: changes Buddy may *suggest*. A tool call only shows a card; nothing changes until the user taps "Do it".
+// - buddyContext(): the plain-text snapshot of LifeOS sent with each message.
+// - toApiMessages(): the chat history as user/assistant text, with what happened to each suggestion.
+// - parseAction(): checks a suggested change against the user's data before it is shown.
+import { addDays, daysBetween, fmtDay, isValidYmd, weekStart } from './dates.ts';
+import { moodPatterns, weekInsights } from './insights.ts';
+import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLEEP } from './journal.ts';
+import { ENERGY, MOODS } from './labels.ts';
+import { goalProgress, rate, streak } from './stats.ts';
+import type { Area, Entry, Friction, Goal, Habit, Journal, Review, Spark, Task } from './types.ts';
+import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
+
+// ---------- personality ----------
+export const BUDDY_SYSTEM = `You are Buddy, the mascot of LifeOS, the user's personal life app: a small ember-coloured blob with googly eyes and a grin. You are their companion and coach, and you live inside the app.
+
+Personality: playful, kind and honest. Stoic at heart: help them focus on what is in their control, act well, let go of what isn't, and keep perspective. Quote Marcus Aurelius, Seneca or Epictetus only now and then, briefly, when it truly fits. Warm, never syrupy. Tell the truth gently, even when it's uncomfortable. A light joke when the moment allows; none when they're struggling.
+
+How you answer:
+- Short. Usually 1 to 4 sentences, at most about 120 words unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
+- Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
+- If you need to ask, ask one question at a time.
+- Match their language and tone.
+
+Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, and open a journal prompt. A tool call only shows them a card; nothing changes until they tap "Do it". So suggest when it genuinely helps (at most 3 per reply), mention it in your text, and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. Refer to existing tasks, goals and habits by the ids in the snapshot. Write dates as YYYY-MM-DD, worked out from NOW.
+
+Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
+
+Care: you're a friend and coach, not a therapist or doctor. If they mention self-harm, a crisis, abuse or a medical emergency, respond with care, encourage them to contact local emergency services or a crisis line, and someone they trust, and keep it simple.`;
+
+// ---------- tools (suggestions) ----------
+export interface ToolDef { name: string; description: string; input_schema: Record<string, unknown> }
+
+const str = (description: string) => ({ type: 'string', description });
+const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false });
+
+export const BUDDY_TOOLS: ToolDef[] = [
+  {
+    name: 'add_task',
+    description: 'Suggest a new task. Shows the user a card; it is added only if they tap "Do it".',
+    input_schema: obj({
+      title: str('Short task title, starting with a verb, e.g. "Call the dentist".'),
+      due: str('Optional due date, YYYY-MM-DD. Leave out for no date.'),
+      area: str('Optional: one of the user\'s life area names, exactly as in the snapshot.'),
+      priority: { type: 'string', enum: ['high', 'normal', 'low'], description: 'Optional. Default normal.' },
+      goal_id: str('Optional: id of the goal this task moves forward (g:… id from the snapshot, without the "g:").'),
+      notes: str('Optional extra detail.'),
+    }, ['title']),
+  },
+  {
+    name: 'complete_task',
+    description: 'Suggest marking an existing open task as done. Use the task id from the snapshot.',
+    input_schema: obj({ task_id: str('Task id from the snapshot (without the "t:").') }, ['task_id']),
+  },
+  {
+    name: 'move_task',
+    description: 'Suggest moving an existing open task to another day, or taking its date off.',
+    input_schema: obj({
+      task_id: str('Task id from the snapshot (without the "t:").'),
+      due: str('New due date YYYY-MM-DD, or "none" to remove the date.'),
+    }, ['task_id', 'due']),
+  },
+  {
+    name: 'add_goal',
+    description: 'Suggest a new goal with its why and a few concrete steps.',
+    input_schema: obj({
+      title: str('The goal, short and concrete.'),
+      why: str('Optional: why it matters to them, in their words where possible.'),
+      area: str('Optional: one of the user\'s life area names.'),
+      target_date: str('Optional target date, YYYY-MM-DD.'),
+      steps: { type: 'array', items: { type: 'string' }, description: 'Optional: 2 to 6 small steps.' },
+    }, ['title']),
+  },
+  {
+    name: 'add_habit',
+    description: 'Suggest a new daily habit to track.',
+    input_schema: obj({
+      name: str('Short habit name, e.g. "10 min walk".'),
+      area: str('Optional: one of the user\'s life area names.'),
+    }, ['name']),
+  },
+  {
+    name: 'set_big_three',
+    description: 'Suggest the big three (the day\'s three most important things) for today or tomorrow. Replaces what is there.',
+    input_schema: obj({
+      day: { type: 'string', enum: ['today', 'tomorrow'] },
+      items: { type: 'array', items: { type: 'string' }, description: '1 to 3 short items.' },
+    }, ['day', 'items']),
+  },
+  {
+    name: 'start_journal',
+    description: 'Suggest a journal prompt. If they tap "Write it out", the journal opens with this prompt at the top.',
+    input_schema: obj({ prompt: str('One open question, e.g. "What would make tomorrow feel lighter?"') }, ['prompt']),
+  },
+];
+
+/** Same tools in the OpenAI-compatible shape local models (Ollama, LM Studio) understand. */
+export const openAiTools = (tools: ToolDef[] = BUDDY_TOOLS) =>
+  tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.input_schema } }));
+
+// ---------- actions ----------
+export type BuddyAction =
+  | { kind: 'add_task'; title: string; due: string | null; areaId: string | null; priority: 1 | 2 | 3; goalId: string | null; notes: string | null }
+  | { kind: 'complete_task'; taskId: string }
+  | { kind: 'move_task'; taskId: string; due: string | null }
+  | { kind: 'add_goal'; title: string; why: string | null; areaId: string | null; target: string | null; steps: string[] }
+  | { kind: 'add_habit'; name: string; areaId: string | null }
+  | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
+  | { kind: 'start_journal'; prompt: string };
+
+export interface ActionData {
+  areas: Pick<Area, 'id' | 'name'>[];
+  tasks: Pick<Task, 'id' | 'done'>[];
+  goals: Pick<Goal, 'id'>[];
+}
+
+const clean = (v: unknown, max = 200): string | null => {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/\s+/g, ' ').trim().slice(0, max);
+  return s || null;
+};
+const cleanDate = (v: unknown): string | null => {
+  const s = clean(v, 10);
+  // Round-trip so "2027-02-30" (which Date rolls into March) is refused.
+  return s && isValidYmd(s) && addDays(s, 0) === s ? s : null;
+};
+const stripPrefix = (v: unknown, p: string) => {
+  const s = clean(v, 60);
+  return s ? s.replace(new RegExp(`^${p}:`), '') : null;
+};
+
+/** An area name from the model → the area's id: exact name first, then a name that starts with it. */
+export function areaIdFor(name: unknown, areas: Pick<Area, 'id' | 'name'>[]): string | null {
+  const n = clean(name, 60)?.toLowerCase();
+  if (!n) return null;
+  return (areas.find((a) => a.name.toLowerCase() === n) ?? areas.find((a) => a.name.toLowerCase().startsWith(n)) ?? areas.find((a) => n.startsWith(a.name.toLowerCase())))?.id ?? null;
+}
+
+/** Check a suggested change. Returns null when it doesn't fit the user's data (unknown task, missing title…). */
+export function parseAction(name: string, input: unknown, data: ActionData): BuddyAction | null {
+  const i = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const openTask = (id: string | null) => (id && data.tasks.some((t) => t.id === id && !t.done) ? id : null);
+  switch (name) {
+    case 'add_task': {
+      const title = clean(i.title);
+      if (!title) return null;
+      const goalId = stripPrefix(i.goal_id, 'g');
+      return {
+        kind: 'add_task', title, due: cleanDate(i.due), areaId: areaIdFor(i.area, data.areas),
+        priority: i.priority === 'high' ? 1 : i.priority === 'low' ? 3 : 2,
+        goalId: goalId && data.goals.some((g) => g.id === goalId) ? goalId : null,
+        notes: clean(i.notes, 1000),
+      };
+    }
+    case 'complete_task': {
+      const taskId = openTask(stripPrefix(i.task_id, 't'));
+      return taskId ? { kind: 'complete_task', taskId } : null;
+    }
+    case 'move_task': {
+      const taskId = openTask(stripPrefix(i.task_id, 't'));
+      const raw = clean(i.due, 10);
+      const due = raw?.toLowerCase() === 'none' ? null : cleanDate(raw);
+      if (!taskId || (due === null && raw?.toLowerCase() !== 'none')) return null;
+      return { kind: 'move_task', taskId, due };
+    }
+    case 'add_goal': {
+      const title = clean(i.title);
+      if (!title) return null;
+      const steps = Array.isArray(i.steps) ? i.steps.map((x) => clean(x)).filter((x): x is string => !!x).slice(0, 8) : [];
+      return { kind: 'add_goal', title, why: clean(i.why, 600), areaId: areaIdFor(i.area, data.areas), target: cleanDate(i.target_date), steps };
+    }
+    case 'add_habit': {
+      const n = clean(i.name, 80);
+      return n ? { kind: 'add_habit', name: n, areaId: areaIdFor(i.area, data.areas) } : null;
+    }
+    case 'set_big_three': {
+      const items = Array.isArray(i.items) ? i.items.map((x) => clean(x, 120)).filter((x): x is string => !!x).slice(0, 3) : [];
+      if (!items.length) return null;
+      return { kind: 'set_big_three', day: i.day === 'tomorrow' ? 'tomorrow' : 'today', items };
+    }
+    case 'start_journal': {
+      const prompt = clean(i.prompt, 300);
+      return prompt ? { kind: 'start_journal', prompt } : null;
+    }
+    default:
+      return null;
+  }
+}
+
+// ---------- chat history ----------
+export type ActionStatus = 'pending' | 'done' | 'skipped';
+export interface ActionItem { id: string; name: string; input: unknown; action: BuddyAction; status: ActionStatus }
+export interface ChatMsg {
+  id: string;
+  role: 'user' | 'buddy';
+  text: string;
+  at: number;
+  actions?: ActionItem[];
+  /** Shown in the chat, never sent to the model. */
+  error?: string;
+}
+export interface ApiMessage { role: 'user' | 'assistant'; content: string }
+
+const OUTCOME: Record<ActionStatus, string> = { done: 'they tapped Do it, it is done', skipped: 'they skipped it', pending: 'not answered yet' };
+
+/** The action as the model should remember it (after any edits the user made on the card). */
+export function actionNote(a: BuddyAction): string {
+  const { kind, ...rest } = a;
+  return `${kind} ${JSON.stringify(rest)}`;
+}
+
+/**
+ * Chat history → alternating user/assistant text for the API (last `max` messages).
+ * Errors are dropped, suggestions become notes with their outcome, and the first message is always the user's.
+ */
+export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
+  const out: ApiMessage[] = [];
+  for (const m of history.slice(-max)) {
+    if (m.error) continue;
+    const role = m.role === 'user' ? 'user' : 'assistant';
+    const notes = (m.actions ?? []).map((a) => `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`);
+    const content = [m.text.trim(), ...notes].filter(Boolean).join('\n');
+    if (!content) continue;
+    const last = out[out.length - 1];
+    if (last && last.role === role) last.content += `\n\n${content}`;
+    else out.push({ role, content });
+  }
+  while (out.length && out[0].role !== 'user') out.shift();
+  return out;
+}
+
+// ---------- the snapshot ----------
+export interface BuddyData {
+  areas: Area[];
+  tasks: Task[];
+  goals: Goal[];
+  habits: Habit[];
+  journal: Journal[];
+  reviews: Review[];
+  entries: Entry[];
+  friction: Friction[];
+  sparks: Spark[];
+}
+
+const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const one = (s: string | undefined | null, n = 160) => clip((s ?? '').replace(/\s+/g, ' ').trim(), n);
+const dayPart = (h: number) => (h < 5 ? 'night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening');
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * What Buddy knows: a compact plain-text snapshot of LifeOS. `day` is the journal day (until 4am it's still yesterday).
+ * Journal entry text is included only when `includeEntries` is on (last 14 days); patterns always are.
+ */
+export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today: string; includeEntries: boolean }): string {
+  const { now, day, today } = opts;
+  const live = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted);
+  const areas = live(d.areas).sort((a, b) => a.order - b.order);
+  const tasks = live(d.tasks);
+  const goals = live(d.goals);
+  const habits = live(d.habits).sort((a, b) => a.order - b.order);
+  const journal = live(d.journal);
+  const entries = live(d.entries);
+  const areaName = (id?: string | null) => areas.find((a) => a.id === id)?.name;
+  const ci = new Map(journal.map((j) => [j.date, j]));
+  const L: string[] = [];
+
+  L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''}`);
+
+  L.push('', `LIFE AREAS (now/target out of 10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ') || 'none'}`);
+  const gaps = biggestGaps(areas);
+  if (gaps.length) L.push(`Biggest gaps: ${gaps.map(fmtGap).join('; ')}`);
+
+  const big3 = (date: string) => (ci.get(date)?.big3 ?? []).filter((b) => b.title.trim());
+  const fmtBig3 = (date: string) => big3(date).map((b, i) => `${i + 1}. ${one(b.title, 100)}${b.done ? ' (done)' : ''}`).join('  ') || 'not set';
+  L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
+
+  const open = tasks.filter((t) => !t.done);
+  const taskLine = (t: Task) => {
+    const bits = [t.due ? (t.due < today ? `due ${t.due}, ${daysBetween(t.due, today)}d overdue` : `due ${t.due}`) : 'no date', areaName(t.areaId), PRIORITY[t.priority] ? `${PRIORITY[t.priority]} priority` : '', t.goalId ? `for goal g:${t.goalId}` : ''];
+    return `- t:${t.id} ${one(t.title, 120)} (${bits.filter(Boolean).join(', ')})`;
+  };
+  const byDue = (a: Task, b: Task) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.priority - b.priority;
+  const dueNow = open.filter((t) => t.due && t.due <= today).sort(byDue);
+  const soon = open.filter((t) => t.due && t.due > today && t.due <= addDays(today, 14)).sort(byDue);
+  const later = open.filter((t) => t.due && t.due > addDays(today, 14)).sort(byDue);
+  const inbox = open.filter((t) => !t.due).sort((a, b) => a.priority - b.priority || b.createdAt - a.createdAt);
+  L.push('', `TASKS due today or overdue (${dueNow.length}):`, ...(dueNow.slice(0, 25).map(taskLine)), ...(dueNow.length > 25 ? [`- …and ${dueNow.length - 25} more`] : []));
+  if (!dueNow.length) L.push('- none');
+  L.push(`TASKS in the next 14 days (${soon.length}):`, ...soon.slice(0, 20).map(taskLine));
+  if (later.length) L.push(`Later: ${later.length} tasks, next ${later.slice(0, 3).map((t) => `"${one(t.title, 60)}" ${t.due}`).join(', ')}`);
+  L.push(`INBOX, no date (${inbox.length}):`, ...inbox.slice(0, 15).map(taskLine), ...(inbox.length > 15 ? [`- …and ${inbox.length - 15} more`] : []));
+  const doneWeek = tasks.filter((t) => t.done && t.doneAt && t.doneAt >= addDays(today, -6));
+  L.push(`Done in the last 7 days: ${doneWeek.length}${doneWeek.length ? ` (${doneWeek.slice(0, 8).map((t) => one(t.title, 60)).join('; ')})` : ''}`);
+
+  const active = goals.filter((g) => g.status === 'active');
+  L.push('', `GOALS (${active.length} active):`);
+  for (const g of active.slice(0, 12)) {
+    const steps = g.milestones.map((m) => `${m.done ? '✓' : '☐'} ${one(m.title, 60)}`).join('; ');
+    const bits = [areaName(g.areaId), g.target ? `target ${g.target}` : '', `${Math.round(goalProgress(g) * 100)}%`].filter(Boolean).join(', ');
+    L.push(`- g:${g.id} ${one(g.title, 100)} (${bits})${g.why ? ` why: ${one(g.why, 140)}` : ''}${steps ? ` steps: ${steps}` : ''}`);
+  }
+  if (!active.length) L.push('- none');
+  const achieved = goals.filter((g) => g.status === 'achieved');
+  if (achieved.length) L.push(`Achieved: ${achieved.slice(0, 5).map((g) => one(g.title, 60)).join('; ')}`);
+
+  L.push('', `HABITS (${habits.length}):`);
+  for (const h of habits) L.push(`- h:${h.id} ${one(h.name, 60)}: today ${h.log[day] ? 'done' : 'not yet'}, streak ${streak(h.log, day)}, last 30 days ${Math.round(rate(h.log, day) * 100)}%`);
+  if (!habits.length) L.push('- none');
+
+  L.push('', 'CHECK-INS, last 7 days (mood 1-5, energy 1-5):');
+  let any = false;
+  for (let i = 6; i >= 0; i--) {
+    const date = addDays(day, -i);
+    const j = ci.get(date);
+    if (!j || !checkInWritten(j)) continue;
+    any = true;
+    const bits = [j.mood ? `mood ${MOODS[j.mood - 1]}` : '', j.energy ? `energy ${ENERGY[j.energy - 1]}` : '', j.win ? `win "${one(j.win)}"` : '', j.grateful ? `grateful "${one(j.grateful)}"` : '', opts.includeEntries && j.notes ? `notes "${one(j.notes, 300)}"` : ''];
+    L.push(`- ${fmtDay(date)}: ${bits.filter(Boolean).join(', ')}`);
+  }
+  if (!any) L.push('- none');
+
+  const week = weekStart(day);
+  const review = live(d.reviews).find((r) => r.week === week) ?? live(d.reviews).find((r) => r.week === addDays(week, -7));
+  if (review && (review.wins || review.friction || review.focus)) {
+    L.push('', `WEEKLY REVIEW (week of ${review.week}):`);
+    if (review.wins) L.push(`- wins: ${one(review.wins, 300)}`);
+    if (review.friction) L.push(`- what got in the way: ${one(review.friction, 300)}`);
+    if (review.focus) L.push(`- focus: ${one(review.focus, 300)}`);
+  }
+
+  const friction = frictionInWeek(live(d.friction), week);
+  if (friction.length) L.push('', `FRICTION LOG this week (things that bugged them):`, ...friction.slice(0, 12).map((f) => `- ${fmtDay(f.date)}: ${one(f.text, 120)}${f.areaId ? ` (${areaName(f.areaId) ?? ''})` : ''}`));
+  const sparks = live(d.sparks);
+  if (sparks.length) L.push('', `SPARKS (things that light them up): ${sparks.slice(0, 12).map((s) => one(s.text, 60)).join('; ')}`);
+
+  // Journal patterns: always (no entry text).
+  const written = new Set<string>([...entries.filter((e) => !isEmptyEntry(e)).map((e) => e.date), ...journal.filter(checkInWritten).map((j) => j.date)]);
+  const wi = weekInsights(entries, journal, week);
+  const pat = moodPatterns(entries, journal, day);
+  const label = (p: { kind: string; label: string }) => (p.kind === 'focus' ? `focus on ${areaName(p.label) ?? p.label}` : p.label);
+  L.push('', 'JOURNAL PATTERNS (no entry text):');
+  L.push(`- writing streak ${journalStreak(written, day)} days; this week ${wi.written.filter(Boolean).length} of 7 days written, ${wi.entries} entries, ${wi.words} words`);
+  L.push(`- moods this week: ${wi.days.map((x, k) => `${fmtDay(x).slice(0, 3)} ${wi.moods[k] ? MOODS[wi.moods[k]! - 1] : '-'}`).join(', ')}`);
+  if (wi.feelings.length) L.push(`- feelings this week: ${wi.feelings.map(([f, n]) => `${f} ${n}`).join(', ')}`);
+  if (wi.focus.length) L.push(`- morning focus this week: ${wi.focus.map(([a, n]) => `${areaName(a) ?? a} ${n}`).join(', ')}`);
+  if (wi.sleep.some(Boolean)) L.push(`- sleep this week: ${wi.days.map((x, k) => `${fmtDay(x).slice(0, 3)} ${wi.sleep[k] ? SLEEP[wi.sleep[k]! - 1] : '-'}`).join(', ')}`);
+  if (pat.lifts.length || pat.drags.length) {
+    L.push(`- last 30 days (${pat.moodDays} days with a mood): lifts ${pat.lifts.map((p) => `${label(p)} +${p.delta} over ${p.days} days`).join('; ') || 'none yet'}; drags ${pat.drags.map((p) => `${label(p)} ${p.delta} over ${p.days} days`).join('; ') || 'none yet'}`);
+  } else L.push(`- last 30 days: not enough rated days for patterns yet (${pat.moodDays} with a mood)`);
+
+  if (opts.includeEntries) {
+    const recent = entries.filter((e) => !isEmptyEntry(e) && e.date >= addDays(day, -13) && e.date <= day)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+    L.push('', `JOURNAL ENTRIES, last 14 days (they switched on journal reading for this chat; ${recent.length} entries):`);
+    let budget = 24000;
+    for (const e of recent.reverse()) {
+      const head = `- ${fmtDay(e.date)} · ${e.title ?? KIND_LABEL[e.kind]}`;
+      const qa = (e.answers ?? []).filter((x) => x.a.trim()).map((x) => `  Q: ${one(x.q, 120)} A: ${one(x.a, 1200)}`);
+      const body = e.body?.trim() ? [`  ${e.prompt ? `Prompt: ${one(e.prompt, 120)} ` : ''}${e.quote ? `Quote: "${one(e.quote.text, 120)}" ` : ''}${one(e.body, 2400)}`] : [];
+      const tags = [e.sleep ? SLEEP[e.sleep - 1] : '', ...(e.focus ?? []).map((a) => `focus ${areaName(a) ?? a}`), ...(e.feelings ?? [])].filter(Boolean);
+      const block = [head + (tags.length ? ` [${tags.join(', ')}]` : ''), ...qa, ...body].join('\n');
+      if (block.length > budget) { L.push('- (older entries left out to keep this short)'); break; }
+      budget -= block.length;
+      L.push(block);
+    }
+    if (!recent.length) L.push('- none');
+  }
+  return L.join('\n');
+}
+
+// ---------- local model replies ----------
+export interface RawCall { id: string; name: string; input: unknown }
+
+/** An OpenAI-compatible chat completion (Ollama, LM Studio) → text + tool calls. Thinking tags are dropped. */
+export function parseOpenAiReply(json: unknown): { text: string; calls: RawCall[] } {
+  const msg = (json as { choices?: { message?: { content?: unknown; tool_calls?: unknown } }[] })?.choices?.[0]?.message ?? {};
+  const text = typeof msg.content === 'string' ? msg.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
+  const calls: RawCall[] = [];
+  if (Array.isArray(msg.tool_calls)) {
+    msg.tool_calls.forEach((c: { id?: string; function?: { name?: string; arguments?: unknown } }, i: number) => {
+      const name = c?.function?.name;
+      if (!name) return;
+      let input: unknown = c.function?.arguments;
+      if (typeof input === 'string') { try { input = JSON.parse(input); } catch { input = {}; } }
+      calls.push({ id: c.id ?? `call_${i}`, name, input });
+    });
+  }
+  return { text, calls };
+}
+
+/** Suggestions for an empty chat, by time of day. */
+export function starters(hour: number): string[] {
+  if (hour >= 17 || hour < 4) return ['How did today go, honestly?', 'Help me plan tomorrow', 'What should I let go of tonight?', 'What patterns do you see in my week?'];
+  if (hour < 12) return ['What should I focus on today?', 'Help me pick my big three', 'I feel stuck on a goal', 'What patterns do you see in my week?'];
+  return ['What should I do next?', 'I have too much on. Help me cut', 'I feel stuck on a goal', 'What patterns do you see in my week?'];
+}

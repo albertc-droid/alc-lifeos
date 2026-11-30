@@ -24,6 +24,8 @@ Keep Claude for the weekly coach by default (better judgement); the user decides
 
 Connection: OpenAI-compatible endpoint (Ollama `/v1`, LM Studio `:1234/v1`). The web build on the same computer can call `localhost`; the phone needs the computer's LAN address.
 
+**Built (v1.4.0, 2026-11-30):** Buddy and the weekly coach can run on a local model: Settings → Buddy → Local model (`src/lib/ai.ts`: `POST {url}/chat/completions` with Buddy's tools in OpenAI format, retried without tools if the model can't use them; `GET {url}/models` for Check connection). The browser needs CORS allowed: Ollama `OLLAMA_ORIGINS="https://<the Vercel address>"` (or `*`), LM Studio → Developer → Enable CORS. Works from the website on the same computer; the iPhone web app can't reach it (HTTPS page → HTTP LAN address is blocked), and the Android app would need cleartext HTTP allowed.
+
 ## Open questions
 - Which models and runner (Ollama / LM Studio / llama.cpp), and on which machine?
 - Mac, Windows or Linux for the Claude Code side?

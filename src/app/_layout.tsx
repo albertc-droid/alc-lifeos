@@ -58,6 +58,7 @@ export default function RootLayout() {
           <Stack.Screen name="insights" />
           <Stack.Screen name="task" options={sheet} />
           <Stack.Screen name="capture" options={sheet} />
+          <Stack.Screen name="buddy" options={sheet} />
         </Stack>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>

@@ -10,6 +10,8 @@ import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
 import { APP_VERSION } from '@/lib/version';
+import { LOCAL_DEFAULT_URL, listLocalModels } from '@/lib/ai';
+import { useBuddy, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
@@ -21,6 +23,7 @@ export default function Settings() {
       <Areas />
       <Reminders />
       <SyncCard />
+      <BuddySettings />
       <Backup />
       <Muted>LifeOS v{APP_VERSION}</Muted>
     </Screen>
@@ -168,6 +171,57 @@ function SyncCard() {
         </>
       )}
       {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
+    </Section>
+  );
+}
+
+function BuddySettings() {
+  const t = useTheme();
+  const provider = useBuddy((s) => s.provider);
+  const localUrl = useBuddy((s) => s.localUrl);
+  const localModel = useBuddy((s) => s.localModel);
+  const set = useBuddy((s) => s.set);
+  const [models, setModels] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const check = async () => {
+    setBusy(true); setErr(null); setModels(null);
+    try {
+      const list = await listLocalModels(localUrl);
+      setModels(list);
+      if (list.length && !list.includes(localModel)) set({ localModel: list[0] });
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Section label="Buddy" gap={10} hint="Which AI Buddy (and the weekly coach) use on this device.">
+      <Segmented<Provider> label="Buddy's AI" value={provider} onChange={(v) => set({ provider: v })}
+        options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
+      {provider === 'claude' ? (
+        <Muted>Claude Opus 5.5, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in. Each message costs a few cents.</Muted>
+      ) : (
+        <>
+          <Muted>A model running on this computer (Ollama or LM Studio). Free and private: nothing leaves the computer. Works in the browser on the same computer; phones can’t reach it.</Muted>
+          <Field label="Server address" value={localUrl} onChangeText={(v) => set({ localUrl: v })} autoCapitalize="none" autoCorrect={false}
+            placeholder={LOCAL_DEFAULT_URL} />
+          <Muted style={{ fontSize: 13 }}>Ollama: {LOCAL_DEFAULT_URL} · LM Studio: http://localhost:1234/v1</Muted>
+          <Field label="Model" value={localModel} onChangeText={(v) => set({ localModel: v })} autoCapitalize="none" autoCorrect={false}
+            placeholder="e.g. llama3.1:8b" />
+          <Row wrap>
+            <Btn kind="ghost" label={busy ? 'Checking…' : 'Check connection'} icon="pulse-outline" disabled={busy} onPress={() => void check()} />
+          </Row>
+          {models ? (
+            models.length ? (
+              <>
+                <Muted>Connected. Pick a model:</Muted>
+                <Row wrap>{models.map((m) => <Chip key={m} label={m} active={m === localModel} onPress={() => set({ localModel: m })} />)}</Row>
+              </>
+            ) : <Muted>Connected, but no models are installed yet.</Muted>
+          ) : null}
+          {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
+        </>
+      )}
     </Section>
   );
 }

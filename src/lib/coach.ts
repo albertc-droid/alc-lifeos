@@ -2,7 +2,7 @@ import { addDays, fmtDay } from './dates.ts';
 import { goalProgress, rate, weekStats } from './stats.ts';
 import { selectAreas, selectFriction, selectGoals, selectHabits, selectTasks, today, type LifeState } from './store.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
-import { supabase } from './supabase.ts';
+import { askAI } from './ai';
 
 /** Plain-text snapshot of the week — sent to the coach, or shared to the Claude app by hand. */
 export function weekSummary(s: LifeState, week: string): string {
@@ -48,10 +48,9 @@ export const COACH_PROMPT =
   '3) three concrete focuses for next week, ' +
   '4) one small experiment to try. Be specific to my data, honest, and practical.';
 
+/** The weekly coach: Claude through the "buddy" Edge Function, or the local model, whichever Buddy uses (Settings → Buddy). */
 export async function askCoach(summary: string): Promise<string> {
-  if (!supabase) throw new Error('Connect sync in Settings to use the in-app coach — or tap Share to send this to the Claude app.');
-  const { data, error } = await supabase.functions.invoke('coach', { body: { summary } });
-  if (error) throw new Error(error.message);
-  if (!data?.text) throw new Error('The coach returned nothing — try again.');
-  return data.text as string;
+  const { text } = await askAI({ system: COACH_PROMPT, messages: [{ role: 'user', content: summary }], effort: 'medium' });
+  if (!text.trim()) throw new Error('The coach returned nothing. Try again.');
+  return text.trim();
 }

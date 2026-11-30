@@ -1,0 +1,209 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ActionCard, BuddyFace, GrowInput, Thinking } from '@/components/Buddy';
+import { Glass } from '@/components/Glass';
+import { closeSheet } from '@/components/Sheet';
+import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
+import { starters, type ChatMsg } from '@/lib/buddy';
+import { decide, retryBuddy, sendToBuddy, useBuddy } from '@/lib/buddyChat';
+import { syncConfigured } from '@/lib/supabase';
+import { useJournalDay } from '@/lib/useJournalDay';
+import { useSyncStatus } from '@/lib/sync';
+import { radius, type, useTheme, useWide } from '@/theme';
+
+/**
+ * Buddy, the assistant: a chat that knows your LifeOS. Phones: a tall bottom sheet; wide screens: a panel on the right.
+ * Opened from the Buddy button (phones) or the sidebar (desktop).
+ */
+export default function BuddyChat() {
+  const t = useTheme();
+  const wide = useWide();
+  const insets = useSafeAreaInsets();
+  const { day, hour } = useJournalDay();
+  const chat = useBuddy((s) => s.chat);
+  const busy = useBuddy((s) => s.busy);
+  const provider = useBuddy((s) => s.provider);
+  const localModel = useBuddy((s) => s.localModel);
+  const readJournal = useBuddy((s) => s.readJournal);
+  const signedOut = useSyncStatus((s) => s.status === 'signed-out');
+  const [text, setText] = useState('');
+  const scroll = useRef<ScrollViewInstance>(null);
+  const close = () => closeSheet();
+
+  // Escape closes on the web.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeSheet(); };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+
+  const send = (msg = text) => {
+    if (!msg.trim() || busy) return;
+    setText('');
+    void sendToBuddy(msg, day);
+  };
+
+  const needsSignIn = provider === 'claude' && (!syncConfigured || signedOut);
+  const sub = provider === 'local' ? `Local model${localModel ? ` · ${localModel}` : ''}` : 'Claude · knows your LifeOS';
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
+      <View style={{
+        flex: 1, alignItems: wide ? 'flex-end' : 'stretch', justifyContent: 'flex-end',
+        padding: wide ? 20 : 8, paddingTop: wide ? 20 : insets.top + 12, paddingBottom: wide ? 20 : Math.max(insets.bottom, 8),
+      }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close Buddy" onPress={close}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.backdrop }} />
+        <Glass strong radius={28} style={{ flex: 1, width: wide ? 440 : '100%', maxWidth: wide ? 440 : 640, alignSelf: wide ? 'flex-end' : 'center', overflow: 'hidden' }}>
+          <View accessibilityViewIsModal role="dialog" aria-modal aria-label="Buddy chat" style={{ flex: 1 }}>
+            {/* Header */}
+            <Row style={{ paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: t.line }}>
+              <BuddyFace size={36} />
+              <View style={{ flex: 1 }}>
+                <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
+                <T v="meta" c="mute">{sub}</T>
+              </View>
+              {chat.length ? (
+                <Pressable onPress={() => useBuddy.getState().newChat()} accessibilityRole="button" accessibilityLabel="New chat" hitSlop={6}
+                  style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="create-outline" size={19} color={t.ink2} />
+                </Pressable>
+              ) : null}
+              <RemoveX label="Close Buddy" onPress={close} />
+            </Row>
+
+            {/* Messages */}
+            <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ padding: 18, gap: 18, flexGrow: 1 }}
+              onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
+              {chat.length === 0 ? (
+                <Welcome hour={hour} needsSignIn={needsSignIn} onPick={send} />
+              ) : (
+                chat.map((m) => <Message key={m.id} m={m} day={day} />)
+              )}
+              {busy ? <Thinking /> : null}
+            </ScrollView>
+
+            {/* Composer */}
+            <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, gap: 6 }}>
+              <Row style={{ justifyContent: 'space-between', gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <T v="small" c="ink2">Let Buddy read my journal</T>
+                  <T v="meta" c="mute">
+                    {readJournal
+                      ? provider === 'local' ? 'Your last 14 days of entries go to your local model.' : 'Your last 14 days of entries go to Claude with each message.'
+                      : 'Off: Buddy sees moods and patterns, not your words.'}
+                  </T>
+                </View>
+                <Switch value={readJournal} onValueChange={(v) => useBuddy.getState().set({ readJournal: v })}
+                  accessibilityLabel="Let Buddy read my journal" trackColor={{ true: t.ink, false: t.field }} thumbColor={t.ground}
+                  {...(Platform.OS === 'web' ? { activeThumbColor: t.ground } : {})} />
+              </Row>
+              <Row style={{ alignItems: 'flex-end', gap: 8 }}>
+                <GrowInput
+                  min={44}
+                  max={130}
+                  value={text}
+                  onChangeText={setText}
+                  placeholder={needsSignIn ? 'Sign in first (Settings)' : 'Ask Buddy anything…'}
+                  placeholderTextColor={t.faint}
+                  accessibilityLabel="Message Buddy"
+                  editable={!needsSignIn}
+                  onKeyPress={(e) => {
+                    // Web: Enter sends, Shift+Enter makes a new line.
+                    const ne = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+                    if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey && !ne.isComposing) {
+                      (e as unknown as { preventDefault: () => void }).preventDefault();
+                      send();
+                    }
+                  }}
+                  style={[type.body, {
+                    flex: 1, color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: 22,
+                    paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, backgroundColor: t.ground,
+                  }, webNoOutline]}
+                />
+                <Pressable onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
+                  aria-disabled={!text.trim() || busy || needsSignIn}
+                  style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: t.ink, opacity: !text.trim() || busy || needsSignIn ? 0.3 : pressed ? 0.8 : 1 })}>
+                  <Ionicons name="arrow-up" size={20} color={t.onInk} />
+                </Pressable>
+              </Row>
+            </View>
+          </View>
+        </Glass>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Welcome({ hour, needsSignIn, onPick }: { hour: number; needsSignIn: boolean; onPick: (s: string) => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
+      <BuddyFace size={72} />
+      <T v="title" style={{ textAlign: 'center' }}>Hey, I’m Buddy.</T>
+      <T v="small" c="mute" style={{ textAlign: 'center', maxWidth: 320 }}>
+        I know your tasks, goals, habits and how your days have felt. Ask me anything. If I suggest a change, I’ll ask before doing it.
+      </T>
+      {needsSignIn ? (
+        <View style={{ alignItems: 'center', gap: 10, marginTop: 6, padding: 14, borderRadius: radius.l, backgroundColor: t.block }}>
+          <T v="small" style={{ textAlign: 'center' }}>Buddy talks to Claude through your server, so sign in first.</T>
+          <Row wrap style={{ justifyContent: 'center' }}>
+            <Btn small label="Open Settings" icon="settings-outline" onPress={() => router.push('/settings')} />
+          </Row>
+        </View>
+      ) : (
+        <Row wrap style={{ justifyContent: 'center', gap: 8, marginTop: 4 }}>
+          {starters(hour).map((s) => <Chip key={s} label={s} onPress={() => onPick(s)} />)}
+        </Row>
+      )}
+    </View>
+  );
+}
+
+function Message({ m, day }: { m: ChatMsg; day: string }) {
+  const t = useTheme();
+  if (m.role === 'user') {
+    return (
+      <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.block, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
+        <T selectable>{m.text}</T>
+      </View>
+    );
+  }
+  if (m.error) {
+    return (
+      <View style={{ gap: 8, padding: 14, borderRadius: radius.l, backgroundColor: t.block }}>
+        <Row style={{ gap: 8, alignItems: 'flex-start' }}>
+          <Ionicons name="alert-circle-outline" size={18} color={t.ember} style={{ marginTop: 1 }} />
+          <T v="small" style={{ flex: 1 }}>{m.error}</T>
+        </Row>
+        <Row wrap>
+          <Btn small kind="ghost" label="Try again" icon="refresh" onPress={() => void retryBuddy(day)} />
+          {/sign in|Settings/i.test(m.error) ? <Btn small kind="quiet" label="Open Settings" onPress={() => router.push('/settings')} /> : null}
+        </Row>
+      </View>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      {m.text ? (
+        <Row style={{ alignItems: 'flex-start', gap: 10 }}>
+          <BuddyFace size={26} />
+          <T selectable style={{ flex: 1, lineHeight: 23 }}>{m.text}</T>
+        </Row>
+      ) : null}
+      {m.actions?.map((a) => (
+        <View key={a.id} style={{ marginLeft: 36 }}>
+          <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;

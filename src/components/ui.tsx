@@ -44,7 +44,8 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
       automaticallyAdjustKeyboardInsets
       contentContainerStyle={{
         paddingTop: insets.top + (wide ? 48 : 22),
-        paddingBottom: wide ? 64 : insets.bottom + 124,
+        // Room for the floating bar, + and Buddy buttons on phones.
+        paddingBottom: wide ? 64 : insets.bottom + 190,
         paddingHorizontal: wide ? 32 : 22,
       }}
       keyboardShouldPersistTaps="handled"

@@ -1,0 +1,148 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BUDDY_TOOLS, buddyContext, openAiTools, parseAction, parseOpenAiReply, starters, toApiMessages, type BuddyData, type ChatMsg } from '../src/lib/buddy.ts';
+
+const today = '2026-11-30'; // a Monday
+const areas = [
+  { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 4, target: 8, order: 0, updatedAt: 1 },
+  { id: 'area-money', name: 'Money', color: '#F59E0B', score: 3, target: 9, order: 1, updatedAt: 1 },
+];
+const data = (over: Partial<BuddyData> = {}): BuddyData => ({
+  areas,
+  tasks: [
+    { id: 'rent', title: 'Pay rent', due: '2026-11-28', areaId: 'area-money', priority: 1, done: false, createdAt: 1, updatedAt: 1 },
+    { id: 'gym', title: 'Book gym class', due: '2026-12-03', areaId: 'area-health', priority: 2, done: false, createdAt: 2, updatedAt: 1 },
+    { id: 'idea', title: 'Read about index funds', priority: 2, done: false, createdAt: 3, updatedAt: 1 },
+    { id: 'old', title: 'Old done thing', priority: 2, done: true, doneAt: '2026-11-29', createdAt: 4, updatedAt: 1 },
+    { id: 'gone', title: 'Deleted task', priority: 2, done: false, createdAt: 5, updatedAt: 1, deleted: true },
+  ],
+  goals: [{ id: 'run', title: 'Run a 10k', why: 'Feel strong again', areaId: 'area-health', target: '2027-03-01', status: 'active', createdAt: 1, updatedAt: 1,
+    milestones: [{ id: 'm1', title: 'Run 3k', done: true }, { id: 'm2', title: 'Run 5k', done: false }] }],
+  habits: [{ id: 'walk', name: 'Walk', log: { '2026-11-29': 1, '2026-11-30': 1 }, order: 0, createdAt: 1, updatedAt: 1 }],
+  journal: [
+    { id: '2026-11-29', date: '2026-11-29', mood: 4, energy: 3, win: 'Finished the report', notes: 'secret check-in notes', big3: [{ title: 'Ship it', done: true }, { title: '', done: false }, { title: '', done: false }], updatedAt: 1 },
+    { id: '2026-11-30', date: '2026-11-30', mood: 2, big3: [{ title: 'Pay rent', done: false }, { title: '', done: false }, { title: '', done: false }], updatedAt: 1 },
+  ],
+  reviews: [{ id: '2026-11-30', week: '2026-11-30', focus: 'Sleep earlier', updatedAt: 1 }],
+  entries: [
+    { id: 'e1', date: '2026-11-30', createdAt: 1, kind: 'evening', updatedAt: 1, feelings: ['Calm', 'Tired'], answers: [{ q: 'What did I do well?', a: 'MY PRIVATE WORDS about the day' }] },
+    { id: 'e2', date: '2026-11-30', createdAt: 2, kind: 'morning', updatedAt: 1, sleep: 2, focus: ['area-money'] },
+  ],
+  friction: [{ id: 'f1', text: 'Meetings ran over', date: '2026-11-30', areaId: null, createdAt: 1, updatedAt: 1 }],
+  sparks: [{ id: 's1', text: 'Live music', createdAt: 1, updatedAt: 1 }],
+  ...over,
+});
+const now = new Date('2026-11-30T20:15:00');
+
+test('buddy context: tasks, goals, habits, check-ins and patterns, with ids', () => {
+  const c = buddyContext(data(), { now, day: today, today, includeEntries: false });
+  assert.match(c, /NOW: Monday 30 Nov 2026, 20:15 \(evening\)/);
+  assert.match(c, /t:rent Pay rent \(due 2026-11-28, 2d overdue, Money, high priority\)/);
+  assert.match(c, /TASKS in the next 14 days \(1\):\n- t:gym Book gym class/);
+  assert.match(c, /INBOX, no date \(1\):\n- t:idea/);
+  assert.match(c, /Done in the last 7 days: 1 \(Old done thing\)/);
+  assert.doesNotMatch(c, /Deleted task/);
+  assert.match(c, /g:run Run a 10k \(Health & body, target 2027-03-01, 50%\) why: Feel strong again steps: ✓ Run 3k; ☐ Run 5k/);
+  assert.match(c, /h:walk Walk: today done, streak 2/);
+  assert.match(c, /BIG THREE today \(2026-11-30\): 1\. Pay rent/);
+  assert.match(c, /Sun 29 Nov: mood Good, energy Steady, win "Finished the report"/);
+  assert.match(c, /focus: Sleep earlier/);
+  assert.match(c, /Meetings ran over/);
+  assert.match(c, /feelings this week: Calm 1, Tired 1/);
+  assert.match(c, /morning focus this week: Money 1/);
+  assert.match(c, /Biggest gaps: Money 3→9; Health & body 4→8/);
+});
+
+test('buddy context: journal words only when switched on', () => {
+  const off = buddyContext(data(), { now, day: today, today, includeEntries: false });
+  assert.doesNotMatch(off, /MY PRIVATE WORDS/);
+  assert.doesNotMatch(off, /secret check-in notes/);
+  assert.doesNotMatch(off, /JOURNAL ENTRIES/);
+  const on = buddyContext(data(), { now, day: today, today, includeEntries: true });
+  assert.match(on, /JOURNAL ENTRIES, last 14 days/);
+  assert.match(on, /A: MY PRIVATE WORDS about the day/);
+  assert.match(on, /secret check-in notes/);
+  assert.match(on, /Morning \[Light sleep, focus Money\]/);
+});
+
+test('buddy context: before 4am the journal day is yesterday', () => {
+  const c = buddyContext(data(), { now: new Date('2026-12-01T01:30:00'), day: today, today: '2026-12-01', includeEntries: false });
+  assert.match(c, /\(night\)\. Today is 2026-12-01\. Before 4am the app still counts this as 2026-11-30\./);
+  assert.match(c, /BIG THREE tomorrow \(2026-12-01\)/);
+});
+
+const ad = { areas, tasks: data().tasks, goals: data().goals };
+
+test('buddy actions: add_task maps area name, priority, goal, date', () => {
+  assert.deepEqual(parseAction('add_task', { title: '  Call  the bank ', due: '2026-12-02', area: 'money', priority: 'high', goal_id: 'g:run' }, ad),
+    { kind: 'add_task', title: 'Call the bank', due: '2026-12-02', areaId: 'area-money', priority: 1, goalId: 'run', notes: null });
+  assert.deepEqual(parseAction('add_task', { title: 'X', due: 'next tuesday', area: 'Spaceships', goal_id: 'nope' }, ad),
+    { kind: 'add_task', title: 'X', due: null, areaId: null, priority: 2, goalId: null, notes: null });
+  assert.equal(parseAction('add_task', { title: '   ' }, ad), null);
+});
+
+test('buddy actions: task changes need an open task', () => {
+  assert.deepEqual(parseAction('complete_task', { task_id: 't:rent' }, ad), { kind: 'complete_task', taskId: 'rent' });
+  assert.equal(parseAction('complete_task', { task_id: 'old' }, ad), null); // already done
+  assert.equal(parseAction('complete_task', { task_id: 'made-up' }, ad), null);
+  assert.deepEqual(parseAction('move_task', { task_id: 'gym', due: '2026-12-05' }, ad), { kind: 'move_task', taskId: 'gym', due: '2026-12-05' });
+  assert.deepEqual(parseAction('move_task', { task_id: 'gym', due: 'none' }, ad), { kind: 'move_task', taskId: 'gym', due: null });
+  assert.equal(parseAction('move_task', { task_id: 'gym', due: 'soon' }, ad), null);
+});
+
+test('buddy actions: goal, habit, big three, journal prompt, unknown tool', () => {
+  assert.deepEqual(parseAction('add_goal', { title: 'Save 1k', steps: ['Open account', '', 'Auto-transfer'], target_date: '2027-02-30' }, ad),
+    { kind: 'add_goal', title: 'Save 1k', why: null, areaId: null, target: null, steps: ['Open account', 'Auto-transfer'] });
+  assert.deepEqual(parseAction('add_habit', { name: 'Stretch', area: 'Health' }, ad), { kind: 'add_habit', name: 'Stretch', areaId: 'area-health' });
+  assert.deepEqual(parseAction('set_big_three', { day: 'tomorrow', items: ['A', 'B', 'C', 'D'] }, ad), { kind: 'set_big_three', day: 'tomorrow', items: ['A', 'B', 'C'] });
+  assert.equal(parseAction('set_big_three', { day: 'today', items: [] }, ad), null);
+  assert.deepEqual(parseAction('start_journal', { prompt: 'What matters?' }, ad), { kind: 'start_journal', prompt: 'What matters?' });
+  assert.equal(parseAction('delete_everything', {}, ad), null);
+  assert.equal(parseAction('add_task', null, ad), null);
+});
+
+test('buddy history: alternating roles, outcomes noted, errors dropped, starts with the user', () => {
+  const history: ChatMsg[] = [
+    { id: '0', role: 'buddy', text: 'Hello!', at: 0 },
+    { id: '1', role: 'user', text: 'Plan my evening', at: 1 },
+    { id: '2', role: 'buddy', text: '', at: 2, error: 'offline' },
+    { id: '3', role: 'user', text: 'Hello?', at: 3 },
+    { id: '4', role: 'buddy', text: 'Try this.', at: 4, actions: [
+      { id: 'a', name: 'add_task', input: {}, status: 'done', action: { kind: 'add_task', title: 'Stretch', due: null, areaId: null, priority: 2, goalId: null, notes: null } },
+      { id: 'b', name: 'start_journal', input: {}, status: 'skipped', action: { kind: 'start_journal', prompt: 'Why?' } },
+    ] },
+    { id: '5', role: 'user', text: 'Thanks', at: 5 },
+  ];
+  const m = toApiMessages(history);
+  assert.deepEqual(m.map((x) => x.role), ['user', 'assistant', 'user']);
+  assert.equal(m[0].content, 'Plan my evening\n\nHello?');
+  assert.match(m[1].content, /^Try this\.\n\[Suggested add_task \{"title":"Stretch"/);
+  assert.match(m[1].content, /they tapped Do it, it is done\]/);
+  assert.match(m[1].content, /\[Suggested start_journal \{"prompt":"Why\?"\}: they skipped it\]/);
+  assert.equal(toApiMessages(history, 1).length, 1);
+});
+
+test('buddy local replies: text, tool calls with string or object arguments, think tags dropped', () => {
+  const r = parseOpenAiReply({ choices: [{ message: { content: '<think>hmm</think> Sure thing.', tool_calls: [
+    { id: 'c1', function: { name: 'add_task', arguments: '{"title":"Call mum"}' } },
+    { function: { name: 'start_journal', arguments: { prompt: 'Why now?' } } },
+    { function: { name: 'add_habit', arguments: '{oops' } },
+  ] } }] });
+  assert.equal(r.text, 'Sure thing.');
+  assert.deepEqual(r.calls, [
+    { id: 'c1', name: 'add_task', input: { title: 'Call mum' } },
+    { id: 'call_1', name: 'start_journal', input: { prompt: 'Why now?' } },
+    { id: 'call_2', name: 'add_habit', input: {} },
+  ]);
+  assert.deepEqual(parseOpenAiReply({}), { text: '', calls: [] });
+});
+
+test('buddy tools: every tool has an object schema; OpenAI shape mirrors it; starters by time of day', () => {
+  for (const t of BUDDY_TOOLS) {
+    assert.equal((t.input_schema as { type: string }).type, 'object');
+    assert.equal((t.input_schema as { additionalProperties: boolean }).additionalProperties, false);
+  }
+  assert.equal(openAiTools()[0].function.name, 'add_task');
+  assert.equal(starters(9)[0], 'What should I focus on today?');
+  assert.equal(starters(21)[1], 'Help me plan tomorrow');
+});
