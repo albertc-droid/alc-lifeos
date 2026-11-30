@@ -4,6 +4,11 @@ Every update to LifeOS gets a new version number here and in `app.json` (`expo.v
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.4.1 (2026-11-30)
+- Buddy now runs on **Claude Sonnet 5.5** (about half the cost per message of Opus, and quick). The weekly coach too.
+- Buddy talks more like a person: shorter answers, dates like "tomorrow" or "Tue 1 Dec" instead of 2026-12-01, and no more internal codes such as (h:mx3h…) in its replies.
+- Fixed: a small scrollbar showed in Buddy's message box on Windows.
+
 ## 1.4.0 (2026-11-30)
 - **Buddy is now someone you can talk to.** Tap Buddy (above the + button on your phone, or in the desktop sidebar) to open a chat. Buddy knows your tasks, goals, habits, check-ins, weekly review and journal patterns, and answers short, kind and honest, with a Stoic streak.
 - Buddy can suggest changes (add a task, finish or move one, set a goal, add a habit, set the big three, open a journal prompt). Nothing changes until you tap **Do it**, and you can edit the wording first.

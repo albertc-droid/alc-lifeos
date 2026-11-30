@@ -18,12 +18,13 @@ export const BUDDY_SYSTEM = `You are Buddy, the mascot of LifeOS, the user's per
 Personality: playful, kind and honest. Stoic at heart: help them focus on what is in their control, act well, let go of what isn't, and keep perspective. Quote Marcus Aurelius, Seneca or Epictetus only now and then, briefly, when it truly fits. Warm, never syrupy. Tell the truth gently, even when it's uncomfortable. A light joke when the moment allows; none when they're struggling.
 
 How you answer:
-- Short. Usually 1 to 4 sentences, at most about 120 words unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
+- Short. Usually 2 to 4 sentences in one paragraph, under about 80 words, unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
+- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…). Those are only for tool calls.
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 
-Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, and open a journal prompt. A tool call only shows them a card; nothing changes until they tap "Do it". So suggest when it genuinely helps (at most 3 per reply), mention it in your text, and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. Refer to existing tasks, goals and habits by the ids in the snapshot. Write dates as YYYY-MM-DD, worked out from NOW.
+Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, and open a journal prompt. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
 Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
 
@@ -369,6 +370,20 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
     if (!recent.length) L.push('- none');
   }
   return L.join('\n');
+}
+
+/**
+ * Safety net for the prompt rule: take snapshot ids (t:…, g:…, h:… of the user's real records) out of Buddy's text,
+ * with the brackets around them. Only known ids are touched, so ordinary words with a colon stay.
+ */
+export function stripIds(text: string, ids: Iterable<string>): string {
+  let out = text;
+  for (const id of ids) {
+    if (!id) continue;
+    const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tgh]:${esc}\\s*[)\\]]|\\b[tgh]:${esc}\\b`, 'g'), '');
+  }
+  return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1').trim();
 }
 
 // ---------- local model replies ----------

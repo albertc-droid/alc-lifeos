@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI } from './ai';
-import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
+import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
 import { useBuddy } from './buddyStore';
 import { addDays } from './dates';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
@@ -50,7 +50,8 @@ async function runBuddy(day: string): Promise<void> {
       const action = parseAction(c.name, c.input, data);
       if (action) actions.push({ id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' });
     }
-    let text = reply.text;
+    // Ids are for tool calls only; take any that slipped into the text back out.
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits)]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined });

@@ -107,6 +107,7 @@ export default function BuddyChat() {
                 <GrowInput
                   min={44}
                   max={130}
+                  border={1}
                   value={text}
                   onChangeText={setText}
                   placeholder={needsSignIn ? 'Sign in first (Settings)' : 'Ask Buddy anything…'}

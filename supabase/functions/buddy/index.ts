@@ -9,11 +9,11 @@
 // Deployed with "Verify JWT" off: the gateway check fails with Supabase's new signing keys, so the caller's
 // login is checked here instead, by asking Supabase Auth who the token belongs to.
 //
-// Optional secrets: BUDDY_MODEL (default claude-opus-5-5).
+// Optional secrets: BUDDY_MODEL (default claude-sonnet-5-5, the user's pick: about half Opus's price, quick for chat).
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 
-const MODEL = Deno.env.get('BUDDY_MODEL') || 'claude-opus-5-5';
+const MODEL = Deno.env.get('BUDDY_MODEL') || 'claude-sonnet-5-5';
 const EFFORTS = ['low', 'medium', 'high'] as const;
 type Effort = (typeof EFFORTS)[number];
 
@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const res = await client.beta.messages.create({
       model: MODEL,
       max_tokens: 16000,
-      // Thinking is always on with this model; effort keeps it short for chat (low) and a bit deeper for the weekly coach.
+      // Adaptive thinking (the default); effort keeps it short for chat (low) and a bit deeper for the weekly coach (medium).
       output_config: { effort: body.effort },
       // If the model declines for policy reasons, the API retries on its default fallback model in the same call.
       betas: ['server-side-fallback-2026-07-01'],
