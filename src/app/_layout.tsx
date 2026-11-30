@@ -10,14 +10,14 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { useStore } from '@/lib/store';
 import { startSync } from '@/lib/sync';
-import { useTheme } from '@/theme';
+import { type, useTheme } from '@/theme';
 
 configureNotifications();
 startClock();
@@ -72,3 +72,25 @@ const sheet = {
   animation: 'fade' as const,
   contentStyle: { backgroundColor: 'transparent' },
 };
+
+/**
+ * If a screen ever throws, show a way out instead of a blank page (Expo Router renders this in place of the layout).
+ * On the web a full reload also picks up the newest version.
+ */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  const t = useTheme();
+  const reload = () => {
+    if (Platform.OS === 'web' && typeof location !== 'undefined') location.reload();
+    else void retry();
+  };
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16, backgroundColor: t.ground }}>
+      <Text style={[type.title, { color: t.ink, textAlign: 'center' }]}>Something went wrong.</Text>
+      <Text style={[type.small, { color: t.mute, textAlign: 'center' }]}>Your data is safe. Reloading usually fixes it.</Text>
+      <Pressable onPress={reload} accessibilityRole="button" accessibilityLabel="Reload"
+        style={{ backgroundColor: t.ink, borderRadius: 12, paddingHorizontal: 22, paddingVertical: 12 }}>
+        <Text style={[type.bodyMedium, { color: t.onInk }]}>Reload</Text>
+      </Pressable>
+    </View>
+  );
+}
