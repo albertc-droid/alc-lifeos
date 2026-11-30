@@ -14,12 +14,14 @@ import { ActivityIndicator, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
+import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { useStore } from '@/lib/store';
 import { startSync } from '@/lib/sync';
 import { useTheme } from '@/theme';
 
 configureNotifications();
 startClock();
+registerServiceWorker();
 
 export default function RootLayout() {
   const t = useTheme();
@@ -40,6 +42,7 @@ export default function RootLayout() {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
       document.body.style.backgroundColor = t.ground;
       document.documentElement.style.colorScheme = t.dark ? 'dark' : 'light';
+      setThemeColor(t.ground);
     }
   }, [t]);
 

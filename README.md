@@ -59,19 +59,22 @@ No API key? **Review → Share to Claude app** sends your week summary, with the
 
 ## 4. Ship it
 
-**Website:** `npm run build:web` creates `dist/`, ready to deploy to Vercel (`vercel.json` included) or Netlify (`public/_redirects` included). You can also "Add to Home Screen" from the phone browser.
+**Website + iPhone (home-screen web app):** `npm run build:web` creates `dist/` with a service worker, so the site opens offline. Deploy to Vercel (`vercel.json` included; add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` as environment variables) or Netlify (`public/_redirects`). On the iPhone: open the site in Safari → Share → **Add to Home Screen**, then sign in inside the installed app. (No daily reminder there yet.)
 
-**Your phone, installed like a real app** (no Mac needed; builds run in the cloud):
+**Android (APK, no store):**
 
 ```bash
-npm i -g eas-cli && eas login
-eas build:configure
-eas build --profile preview --platform android    # .apk you can sideload today
-eas build --profile production --platform ios     # needs an Apple Developer account ($99/yr)
-eas submit --platform ios                         # TestFlight / App Store
+npx eas-cli@latest login
+npx eas-cli@latest init
+npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://YOUR-PROJECT.supabase.co
+npx eas-cli@latest env:set --environment preview --visibility plaintext --name EXPO_PUBLIC_SUPABASE_KEY --value sb_publishable_...
+npx eas-cli@latest build --profile preview --platform android
+adb install path/to/the.apk
 ```
 
-Before your first build, change `com.yourname.lifeos` in `app.json` to your own ID. Daily reminders work best in a real build; Expo Go is fine for everything else.
+Using this as your own app? Change `com.albertcdroid.lifeos` in `app.json` first. A native iPhone build needs an Apple Developer account ($99/yr): `eas build --profile production --platform ios`.
+
+Icons: `python3 scripts/make-icons.py` redraws every app, Android and web icon.
 
 ## Project map
 
@@ -88,11 +91,14 @@ src/lib/
   store.ts            Zustand store, saved to AsyncStorage (works on web too)
   quickAdd.ts         natural-language parser
   stats.ts            streaks, rates, weekly stats
-  sync.ts             Supabase push/pull, email-code sign-in
+  sync.ts             Supabase push/pull, email + password sign-in
   coach.ts            week summary + coach call
   why.ts              target scores, biggest gaps, sparks, friction log
   notifications.ts    daily check-in reminder
+  pwa.ts              service worker + theme-color for the home-screen web app
 src/components/       UI kit, QuickAdd, Wheel (react-native-svg), Gaps
+public/               index.html template, PWA manifest, icons
+scripts/make-icons.py draws all icons
 supabase/             schema.sql, migrations/, functions/coach
 tests/                unit tests (npm test)
 ```

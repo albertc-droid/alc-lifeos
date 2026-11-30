@@ -8,17 +8,17 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.yourname.lifeos"
+      "bundleIdentifier": "com.albertcdroid.lifeos"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F3D2E",
+        "backgroundColor": "#1F1E1C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.yourname.lifeos"
+      "package": "com.albertcdroid.lifeos"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -30,7 +30,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0F3D2E"
+          "color": "#C2492A"
         }
       ],
       "expo-font"

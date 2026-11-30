@@ -20,7 +20,7 @@ The same seven docs exist in two places, kept identical:
 - the repo, under **`docs/claude/…` and `docs/programs/…`**, read by any Claude Code session in the repo (the root `CLAUDE.md` points here), so nothing needs attaching by hand.
 
 ## Where the code is
-**GitHub: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos)** (public, branch `main`). A chat that changes code clones it (attach the repo to the session with push access; no zip needed), commits to `main` and pushes. STATUS names the commit it describes. The repo is public: never commit `.env`, API keys or exported personal data, and keep personal details out of the docs.
+**GitHub: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos)** (public, branch `main`). A chat that changes code clones it (attach the repo to the session with push access; no zip needed), commits on the session's working branch, pushes it, then **opens a pull request into `main` and merges it straight away** (user's standing rule, 2026-11-30; merge commit, not squash, so the commit hashes STATUS names stay valid). STATUS names the commit it describes. The repo is public: never commit `.env`, API keys or exported personal data, and keep personal details out of the docs.
 
 ## Working rules
 - Verify before calling anything done: `npm run typecheck`, `npm test`, `npm run build:web`, plus a click-through of the web build at phone size (390×844) in light, dark and evening mode, and at desktop width (1280). Inactive tab screens stay mounted on web, so scope click-through locators to the visible screen and use exact role names (details in `programs/app.md`).
@@ -34,5 +34,5 @@ The same seven docs exist in two places, kept identical:
 2. Update the `programs/` doc(s) for every area touched (files, data model, behaviour).
 3. Append any new decision to `claude/DECISIONS.md` (date, decision, why).
 4. **Write the changed docs to both places**: the Project and the repo's `docs/` (same content).
-5. If code or docs changed, commit and push to `main`, and note in STATUS which commit it describes.
+5. If code or docs changed, commit, push the branch, **open a PR into `main` and merge it** (no need to ask), and note in STATUS which commit it describes.
 6. Tell the user what the next chat should be and what to attach.
