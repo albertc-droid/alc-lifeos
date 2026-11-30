@@ -4,11 +4,11 @@ Your personal operating system for growth, tasks, goals and work. One codebase, 
 
 | Screen | What it does |
 |---|---|
-| **Today** | Big three, tasks due today, one-tap habits, mood/energy check-in, wheel of life |
+| **Today** | Big three, tasks due today, one-tap habits, spark of the day, mood/energy check-in, "Something bugged me" friction log, wheel of life with your biggest gaps |
 | **Tasks** | Natural-language quick add, Today / Next 14 days / Inbox / All / Done, area filter, search, full editor |
-| **Goals** | 12-week goals with a "why", milestones, progress, linked tasks |
+| **Goals** | Sparks (what lights you up), 12-week goals with a "why", milestones, progress, linked tasks |
 | **Habits** | 14-day grid you can edit, streaks, 30-day consistency |
-| **Review** | Weekly stats, reflection prompts, AI coach, wheel-of-life rescoring, journal history |
+| **Review** | Weekly stats, this week's friction log, reflection prompts, AI coach, wheel of life (now + target scores), journal history |
 | **Settings** | Life areas, daily reminder, cross-device sync, JSON export |
 
 **Quick add syntax:** `Book dentist fri #health !1`
@@ -36,7 +36,7 @@ npx expo start
 ## 2. Turn on sync (phone ⇄ web), ~10 minutes
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. **SQL Editor** → paste `supabase/schema.sql` → **Run**. This creates one `items` table with row-level security, so each account only sees its own data.
+2. **SQL Editor** → paste `supabase/schema.sql` → **Run**. This creates one `items` table with row-level security, so each account only sees its own data. (Ran an older `schema.sql` already? Run the files in `supabase/migrations/` in date order instead.)
 3. **Authentication → Providers → Email:** keep it enabled. Under **Email Templates → Magic Link**, make sure the template includes `{{ .Token }}` so the email contains a 6-digit code.
 4. Copy `.env.example` to `.env` and fill in the values from **Project Settings → API**.
 5. Restart `npx expo start`, then sign in from **Settings** on each device.
@@ -89,9 +89,10 @@ src/lib/
   stats.ts            streaks, rates, weekly stats
   sync.ts             Supabase push/pull, email-code sign-in
   coach.ts            week summary + coach call
+  why.ts              target scores, biggest gaps, sparks, friction log
   notifications.ts    daily check-in reminder
-src/components/       UI kit, QuickAdd, Wheel (react-native-svg)
-supabase/             schema.sql, functions/coach
+src/components/       UI kit, QuickAdd, Wheel (react-native-svg), Gaps
+supabase/             schema.sql, migrations/, functions/coach
 tests/                unit tests (npm test)
 ```
 

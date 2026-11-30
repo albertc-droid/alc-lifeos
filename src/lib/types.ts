@@ -12,6 +12,8 @@ export interface Area extends Base {
   color: string;
   /** Wheel-of-life score, 1–10 */
   score: number;
+  /** Where you want this area to be, 1–10. Missing means DEFAULT_TARGET (8). */
+  target?: number;
   order: number;
 }
 
@@ -83,6 +85,22 @@ export interface Review extends Base {
   coach?: string;
 }
 
+/** Something that lights you up. Today shows one a day. */
+export interface Spark extends Base {
+  text: string;
+  category?: string | null;
+  createdAt: number;
+}
+
+/** Friction log (errata): one line about something that bugged you. */
+export interface Friction extends Base {
+  text: string;
+  /** YYYY-MM-DD, local */
+  date: string;
+  areaId?: ID | null;
+  createdAt: number;
+}
+
 export interface Entities {
   areas: Area;
   tasks: Task;
@@ -90,7 +108,9 @@ export interface Entities {
   habits: Habit;
   journal: Journal;
   reviews: Review;
+  sparks: Spark;
+  friction: Friction;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction'];

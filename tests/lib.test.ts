@@ -69,3 +69,49 @@ test('week stats', () => {
   assert.equal(s.habitRate, 1);
   assert.equal(s.avgMood, 4);
 });
+
+// ---------- why layer, part 1 ----------
+import { biggestGaps, gapNeedingGoal, parseFriction, parseSpark, pickSpark, frictionInWeek, targetOf } from '../src/lib/why.ts';
+import type { Area, Friction, Goal, Spark } from '../src/lib/types.ts';
+
+const A = (id: string, score: number, order: number, target?: number): Area =>
+  ({ id, name: id.replace('area-', ''), color: '#000', score, order, target, updatedAt: 0 });
+
+test('why: target defaults to 8; gaps sorted by size, ties by wheel order, at-target areas left out', () => {
+  assert.equal(targetOf({}), 8);
+  const areas = [A('area-health', 5, 0), A('area-work', 7, 1, 7), A('area-money', 3, 2, 9), A('area-fun', 5, 3)];
+  const g = biggestGaps(areas);
+  assert.deepEqual(g.map((x) => [x.area.id, x.gap]), [['area-money', 6], ['area-health', 3]]);
+  assert.deepEqual(biggestGaps([A('area-work', 9, 0)]), []);
+});
+
+test('why: goal nudge skips areas that already have an active goal', () => {
+  const gaps = biggestGaps([A('area-money', 3, 0), A('area-health', 5, 1)]);
+  const goal = (areaId: string, status: Goal['status']): Goal =>
+    ({ id: areaId, title: 'g', areaId, milestones: [], status, createdAt: 0, updatedAt: 0 });
+  assert.equal(gapNeedingGoal(gaps, [])?.id, 'area-money');
+  assert.equal(gapNeedingGoal(gaps, [goal('area-money', 'active')])?.id, 'area-health');
+  assert.equal(gapNeedingGoal(gaps, [goal('area-money', 'achieved')])?.id, 'area-money');
+  assert.equal(gapNeedingGoal(gaps, [goal('area-money', 'active'), goal('area-health', 'active')]), null);
+});
+
+test('why: spark of the day is stable per date and "Another" cycles through all', () => {
+  const sparks: Spark[] = ['a', 'b', 'c'].map((id, i) => ({ id, text: id, createdAt: i, updatedAt: 0 }));
+  assert.equal(pickSpark([], today), null);
+  assert.equal(pickSpark(sparks, today)?.id, pickSpark([...sparks].reverse(), today)?.id);
+  const seen = new Set([0, 1, 2].map((o) => pickSpark(sparks, today, o)?.id));
+  assert.equal(seen.size, 3);
+});
+
+test('why: parse spark category and friction area', () => {
+  assert.deepEqual(parseSpark('Live music on a weeknight #Fun'), { text: 'Live music on a weeknight', category: 'fun' });
+  assert.deepEqual(parseSpark('#1 song on repeat'), { text: '#1 song on repeat', category: null });
+  assert.deepEqual(parseFriction('Meetings ran over again #work', areas), { text: 'Meetings ran over again', areaId: 'area-work' });
+  assert.deepEqual(parseFriction('Missed the bus fri #nope', areas), { text: 'Missed the bus fri #nope', areaId: null });
+});
+
+test('why: friction in week keeps only that Monday–Sunday, skips deleted', () => {
+  const f = (id: string, date: string, deleted = false): Friction => ({ id, text: id, date, createdAt: 0, updatedAt: 0, deleted });
+  const list = [f('before', '2026-11-29'), f('mon', '2026-11-30'), f('sun', '2026-12-06'), f('gone', '2026-12-01', true), f('after', '2026-12-07')];
+  assert.deepEqual(frictionInWeek(list, '2026-11-30').map((x) => x.id), ['mon', 'sun']);
+});

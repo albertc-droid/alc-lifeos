@@ -1,11 +1,12 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Btn, Card, Check, Chip, ConfirmBtn, Empty, Field, Muted, Progress, Row, Screen } from '@/components/ui';
 import { daysBetween, fmtDay, isValidYmd } from '@/lib/dates';
 import { goalProgress } from '@/lib/stats';
-import { selectAreas, selectGoals, selectTasks, today, uid, useStore } from '@/lib/store';
+import { selectAreas, selectGoals, selectSparks, selectTasks, today, uid, useStore } from '@/lib/store';
+import { parseSpark } from '@/lib/why';
 import type { Goal } from '@/lib/types';
 import { useTheme } from '@/theme';
 
@@ -16,6 +17,15 @@ export default function Goals() {
   const tasks = useStore(useShallow(selectTasks));
   const [showAchieved, setShowAchieved] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [prefillArea, setPrefillArea] = useState<string | null>(null);
+  // "Set a goal for Money?" on Today/Review links here with ?area=<id>.
+  const { area } = useLocalSearchParams<{ area?: string }>();
+  useEffect(() => {
+    if (!area) return;
+    setPrefillArea(area);
+    setAdding(true);
+    router.setParams({ area: '' });
+  }, [area]);
 
   const active = goals.filter((g) => g.status === 'active');
   const achieved = goals.filter((g) => g.status === 'achieved');
@@ -25,9 +35,11 @@ export default function Goals() {
     <Screen
       title="Goals"
       sub={active.length ? `${active.length} active · ${avg}% average progress` : 'Pick a 12-week season and aim at something.'}
-      right={<Btn small label="New" icon="add" onPress={() => setAdding((v) => !v)} />}
+      right={<Btn small label="New" icon="add" onPress={() => { setPrefillArea(null); setAdding((v) => !v); }} />}
     >
-      {adding || !goals.length ? <NewGoal onDone={() => setAdding(false)} /> : null}
+      <Sparks key={prefillArea ? 'nudged' : 'sparks'} />
+
+      {adding || !goals.length ? <NewGoal key={prefillArea ?? 'new'} initialAreaId={prefillArea} onDone={() => { setAdding(false); setPrefillArea(null); }} /> : null}
 
       {active.map((g) => (
         <GoalCard key={g.id} goal={g} areaColor={areas.find((a) => a.id === g.areaId)?.color ?? t.accent}
@@ -51,12 +63,12 @@ export default function Goals() {
   );
 }
 
-function NewGoal({ onDone }: { onDone: () => void }) {
+function NewGoal({ onDone, initialAreaId }: { onDone: () => void; initialAreaId?: string | null }) {
   const areas = useStore(useShallow(selectAreas));
   const [title, setTitle] = useState('');
   const [why, setWhy] = useState('');
   const [target, setTarget] = useState('');
-  const [areaId, setAreaId] = useState<string | null>(null);
+  const [areaId, setAreaId] = useState<string | null>(initialAreaId ?? null);
   const ok = title.trim() && (!target || isValidYmd(target));
 
   const save = () => {
@@ -144,5 +156,66 @@ function GoalCard({ goal: g, areaColor, areaName, openTasks }: { goal: Goal; are
         <ConfirmBtn label="Delete" onConfirm={() => remove('goals', g.id)} />
       </Row>
     </Card>
+  );
+}
+
+/** Sparks: things that light you up. Today shows one a day. Collapsed by default to keep goals first. */
+function Sparks() {
+  const t = useTheme();
+  const sparks = useStore(useShallow(selectSparks));
+  const { addSpark } = useStore.getState();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+
+  const add = () => {
+    if (addSpark(text)) setText('');
+  };
+
+  return (
+    <Card>
+      <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+        <Text style={{ color: t.ink, fontWeight: '700', fontSize: 16 }}>
+          {open ? '▾' : '▸'} ✦ Sparks{sparks.length ? ` (${sparks.length})` : ''}
+        </Text>
+        {!open ? <Muted>{sparks.length ? 'What lights you up. One shows on Today each day.' : 'Add what lights you up. One shows on Today each day.'}</Muted> : null}
+      </Pressable>
+      {open ? (
+        <>
+          {sparks.map((sp) => <SparkRow key={sp.id} id={sp.id} text={sp.text} category={sp.category ?? null} />)}
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Field value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" submitBehavior="submit"
+                placeholder="Live music on a weeknight #fun" accessibilityLabel="Add a spark" />
+            </View>
+            <Btn label="Add" icon="add" onPress={add} disabled={!text.trim()} />
+          </Row>
+          <Muted style={{ fontSize: 13 }}>A #word at the end sets a category.</Muted>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/** Edit in place; saved when you leave the field, so typing is never fought by the parser. */
+function SparkRow({ id, text, category }: { id: string; text: string; category: string | null }) {
+  const t = useTheme();
+  const shown = category ? `${text} #${category}` : text;
+  const [draft, setDraft] = useState(shown);
+  useEffect(() => setDraft(shown), [shown]);
+  const { patch, remove } = useStore.getState();
+  const save = () => {
+    const p = parseSpark(draft);
+    if (!p.text) { setDraft(shown); return; }
+    if (p.text !== text || p.category !== category) patch('sparks', id, { text: p.text, category: p.category });
+  };
+  return (
+    <Row>
+      <View style={{ flex: 1 }}>
+        <Field value={draft} onChangeText={setDraft} onBlur={save} onSubmitEditing={save} accessibilityLabel="Edit spark" />
+      </View>
+      <Pressable hitSlop={10} accessibilityLabel={`Remove spark ${text}`} onPress={() => remove('sparks', id)}>
+        <Text style={{ color: t.mute, fontSize: 18, paddingHorizontal: 8 }}>×</Text>
+      </Pressable>
+    </Row>
   );
 }

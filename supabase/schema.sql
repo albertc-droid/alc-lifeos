@@ -1,9 +1,10 @@
 -- LifeOS sync schema. Paste into Supabase → SQL Editor → Run.
--- One generic table: every record (task, goal, habit, journal day, review, area) is a JSON row.
+-- One generic table: every record (task, goal, habit, journal day, review, area, spark, friction entry) is a JSON row.
+-- Already ran an older version? Run the files in supabase/migrations/ in date order instead.
 
 create table if not exists public.items (
   user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews')),
+  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction')),
   id         text        not null,
   data       jsonb       not null,
   updated_at bigint      not null,              -- client ms timestamp, used for last-writer-wins

@@ -1,14 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Btn, Card, Check, Empty, Field, Muted, Row, Scale, Screen, TaskRow } from '@/components/ui';
-import { Wheel } from '@/components/Wheel';
+import { Gaps } from '@/components/Gaps';
+import { Wheel, WheelLegend } from '@/components/Wheel';
 import { fmtLong, greeting } from '@/lib/dates';
 import { ENERGY, MOODS } from '@/lib/labels';
 import { streak } from '@/lib/stats';
-import { filterTasks, selectAreas, selectGoals, selectHabits, selectTasks, today, useStore } from '@/lib/store';
+import { filterTasks, selectAreas, selectFriction, selectGoals, selectHabits, selectSparks, selectTasks, today, useStore } from '@/lib/store';
+import { parseFriction, pickSpark } from '@/lib/why';
 import { useTheme } from '@/theme';
 
 export default function Today() {
@@ -116,6 +119,8 @@ export default function Today() {
         )}
       </Card>
 
+      <SparkCard date={d} />
+
       <Card title="Check-in" hint="Ten seconds. Your future self reads these.">
         <Muted>Mood</Muted>
         <Scale value={j.mood} onChange={(v) => patchJournal(d, { mood: v })} labels={MOODS} />
@@ -123,11 +128,77 @@ export default function Today() {
         <Scale value={j.energy} onChange={(v) => patchJournal(d, { energy: v })} labels={ENERGY} />
         <Field label="Today’s win" value={j.win ?? ''} onChangeText={(v) => patchJournal(d, { win: v })} placeholder="One thing that went right" />
         <Field label="Grateful for" value={j.grateful ?? ''} onChangeText={(v) => patchJournal(d, { grateful: v })} placeholder="Small counts" />
+        <FrictionCapture date={d} />
       </Card>
 
       <Card title="Wheel of life" right={<Link href="/review" asChild><Pressable hitSlop={8}><Text style={{ color: t.accent, fontWeight: '700' }}>Rescore</Text></Pressable></Link>}>
+        <Gaps />
         <Wheel areas={areas} />
+        <WheelLegend />
       </Card>
     </Screen>
+  );
+}
+
+/** One spark a day (stable for the day); "Another" steps through the rest. */
+function SparkCard({ date }: { date: string }) {
+  const t = useTheme();
+  const sparks = useStore(useShallow(selectSparks));
+  const [offset, setOffset] = useState(0);
+  const sp = pickSpark(sparks, date, offset);
+  if (!sp) {
+    return (
+      <Link href="/goals" asChild>
+        <Pressable accessibilityRole="button">
+          <Card><Muted>✦ Add a few sparks (things that light you up) in Goals, and one shows here each day →</Muted></Card>
+        </Pressable>
+      </Link>
+    );
+  }
+  return (
+    <Card>
+      <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Muted style={{ fontSize: 13, fontWeight: '700', color: t.accent }}>✦ SPARK{sp.category ? ` · ${sp.category.toUpperCase()}` : ''}</Muted>
+          <Text style={{ color: t.ink, fontSize: 17, fontWeight: '600', lineHeight: 23 }}>{sp.text}</Text>
+        </View>
+        {sparks.length > 1 ? <Btn small kind="ghost" label="Another" icon="shuffle-outline" onPress={() => setOffset((o) => o + 1)} /> : null}
+      </Row>
+    </Card>
+  );
+}
+
+/** "Something bugged me": one line, saved instantly, reviewed weekly. */
+function FrictionCapture({ date }: { date: string }) {
+  const t = useTheme();
+  const [text, setText] = useState('');
+  const [saved, setSaved] = useState<string | null>(null);
+  const areas = useStore(useShallow(selectAreas));
+  const count = useStore((s) => Object.values(s.friction).filter((f) => !f.deleted && f.date === date).length);
+  const area = text.trim() ? areas.find((a) => a.id === parseFriction(text, areas).areaId) : undefined;
+
+  const submit = () => {
+    const f = useStore.getState().logFriction(text, date);
+    if (!f) return;
+    setText('');
+    setSaved('Logged. It’ll be in this week’s review.');
+    setTimeout(() => setSaved(null), 2500);
+  };
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Field label="Something bugged me" value={text} onChangeText={setText} onSubmitEditing={submit} returnKeyType="done" submitBehavior="submit"
+            placeholder="One line, e.g. “Meetings ran over again #work”" />
+        </View>
+        <View style={{ alignSelf: 'flex-end' }}>
+          <Btn label="Log" onPress={submit} disabled={!text.trim()} />
+        </View>
+      </Row>
+      {saved ? <Text style={{ color: t.good, fontSize: 13 }}>{saved}</Text>
+        : area ? <Muted style={{ fontSize: 13 }}>→ {area.name}</Muted>
+        : count ? <Muted style={{ fontSize: 13 }}>{count} logged today</Muted> : null}
+    </View>
   );
 }

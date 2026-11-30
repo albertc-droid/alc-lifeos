@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd } from './quickAdd.ts';
-import type { Area, Coll, Entities, Goal, Habit, ID, Journal, Review, Task } from './types.ts';
+import { parseFriction, parseSpark } from './why.ts';
+import type { Area, Coll, Entities, Friction, Goal, Habit, ID, Journal, Review, Spark, Task } from './types.ts';
 import { COLLECTIONS } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -40,10 +41,14 @@ interface State extends Tables {
   patchJournal(date: string, changes: Partial<Journal>): void;
   patchReview(week: string, changes: Partial<Review>): void;
   toggleMilestone(goalId: ID, msId: ID): void;
+  /** One line, saved instantly. A #tag that matches an area files it there. */
+  logFriction(text: string, date?: string): Friction | null;
+  /** "Live music #fun" → spark with category "fun". */
+  addSpark(text: string): Spark | null;
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -138,6 +143,23 @@ export const useStore = create<State>()(
         get().patch('goals', goalId, { milestones });
       },
 
+      logFriction: (text, date = today()) => {
+        const areas = Object.values(get().areas).filter((a) => !a.deleted);
+        const p = parseFriction(text, areas);
+        if (!p.text) return null;
+        const f: Friction = { id: uid(), text: p.text, areaId: p.areaId, date, createdAt: Date.now(), updatedAt: Date.now() };
+        get().upsert('friction', f);
+        return f;
+      },
+
+      addSpark: (text) => {
+        const p = parseSpark(text);
+        if (!p.text) return null;
+        const sp: Spark = { id: uid(), text: p.text, category: p.category, createdAt: Date.now(), updatedAt: Date.now() };
+        get().upsert('sparks', sp);
+        return sp;
+      },
+
       // Deterministic ids, so a second device that seeds before its first sync merges instead of duplicating.
       seedIfEmpty: () => {
         const s = get();
@@ -165,8 +187,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -182,6 +204,8 @@ export const selectAreas = (s: State) => live(s.areas).sort((a, b) => a.order - 
 export const selectHabits = (s: State) => live(s.habits).sort((a, b) => a.order - b.order);
 export const selectGoals = (s: State) => live(s.goals).sort((a, b) => (a.target ?? '9999').localeCompare(b.target ?? '9999'));
 export const selectTasks = (s: State) => live(s.tasks);
+export const selectSparks = (s: State) => live(s.sparks).sort((a, b) => a.createdAt - b.createdAt);
+export const selectFriction = (s: State) => live(s.friction).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
 
 export function sortTasks(list: Task[]): Task[] {
   return [...list].sort(

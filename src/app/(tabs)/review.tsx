@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Btn, Card, Muted, Row, Screen, Field, Empty } from '@/components/ui';
-import { Wheel } from '@/components/Wheel';
+import { Gaps } from '@/components/Gaps';
+import { Wheel, WheelLegend } from '@/components/Wheel';
 import { askCoach, COACH_PROMPT, weekSummary } from '@/lib/coach';
 import { addDays, fmtDay, weekStart } from '@/lib/dates';
 import { MOODS } from '@/lib/labels';
 import { weekStats } from '@/lib/stats';
-import { selectAreas, selectGoals, selectHabits, selectTasks, today, useStore } from '@/lib/store';
+import { selectAreas, selectFriction, selectGoals, selectHabits, selectTasks, today, useStore } from '@/lib/store';
+import { clampScore, frictionInWeek, targetOf } from '@/lib/why';
 import { useTheme } from '@/theme';
 
 export default function Review() {
@@ -21,7 +23,10 @@ export default function Review() {
   const goals = useStore(useShallow(selectGoals));
   const journalMap = useStore((s) => s.journal);
   const review = useStore((s) => s.reviews[week]);
-  const { patchReview, patch } = useStore.getState();
+  const frictionAll = useStore(useShallow(selectFriction));
+  const { patchReview, patch, remove } = useStore.getState();
+  const friction = frictionInWeek(frictionAll, week);
+  const areaOf = (id?: string | null) => areas.find((a) => a.id === id);
   const [coaching, setCoaching] = useState(false);
   const [coachErr, setCoachErr] = useState<string | null>(null);
 
@@ -69,6 +74,26 @@ export default function Review() {
         ))}
       </Row>
 
+      <Card title="Friction log" hint={friction.length ? `${friction.length} this week, logged from Today. Look for repeats.` : undefined}>
+        {friction.length ? friction.map((f) => {
+          const a = areaOf(f.areaId);
+          return (
+            <Row key={f.id} style={{ alignItems: 'flex-start' }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: t.ink, fontSize: 15 }}>{f.text}</Text>
+                <Row style={{ gap: 6 }}>
+                  <Muted style={{ fontSize: 13 }}>{fmtDay(f.date)}</Muted>
+                  {a ? <><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: a.color }} /><Muted style={{ fontSize: 13 }}>{a.name}</Muted></> : null}
+                </Row>
+              </View>
+              <Pressable hitSlop={10} accessibilityLabel={`Remove friction: ${f.text}`} onPress={() => remove('friction', f.id)}>
+                <Text style={{ color: t.mute, fontSize: 18, paddingHorizontal: 8 }}>×</Text>
+              </Pressable>
+            </Row>
+          );
+        }) : <Empty text="Nothing logged this week. Tap “Something bugged me” on Today when it happens: one line, no essay." />}
+      </Card>
+
       <Card title="Reflect" hint="Honest beats impressive.">
         <Field label="What went well?" multiline value={review?.wins ?? ''} onChangeText={(v) => patchReview(week, { wins: v })} placeholder="Wins, big and small" />
         <Field label="What got in the way?" multiline value={review?.friction ?? ''} onChangeText={(v) => patchReview(week, { friction: v })} placeholder="Patterns, not excuses" />
@@ -85,20 +110,21 @@ export default function Review() {
         </Row>
       </Card>
 
-      <Card title="Wheel of life" hint="How does each area feel right now, 1–10? Rescore weekly; watch the shape change.">
+      <Card title="Wheel of life" hint="Now: how each area feels today, 1–10. Target: where you want it. Rescore weekly; watch the gap close.">
         <Wheel areas={areas} />
+        <WheelLegend />
+        <Gaps showWhenNone />
         {areas.map((a) => (
-          <Row key={a.id} style={{ justifyContent: 'space-between' }}>
-            <Row style={{ flex: 1 }}>
+          <View key={a.id} style={{ gap: 6, borderTopColor: t.line, borderTopWidth: 1, paddingTop: 10 }}>
+            <Row>
               <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: a.color }} />
-              <Text style={{ color: t.ink, fontSize: 15, flex: 1 }} numberOfLines={1}>{a.name}</Text>
+              <Text style={{ color: t.ink, fontSize: 15, fontWeight: '600', flex: 1 }} numberOfLines={1}>{a.name}</Text>
             </Row>
-            <Row style={{ gap: 4 }}>
-              <Stepper icon="remove" label={`Lower ${a.name}`} onPress={() => patch('areas', a.id, { score: Math.max(1, a.score - 1) })} />
-              <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800', width: 32, textAlign: 'center' }}>{a.score}</Text>
-              <Stepper icon="add" label={`Raise ${a.name}`} onPress={() => patch('areas', a.id, { score: Math.min(10, a.score + 1) })} />
+            <Row wrap style={{ justifyContent: 'space-between', rowGap: 6 }}>
+              <ScoreStepper label="Now" name={a.name} value={a.score} onChange={(v) => patch('areas', a.id, { score: v })} />
+              <ScoreStepper label="Target" name={a.name} value={targetOf(a)} onChange={(v) => patch('areas', a.id, { target: v })} />
             </Row>
-          </Row>
+          </View>
         ))}
       </Card>
 
@@ -115,6 +141,18 @@ export default function Review() {
         )) : <Empty text="Your daily check-ins from the Today screen collect here." />}
       </Card>
     </Screen>
+  );
+}
+
+function ScoreStepper({ label, name, value, onChange }: { label: string; name: string; value: number; onChange: (v: number) => void }) {
+  const t = useTheme();
+  return (
+    <Row style={{ gap: 4 }}>
+      <Muted>{label}</Muted>
+      <Stepper icon="remove" label={`Lower ${name} ${label.toLowerCase()}`} onPress={() => onChange(clampScore(value - 1))} />
+      <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800', width: 26, textAlign: 'center' }} accessibilityLabel={`${name} ${label.toLowerCase()} ${value}`}>{value}</Text>
+      <Stepper icon="add" label={`Raise ${name} ${label.toLowerCase()}`} onPress={() => onChange(clampScore(value + 1))} />
+    </Row>
   );
 }
 
