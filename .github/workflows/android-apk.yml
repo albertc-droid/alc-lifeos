@@ -45,18 +45,18 @@ jobs:
             echo "::warning::Supabase secrets not set: this test build would run offline-only (no sync)."
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
+      # No Gradle cache here: the Android project (and its Gradle files) only exists after prebuild.
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
 
       - run: npm ci
 
