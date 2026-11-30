@@ -129,3 +129,52 @@ test('evening window: default 18:00 until 4am, off when null', () => {
   assert.equal(isEveningHour(22, null), false);
   assert.equal(isEveningHour(1, null), false);
 });
+
+// ---------- journal ----------
+import { groupDays, isEmptyEntry, journalStreak, matchesQuery, pickPrompt, pickQuote, QUOTES } from '../src/lib/journal.ts';
+import type { Entry, Journal } from '../src/lib/types.ts';
+
+const entry = (over: Partial<Entry>): Entry => ({ id: 'e', date: today, createdAt: 1, updatedAt: 1, kind: 'free', body: '', ...over });
+
+test('journal: quote and prompt are stable for a day', () => {
+  assert.equal(pickQuote(today).text, pickQuote(today).text);
+  assert.notEqual(pickQuote(today).text, pickQuote(today, 1).text);
+  assert.equal(pickPrompt('abc'), pickPrompt('abc'));
+  assert.ok(QUOTES.every((q) => q.text && q.by));
+});
+
+test('journal: streak counts back from today, or from yesterday until you write', () => {
+  const days = new Set([today, addDays(today, -1), addDays(today, -2), addDays(today, -4)]);
+  assert.equal(journalStreak(days, today), 3);
+  assert.equal(journalStreak(new Set([addDays(today, -1), addDays(today, -2)]), today), 2);
+  assert.equal(journalStreak(new Set([addDays(today, -3)]), today), 0);
+});
+
+test('journal: empty entries and search', () => {
+  assert.ok(isEmptyEntry({ body: '  ', answers: [{ q: 'Q', a: ' ' }] }));
+  assert.ok(!isEmptyEntry({ answers: [{ q: 'Q', a: 'yes' }] }));
+  const e = entry({ kind: 'evening', body: undefined, answers: [{ q: 'Where did I fall short?', a: 'Snapped at Sam' }] });
+  assert.ok(matchesQuery(e, 'sam'));
+  assert.ok(matchesQuery(e, 'fall short'));
+  assert.ok(!matchesQuery(e, 'holiday'));
+});
+
+test('journal: timeline groups by day, newest first, with check-ins', () => {
+  const y = addDays(today, -1);
+  const entries = [
+    entry({ id: 'a', date: y, createdAt: 1, body: 'older' }),
+    entry({ id: 'b', date: today, createdAt: 2, body: 'first' }),
+    entry({ id: 'c', date: today, createdAt: 3, body: 'second' }),
+    entry({ id: 'd', date: today, createdAt: 4, body: '' }),
+    entry({ id: 'x', date: today, createdAt: 5, body: 'gone', deleted: true }),
+  ];
+  const checkIns: Journal[] = [
+    { id: y, date: y, updatedAt: 1, big3: [], mood: 4, win: 'Shipped it' },
+    { id: addDays(today, -2), date: addDays(today, -2), updatedAt: 1, big3: [] },
+  ];
+  const days = groupDays(entries, checkIns);
+  assert.deepEqual(days.map((d) => d.date), [today, y]);
+  assert.deepEqual(days[0].entries.map((e) => e.id), ['c', 'b']);
+  assert.equal(days[1].checkIn?.win, 'Shipped it');
+  assert.deepEqual(groupDays(entries, checkIns, 'shipped').map((d) => d.date), [y]);
+});

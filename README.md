@@ -8,7 +8,7 @@ Your personal operating system for growth, tasks, goals and work. One codebase, 
 | **Tasks** | Natural-language quick add, Today / Next 14 days / Inbox / All / Done, area filter, search, full editor |
 | **Goals** | Sparks (what lights you up), 12-week goals with a "why", milestones, progress, linked tasks |
 | **Habits** | 14-day grid you can edit, streaks, 30-day consistency |
-| **Review** | Weekly stats, this week's friction log, reflection prompts, AI coach, wheel of life (now + target scores), journal history |
+| **Journal** | Free writing with prompts, Stoic morning and evening guides, a daily Stoic quote, your streak and a searchable timeline. The weekly review (stats, friction log, reflection, AI coach, wheel of life) opens from here |
 | **Settings** | Life areas, daily reminder, cross-device sync, JSON export |
 
 **Quick add syntax:** `Book dentist fri #health !1`
@@ -36,7 +36,7 @@ npx expo start
 ## 2. Turn on sync (phone ⇄ web), ~10 minutes
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. **SQL Editor** → paste `supabase/schema.sql` → **Run** (confirm the "destructive operations" warning; it's the `drop … if exists` lines). This creates one `items` table with row-level security, so each account only sees its own data, and grants signed-in users access (new Supabase projects no longer do that automatically). (Ran an older `schema.sql` already? Run the files in `supabase/migrations/` in date order instead.)
+2. **SQL Editor** → paste `supabase/schema.sql` → **Run** (confirm the "destructive operations" warning; it's the `drop … if exists` lines). This creates one `items` table with row-level security, so each account only sees its own data, and grants signed-in users access (new Supabase projects no longer do that automatically). (Ran an older `schema.sql` already? Run the files in `supabase/migrations/` in name order instead.)
 3. **Authentication → Sign In / Providers:** keep **Email** enabled and turn **off** "Confirm email", then **Save**. LifeOS signs in with email + password, so no email is ever sent (free projects can't edit Supabase's auth emails without custom SMTP).
 4. Copy `.env.example` to `.env` and fill in the URL and **Publishable key** from **Project Settings → API Keys**.
 5. Restart `npx expo start`, then **Settings → Create account** on the first device and **Sign in** on the others.
@@ -55,7 +55,7 @@ npx supabase secrets set ANTHROPIC_API_KEY=sk-ant-...
 npx supabase functions deploy coach
 ```
 
-No API key? **Review → Share to Claude app** sends your week summary, with the coaching prompt, to the Claude app on your phone.
+No API key? **Journal → Open weekly review → Share to Claude app** sends your week summary, with the coaching prompt, to the Claude app on your phone.
 
 ## 4. Ship it
 
@@ -75,7 +75,9 @@ src/app/              screens (Expo Router: each file is a route)
   (tabs)/tasks.tsx    Tasks
   (tabs)/goals.tsx    Goals
   (tabs)/habits.tsx   Habits
-  (tabs)/review.tsx   Weekly review + coach
+  (tabs)/journal.tsx  Journal: quote, guides, timeline
+  entry.tsx           Write / edit a journal entry
+  review.tsx          Weekly review + coach
   task.tsx            Task editor (modal)
   settings.tsx        Areas, reminders, sync, backup
 src/lib/
@@ -85,6 +87,7 @@ src/lib/
   sync.ts             Supabase push/pull, email + password sign-in
   coach.ts            week summary + coach call
   why.ts              target scores, biggest gaps, sparks, friction log
+  journal.ts          prompts, Stoic guides and quotes, streak, timeline
   notifications.ts    daily check-in reminder
   pwa.ts              service worker + theme-color for the home-screen web app
 src/components/       UI kit, QuickAdd, Wheel (react-native-svg), Gaps

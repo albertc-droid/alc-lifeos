@@ -12,7 +12,7 @@ export const TABS: { name: string; title: string; icon: IconName; active: IconNa
   { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline', active: 'checkbox' },
   { name: 'goals', title: 'Goals', icon: 'flag-outline', active: 'flag' },
   { name: 'habits', title: 'Habits', icon: 'repeat-outline', active: 'repeat' },
-  { name: 'review', title: 'Review', icon: 'compass-outline', active: 'compass' },
+  { name: 'journal', title: 'Journal', icon: 'book-outline', active: 'book' },
 ];
 
 export const openCapture = () => router.push('/capture');
