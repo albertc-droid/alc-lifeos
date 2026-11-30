@@ -1,5 +1,5 @@
 // Journal tab: prompts, Stoic guides, daily quotes, streak, timeline and search. Pure, so Node can test it.
-import { addDays } from './dates.ts';
+import { addDays, daysBetween, toDate, ymd } from './dates.ts';
 import type { Entry, EntryKind, Journal } from './types.ts';
 
 function hash(s: string): number {
@@ -69,6 +69,118 @@ export const GUIDES: Record<'morning' | 'evening', Guide> = {
   },
 };
 
+// ---------- weekly themes ----------
+export interface Theme { name: string; questions: string[] }
+
+/** One theme a week, one question a day (Monday = day 1). */
+export const THEMES: Theme[] = [
+  { name: 'on time.', questions: [
+    'Where did your time go yesterday, honestly?',
+    'What do you keep saying you’ll do “when you have time”?',
+    'Which hour of your day feels most like yours?',
+    'What could you stop doing to get an hour back each week?',
+    'When did time last fly by? What were you doing?',
+    'If this week were your last, what would you change about tomorrow?',
+    'What is worth being patient about right now?',
+  ] },
+  { name: 'on fear.', questions: [
+    'What are you afraid of at the moment?',
+    'What is the worst that could realistically happen, and could you survive it?',
+    'Which fear has already cost you something?',
+    'What did you once fear that never came true?',
+    'What would you try if you knew you couldn’t fail?',
+    'Who do you know that is brave in a way you admire?',
+    'What is one small step towards the thing you fear?',
+  ] },
+  { name: 'on gratitude.', questions: [
+    'What is something ordinary you would miss if it were gone?',
+    'Who made your life easier this week?',
+    'What about your body are you grateful for today?',
+    'What difficulty are you secretly grateful for?',
+    'Which place makes you feel at home?',
+    'What did someone teach you that you still use?',
+    'Who should you thank, and haven’t yet?',
+  ] },
+  { name: 'on speaking.', questions: [
+    'When did your words help someone recently?',
+    'Where do you say yes when you mean no?',
+    'Whose voice do you hear when you criticise yourself?',
+    'What is something you wish you had said?',
+    'When do you talk just to fill the silence?',
+    'What would you say if you knew it would be heard kindly?',
+    'What sentence would you like people to remember you by?',
+  ] },
+  { name: 'on work.', questions: [
+    'What part of your work would you do even if no one paid you?',
+    'What are you avoiding at work, and why?',
+    'When did you last feel proud of something you made?',
+    'What drains you that you could hand off or drop?',
+    'What do you want to be known for in your work?',
+    'What would a great Monday look like?',
+    'What is one skill worth learning this year?',
+  ] },
+  { name: 'on people.', questions: [
+    'Who do you feel most like yourself around?',
+    'Which relationship needs more of your attention?',
+    'Who have you been unfair to, even in your head?',
+    'What do the people you admire have in common?',
+    'Who could you reach out to today?',
+    'What boundary would make a relationship better?',
+    'How do you want people to feel after time with you?',
+  ] },
+  { name: 'on change.', questions: [
+    'What has changed in you over the last year?',
+    'What are you holding on to that has already changed?',
+    'Which habit would change everything if you kept it?',
+    'What change are you waiting for permission to make?',
+    'What stayed the same that you’re glad about?',
+    'What would the person you want to be do differently today?',
+    'What is one thing you can let go of this week?',
+  ] },
+  { name: 'on rest.', questions: [
+    'What does real rest look like for you?',
+    'When did you last do nothing without guilt?',
+    'What keeps you up at night?',
+    'Which activity gives you energy instead of taking it?',
+    'What signals tell you that you need a break?',
+    'How could you make your evenings calmer?',
+    'What would a perfect slow Sunday include?',
+  ] },
+];
+
+export function themeForWeek(monday: string): Theme {
+  return THEMES[hash(`t${monday}`) % THEMES.length];
+}
+
+/** Today's question from this week's theme: day 1 is Monday. */
+export function themeToday(monday: string, today: string): { theme: Theme; day: number; question: string } {
+  const theme = themeForWeek(monday);
+  const day = Math.min(7, Math.max(1, daysBetween(monday, today) + 1));
+  return { theme, day, question: theme.questions[day - 1] };
+}
+
+/** Two single-question cards for the day, never the same twice. */
+export function promptCards(date: string, n = 2): string[] {
+  const out: string[] = [];
+  for (let k = 0; out.length < n && k < PROMPTS.length; k++) {
+    const p = pickPrompt(`c${date}`, k * 7);
+    if (!out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+// ---------- tap-tags ----------
+export const SLEEP = ['Poor sleep', 'Light sleep', 'Restful sleep', 'Great sleep'];
+export const FEELINGS_GOOD = ['Calm', 'Grateful', 'Proud', 'Loved', 'Energised', 'Focused', 'Hopeful', 'Content'];
+export const FEELINGS_HARD = ['Anxious', 'Stressed', 'Tired', 'Frustrated', 'Sad', 'Lonely', 'Overwhelmed', 'Bored'];
+export const FEELINGS = [...FEELINGS_GOOD, ...FEELINGS_HARD];
+export const isHardFeeling = (f: string) => FEELINGS_HARD.includes(f);
+
+export const toggleIn = <T,>(list: T[] | undefined, x: T): T[] => {
+  const l = list ?? [];
+  return l.includes(x) ? l.filter((y) => y !== x) : [...l, x];
+};
+
 // ---------- daily quote ----------
 export interface Quote { text: string; by: string }
 
@@ -113,8 +225,9 @@ export function entryText(e: Entry): string {
   return parts.filter((p) => p.trim()).join('\n');
 }
 
-export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'>) =>
-  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim());
+/** Nothing written and nothing tapped. */
+export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'> & Partial<Pick<Entry, 'sleep' | 'focus' | 'feelings'>>) =>
+  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim()) && !e.sleep && !e.focus?.length && !e.feelings?.length;
 
 /** A check-in counts as journaling once it has a mood or any words. */
 export const checkInWritten = (j: Journal) => !!(j.mood || j.win?.trim() || j.grateful?.trim() || j.notes?.trim());
@@ -130,7 +243,7 @@ export function journalStreak(days: Set<string>, today: string): number {
 export function matchesQuery(e: Entry, q: string): boolean {
   const needle = q.trim().toLowerCase();
   if (!needle) return true;
-  const hay = [entryText(e), e.prompt ?? '', e.quote?.text ?? '', ...(e.answers ?? []).map((x) => x.q)].join('\n').toLowerCase();
+  const hay = [entryText(e), e.prompt ?? '', e.quote?.text ?? '', ...(e.answers ?? []).map((x) => x.q), ...(e.feelings ?? [])].join('\n').toLowerCase();
   return hay.includes(needle);
 }
 
@@ -149,4 +262,33 @@ export function groupDays(entries: Entry[], checkIns: Journal[], q = ''): Day[] 
   }
   for (const d of days.values()) d.entries.sort((a, b) => b.createdAt - a.createdAt);
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// ---------- week strip + on this day ----------
+/** The seven days (Mon–Sun) of the week containing `date`. */
+export function weekDays(monday: string): string[] {
+  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+}
+
+/** Same day of the month, n months back (clamped to the month's last day). */
+export function monthsAgo(date: string, n: number): string {
+  const d = toDate(date);
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() - n);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return ymd(d);
+}
+
+/** "On this day": the first of a year / six months / a month / a week ago that has writing. */
+export function memoryDay(days: Set<string>, today: string): { date: string; label: string } | null {
+  const tries: [string, string][] = [
+    [monthsAgo(today, 12), 'A year ago today'],
+    [monthsAgo(today, 6), 'Six months ago today'],
+    [monthsAgo(today, 1), 'A month ago today'],
+    [addDays(today, -7), 'A week ago today'],
+  ];
+  for (const [date, label] of tries) if (days.has(date)) return { date, label };
+  return null;
 }

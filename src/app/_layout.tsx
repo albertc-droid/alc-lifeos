@@ -55,6 +55,7 @@ export default function RootLayout() {
           <Stack.Screen name="settings" />
           <Stack.Screen name="review" />
           <Stack.Screen name="entry" />
+          <Stack.Screen name="insights" />
           <Stack.Screen name="task" options={sheet} />
           <Stack.Screen name="capture" options={sheet} />
         </Stack>

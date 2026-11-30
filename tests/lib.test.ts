@@ -178,3 +178,78 @@ test('journal: timeline groups by day, newest first, with check-ins', () => {
   assert.equal(days[1].checkIn?.win, 'Shipped it');
   assert.deepEqual(groupDays(entries, checkIns, 'shipped').map((d) => d.date), [y]);
 });
+
+import { memoryDay, monthsAgo, toggleIn, weekDays } from '../src/lib/journal.ts';
+
+test('journal: tap-tags count as content', () => {
+  assert.ok(!isEmptyEntry({ body: '', feelings: ['Calm'] }));
+  assert.ok(!isEmptyEntry({ body: '', sleep: 3 }));
+  assert.ok(isEmptyEntry({ body: '', focus: [], feelings: [] }));
+  assert.deepEqual(toggleIn(['a'], 'b'), ['a', 'b']);
+  assert.deepEqual(toggleIn(['a', 'b'], 'a'), ['b']);
+});
+
+test('journal: week strip and on this day', () => {
+  assert.deepEqual(weekDays('2026-11-30'), ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']);
+  assert.equal(monthsAgo('2026-03-31', 1), '2026-02-28');
+  assert.equal(monthsAgo('2026-11-30', 12), '2025-11-30');
+  assert.deepEqual(memoryDay(new Set(['2026-10-30', '2026-11-23']), '2026-11-30'), { date: '2026-10-30', label: 'A month ago today' });
+  assert.deepEqual(memoryDay(new Set(['2025-11-30', '2026-10-30']), '2026-11-30'), { date: '2025-11-30', label: 'A year ago today' });
+  assert.equal(memoryDay(new Set(['2026-11-29']), '2026-11-30'), null);
+});
+
+import { moodPatterns, weekInsights } from '../src/lib/insights.ts';
+
+test('insights: the week at a glance', () => {
+  const ci: Journal[] = [
+    { id: '2026-11-30', date: '2026-11-30', updatedAt: 1, big3: [], mood: 4 },
+    { id: '2026-12-02', date: '2026-12-02', updatedAt: 1, big3: [], mood: 2, win: 'x' },
+  ];
+  const es = [
+    entry({ id: 'm', date: '2026-11-30', kind: 'morning', body: undefined, answers: [{ q: 'Q', a: 'two words' }], sleep: 3, focus: ['area-work'] }),
+    entry({ id: 'e', date: '2026-11-30', kind: 'evening', body: undefined, answers: [], feelings: ['Calm', 'Proud'] }),
+    entry({ id: 'f', date: '2026-12-01', body: 'one two three', feelings: ['Calm'] }),
+    entry({ id: 'old', date: '2026-11-20', body: 'last week' }),
+  ];
+  const w = weekInsights(es, ci, '2026-11-30');
+  assert.deepEqual(w.moods, [4, null, 2, null, null, null, null]);
+  assert.deepEqual(w.written, [true, true, true, false, false, false, false]);
+  assert.equal(w.words, 5);
+  assert.equal(w.entries, 3);
+  assert.deepEqual(w.feelings, [['Calm', 2], ['Proud', 1]]);
+  assert.deepEqual(w.focus, [['area-work', 1]]);
+  assert.deepEqual(w.sleep, [3, null, null, null, null, null, null]);
+});
+
+test('insights: what lifts you and what drags you down', () => {
+  const days = ['2026-11-24', '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29'];
+  const moods = [5, 5, 2, 2, 4, 3];
+  const ci: Journal[] = days.map((d, i) => ({ id: d, date: d, updatedAt: 1, big3: [], mood: moods[i] }));
+  const es = [
+    entry({ id: '1', date: days[0], feelings: ['Calm'], sleep: 4 }),
+    entry({ id: '2', date: days[1], feelings: ['Calm'], sleep: 4 }),
+    entry({ id: '3', date: days[2], feelings: ['Anxious'], sleep: 1 }),
+    entry({ id: '4', date: days[3], feelings: ['Anxious', 'Calm'], sleep: 1 }),
+  ];
+  const { lifts, drags, moodDays } = moodPatterns(es, ci, '2026-11-30');
+  assert.equal(moodDays, 6);
+  assert.deepEqual(lifts.map((p) => p.label), ['Great sleep', 'Calm']);
+  assert.deepEqual(drags.map((p) => p.label), ['Anxious', 'Poor sleep']);
+  assert.equal(lifts[0].delta, 1.5);
+});
+
+import { promptCards, themeToday, THEMES } from '../src/lib/journal.ts';
+
+test('journal: weekly theme and prompt cards', () => {
+  assert.ok(THEMES.every((th) => th.questions.length === 7 && th.name.endsWith('.')));
+  const mon = themeToday('2026-11-30', '2026-11-30');
+  const wed = themeToday('2026-11-30', '2026-12-02');
+  assert.equal(mon.theme.name, wed.theme.name);
+  assert.equal(mon.day, 1);
+  assert.equal(wed.day, 3);
+  assert.equal(wed.question, wed.theme.questions[2]);
+  const cards = promptCards('2026-11-30');
+  assert.equal(cards.length, 2);
+  assert.notEqual(cards[0], cards[1]);
+  assert.deepEqual(promptCards('2026-11-30'), cards);
+});

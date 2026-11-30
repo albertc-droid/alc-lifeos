@@ -109,6 +109,8 @@ export interface Entry extends Base {
   date: string;
   createdAt: number;
   kind: EntryKind;
+  /** Card title when it isn't the kind's own, e.g. "on time. · Day 3" for a weekly-theme entry */
+  title?: string | null;
   /** Free writing: the prompt shown when it was written (if any) */
   prompt?: string | null;
   /** Free writing and quote reflections */
@@ -117,6 +119,11 @@ export interface Entry extends Base {
   answers?: { q: string; a: string }[];
   /** Quote reflections: the quote reflected on */
   quote?: { text: string; by: string } | null;
+  /** Morning tap-tags: sleep 1–4 (SLEEP labels) and the life areas today is about */
+  sleep?: number | null;
+  focus?: ID[];
+  /** Evening tap-tags: feelings (FEELINGS words). The day's mood lives on the check-in (journal.mood). */
+  feelings?: string[];
 }
 
 export interface Entities {
