@@ -1,6 +1,6 @@
 # Program: the LifeOS app (Expo)
 
-_State as of commit `f9f9668` (v0.1 + Why layer part 1 + redesign), 2026-11-30. Repo: github.com/albertc-droid/alc-lifeos._
+_State as of 2026-11-30 (v0.1 + Why layer part 1 + redesign + email/password sign-in and schema grants). Repo: github.com/albertc-droid/alc-lifeos._
 
 ## Stack
 Expo SDK 58, React Native 0.88, Expo Router (file routes in `src/app`; tabs from `expo-router/js-tabs`), TypeScript, Zustand + AsyncStorage persistence, react-native-svg, expo-notifications, @supabase/supabase-js, **expo-font + @expo-google-fonts/newsreader + @expo-google-fonts/inter (per-weight imports), expo-glass-effect, expo-blur (installed, not yet used)**. Path alias `@/*` → `src/*`. Pure lib files import siblings with `.ts` extensions so Node can run the tests (`allowImportingTsExtensions`).
@@ -18,7 +18,7 @@ See `programs/design.md` (tokens in `src/tokens.ts`, hooks in `src/theme.ts`, `<
 | Review | `(tabs)/review.tsx` | Glass week switcher, 4 stats, friction log for the week, reflections, coach (Edge Function) + "Share to Claude app", wheel with now/target steppers, recent journal |
 | Capture | `src/app/capture.tsx` (sheet) | Task / Bugged me / Spark one-liners; parser preview; "More details" → task editor. Opened by the glass + button or ⌘/Ctrl+K |
 | Task editor | `src/app/task.tsx` (sheet) | Title, due chips/date, area, priority, energy, goal, notes, delete; params `id` or `goalId`/`areaId`/`title` |
-| Settings | `src/app/settings.tsx` | **Appearance (System/Light/Dark) + evening hour**, areas (rename, recolour, add, delete), daily reminder, sync sign-in, JSON export (all `COLLECTIONS`) |
+| Settings | `src/app/settings.tsx` | **Appearance (System/Light/Dark) + evening hour**, areas (rename, recolour, add, delete), daily reminder, sync sign-in (**email + password: Sign in / Create account**), JSON export (all `COLLECTIONS`) |
 
 Shared UI: `src/components/ui.tsx` (T, Screen, Section, Divider, Callout, Toggle, Btn, GlassIconButton, ConfirmBtn (two-tap delete, since Alert doesn't work on web), Field, Chip, Segmented, Row, Check, Progress, Tag, AreaTag, Scale, TaskRow, RemoveX), `Glass.tsx`, `NavBar.tsx`, `Sheet.tsx`, `QuickAdd.tsx` (+ `useQuickPreview`), `Wheel.tsx` (+ `WheelLegend`, `compact`), `Gaps.tsx`.
 
@@ -38,10 +38,10 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `src/lib/quickAdd.ts`: `#tag` → area, `!1–3` → priority, today / tomorrow / weekday / next week / in N days / ISO date → due. Exports `matchArea`.
 - `src/lib/why.ts`: `targetOf`, `biggestGaps`, `gapNeedingGoal`, `pickSpark`, `parseSpark`, `parseFriction`, `frictionInWeek`.
 - **`src/lib/evening.ts`**: `isEveningHour(hour, from)` (from → 04:00; null = off), `EVENING_DEFAULT = 18`, `EVENING_QUESTION`. **`src/lib/clock.ts`**: shared current hour (one 30 s timer).
-- `src/lib/stats.ts`, `src/lib/store.ts`, `src/lib/coach.ts`, `src/lib/sync.ts`, `src/lib/notifications.ts`: unchanged (persist key `lifeos-v1`, sync iterates `COLLECTIONS`, coach via Edge Function).
+- `src/lib/stats.ts`, `src/lib/store.ts`, `src/lib/coach.ts`, `src/lib/sync.ts`, `src/lib/notifications.ts`: persist key `lifeos-v1`, sync iterates `COLLECTIONS`, coach via Edge Function. **`sync.ts` sign-in: `signIn(email, password)`, `createAccount(email, password)` (errors with a hint if Supabase still requires email confirmation), `signOut`**; both sign-ins reset the cursors for a full push + pull.
 
 ## Server (`supabase/`)
-Unchanged: `schema.sql` (`items` table, LWW trigger, RLS; constraint allows `areas, tasks, goals, habits, journal, reviews, telos, sparks, friction`), `migrations/2026-11-30_why_layer.sql`, `functions/coach/index.ts`. `.env`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`.
+`schema.sql` (`items` table, **explicit grants to `authenticated`, none to `anon`**, LWW trigger, RLS; constraint allows `areas, tasks, goals, habits, journal, reviews, telos, sparks, friction`), `migrations/2026-11-30_why_layer.sql`, **`migrations/2026-11-30_grants.sql`**, `functions/coach/index.ts`. Supabase Auth: Email provider on, **Confirm email off**; turn off "Allow new users to sign up" after the user's account exists. The live project is in Singapore (ap-southeast-1); the URL and publishable key go in the git-ignored `.env`. `.env`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`.
 
 ## Run, verify, ship
 - `git clone https://github.com/albertc-droid/alc-lifeos && cd alc-lifeos && npm install && npx expo start` (Expo Go on the phone, `w` for web).

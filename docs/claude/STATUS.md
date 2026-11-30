@@ -1,26 +1,30 @@
 # Status
 
-_Last updated: 2026-11-30 (third chat: redesign build, docs moved into the repo)_
+_Last updated: 2026-11-30 (fourth chat: Supabase backend set up, sign-in switched to email + password)_
 
 ## Where things stand
-**Code: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos) (public, branch `main`). The app code is at commit `f9f9668` (redesign), pushed 2026-11-30. The next commit adds these docs under `docs/` and a root `CLAUDE.md`; no app code changed.**
+**Code: [albertc-droid/alc-lifeos](https://github.com/albertc-droid/alc-lifeos) (public, branch `main`). This STATUS describes the commit "Backend: email + password sign-in, explicit schema grants" (applied and pushed from the user's PC as a patch, because this chat had no push access).**
 
 - v0.1 (commit `6fc9381`): Today, Tasks, Goals, Habits, Weekly review + coach, Settings, task editor, quick-add parser, local storage, Supabase sync code, coach Edge Function, daily reminder. Details in `programs/app.md`.
 - Why layer part 1 (commit `a4c4221`): target scores, Sparks, friction log, fed into the coach. See `programs/why-layer.md`.
-- **Redesign built (2026-11-30, commit `f9f9668`):** Notion × Stoic look with Liquid Glass controls. Tokens + bundled Newsreader/Inter, `<Glass>` (iOS 26 GlassView / web backdrop blur / solid on Android), floating glass tab bar + capture button on phones, glass sidebar ≥ 900 px, quick-capture sheet (task / bugged me / spark, ⌘K), task editor as a glass sheet, **evening mode** (default 18:00–04:00: dark, tonight's question, tomorrow's big three), Settings → Appearance + evening hour, every screen restyled. Also fixed: screen-reader state on the web (`aria-*` instead of `accessibilityState`), named icon buttons. See `programs/design.md`.
-- Verified 2026-11-30: typecheck clean, 14/14 tests, web export builds, Playwright click-through 31/31 (390×844 light, system dark, evening, next-morning carry-over, 1280 desktop with ⌘K/Escape), 0 console errors, data persists across reload.
-- **Docs now live in the repo too** (`docs/claude/`, `docs/programs/`), mirrored with the Project; root `CLAUDE.md` points Claude Code at them.
-- **Not done yet:** running in Expo Go on a phone (iOS glass and Android look unverified on device), Supabase project setup, deploying the coach function, EAS builds, hosting the website.
+- Redesign (commit `f9f9668`): Notion × Stoic look with Liquid Glass controls, evening mode, quick-capture sheet. See `programs/design.md`.
+- **Backend live (2026-11-30):** Supabase project "LifeOS", free tier, Singapore. `items` table created with grants (`authenticated` only), RLS policy "own rows" and the `items_lww` trigger (all checked with a query). Auth: Email provider on, **Confirm email off**. Sign-ups still **on** until the user creates their account.
+- **Two Supabase platform changes found and handled:** (1) new projects no longer auto-grant new public tables to the API roles, so `schema.sql` now grants explicitly (+ migration `2026-11-30_grants.sql`); (2) new free projects can't edit auth email templates without custom SMTP, so the 6-digit email code was replaced with **email + password** sign-in (Settings → Sign in / Create account).
+- Verified 2026-11-30 (in the cloud sandbox, which can't reach the Supabase project): typecheck clean, 14/14 tests, web export builds. **Not yet verified: a real sign-in and sync against the live project.**
+- **Not done yet:** running in Expo Go on a phone; coach Edge Function deploy + `ANTHROPIC_API_KEY` secret; EAS builds; hosting the website.
 
 ## Next, in order
-1. **Run it on the user's phone in Expo Go** (iPhone and, if available, Android). Check: Liquid Glass tab bar and sheets on iOS 26+, fonts, evening mode, keyboard over sheets. On Android decide whether to wire real blur (`BlurTargetView` + `blurTarget`, see design.md) or keep the solid surface. Needs the user's computer and phone.
-2. **Why layer, part 2**: the Why screen (TELOS) as a collapsible "Why" section at the top of Goals, folding the Sparks toggle into it; mission/problems/strategies into the coach summary; optional `telosRef` on goals; TELOS.md export. Add `telos` to `COLLECTIONS`/`Entities`. Build it in the new UI kit (Section, Toggle, Callout, Field `bare`).
-3. **Interview** with an AI provider switch: Claude via an Edge Function, or a local model.
-4. **Claude Code bridge**: TELOS.md export first, then an MCP server. See `programs/claude-code-bridge.md`.
-5. Later: Supabase sync live, app icon in the new style, home-screen widget, HealthKit/Health Connect, EAS builds, local-model clustering of friction themes.
+1. **Finish the backend on the user's PC + phone:** apply the patch (`git am`), push, write `.env`, `npx expo start`, scan in Expo Go, **Settings → Create account**, check rows appear in Supabase → Table Editor → `items`. Then turn **off** "Allow new users to sign up".
+2. **Phone check in Expo Go** (same session): Liquid Glass tab bar and sheets on iOS 26+, fonts, evening mode, keyboard over sheets; on Android decide blur vs solid.
+3. **Coach:** deploy `supabase/functions/coach` (dashboard editor or `npx supabase functions deploy coach`), user sets the `ANTHROPIC_API_KEY` secret themselves. Watch for a 401 "Invalid JWT" at the gateway with the new asymmetric signing keys; if so, turn off "Verify JWT" for the function and verify the user's token in code.
+4. **Why layer, part 2**: the Why screen (TELOS) at the top of Goals, folding Sparks in; mission/problems/strategies into the coach summary; optional `telosRef` on goals; TELOS.md export. Add `telos` to `COLLECTIONS`/`Entities`.
+5. **Interview** with an AI provider switch: Claude via an Edge Function, or a local model.
+6. **Claude Code bridge**: TELOS.md export first, then an MCP server. See `programs/claude-code-bridge.md`.
+7. Later: app icon in the new style, home-screen widget, HealthKit/Health Connect, EAS builds, local-model clustering of friction themes.
 
 ## Open questions for the user
 - Design defaults taken in the build (change any): UI monochrome + ember, **app icon still evergreen**; evening mode at **18:00** (Settings: Off or 17–21:00). Want a new icon? Sunset-based evening instead of a set hour?
 - Which local models are installed, and through what (Ollama, LM Studio, llama.cpp)? On which machine?
 - Should journal and friction entries stay local-only, going only to local models, for privacy? (Friction currently syncs and is included in the coach summary sent to Claude.)
 - Where should the Why screen live: inside the Goals tab (recommended) or its own tab?
+- Coach: does the user have (or want) an Anthropic API key for the in-app coach, or stay with "Share to Claude app"?

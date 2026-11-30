@@ -5,7 +5,7 @@ import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } 
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
 import { syncConfigured } from '@/lib/supabase';
-import { sendCode, signOut, syncNow, useSyncStatus, verifyCode } from '@/lib/sync';
+import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
@@ -122,11 +122,11 @@ function SyncCard() {
   const t = useTheme();
   const { status, error, lastSync, email } = useSyncStatus();
   const [addr, setAddr] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [pass, setPass] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const ready = addr.includes('@') && pass.length >= 8;
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setErr(null);
     try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
@@ -141,20 +141,17 @@ function SyncCard() {
   }
 
   return (
-    <Section label="Sync across devices" gap={10} hint={email ? `Signed in as ${email}` : 'Sign in with a one-time email code — no password.'}>
+    <Section label="Sync across devices" gap={10} hint={email ? `Signed in as ${email}` : 'Sign in with your email and password. Same account on every device.'}>
       {status === 'signed-out' ? (
         <>
-          <Field label="Email" value={addr} onChangeText={setAddr} autoCapitalize="none" keyboardType="email-address" placeholder="you@example.com" />
-          {sent ? <Field label="6-digit code" value={code} onChangeText={setCode} keyboardType="number-pad" placeholder="123456" /> : null}
+          <Field label="Email" value={addr} onChangeText={setAddr} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
+            autoComplete="email" textContentType="username" placeholder="you@example.com" />
+          <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false}
+            autoComplete="password" textContentType="password" placeholder="At least 8 characters"
+            onSubmitEditing={() => { if (ready) void run(() => signIn(addr.trim(), pass)); }} />
           <Row wrap>
-            {!sent ? (
-              <Btn label="Email me a code" icon="mail-outline" disabled={busy || !addr.includes('@')} onPress={() => run(async () => { await sendCode(addr.trim()); setSent(true); })} />
-            ) : (
-              <>
-                <Btn label="Sign in" icon="log-in-outline" disabled={busy || code.trim().length < 6} onPress={() => run(() => verifyCode(addr.trim(), code.trim()))} />
-                <Btn kind="ghost" label="Resend" disabled={busy} onPress={() => run(() => sendCode(addr.trim()))} />
-              </>
-            )}
+            <Btn label="Sign in" icon="log-in-outline" disabled={busy || !ready} onPress={() => run(() => signIn(addr.trim(), pass))} />
+            <Btn kind="ghost" label="Create account" disabled={busy || !ready} onPress={() => run(() => createAccount(addr.trim(), pass))} />
           </Row>
         </>
       ) : (

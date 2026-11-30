@@ -91,20 +91,30 @@ export function startSync(): () => void {
   };
 }
 
-// ---------- email one-time-code sign-in (no deep links needed) ----------
-export async function sendCode(email: string) {
-  if (!supabase) throw new Error('Sync is not configured');
-  const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-  if (error) throw error;
-}
-
-export async function verifyCode(email: string, token: string) {
-  if (!supabase) throw new Error('Sync is not configured');
-  const { error } = await supabase.auth.verifyOtp({ email, token, type: 'email' });
-  if (error) throw error;
+// ---------- email + password sign-in ----------
+// Supabase's free tier no longer lets new projects edit auth emails (so no 6-digit codes without custom SMTP),
+// so LifeOS uses email + password with "Confirm email" turned off — no email is ever sent.
+async function afterSignIn() {
   // Force a full push + pull for this account.
   useStore.getState().setSettings({ pushedAt: 0, pulledAt: null });
   await syncNow();
+}
+
+export async function signIn(email: string, password: string) {
+  if (!supabase) throw new Error('Sync is not configured');
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  await afterSignIn();
+}
+
+export async function createAccount(email: string, password: string) {
+  if (!supabase) throw new Error('Sync is not configured');
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) throw error;
+  if (!data.session) {
+    throw new Error('Account created, but Supabase wants the email confirmed first. Turn off “Confirm email” in Authentication → Sign In / Providers → Email, then sign in.');
+  }
+  await afterSignIn();
 }
 
 export async function signOut() {

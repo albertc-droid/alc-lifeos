@@ -13,6 +13,11 @@ create table if not exists public.items (
   primary key (user_id, collection, id)
 );
 
+-- Data API access. Since 2026-05-30 new Supabase projects no longer auto-grant new public tables
+-- to the API roles, so grant explicitly. Signed-in users only; RLS below still limits them to their own rows.
+grant select, insert, update, delete on table public.items to authenticated;
+revoke all on table public.items from anon;
+
 create index if not exists items_user_synced on public.items (user_id, synced_at);
 
 -- Last-writer-wins: an older write never overwrites a newer one.

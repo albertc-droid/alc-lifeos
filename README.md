@@ -36,10 +36,11 @@ npx expo start
 ## 2. Turn on sync (phone ⇄ web), ~10 minutes
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. **SQL Editor** → paste `supabase/schema.sql` → **Run**. This creates one `items` table with row-level security, so each account only sees its own data. (Ran an older `schema.sql` already? Run the files in `supabase/migrations/` in date order instead.)
-3. **Authentication → Providers → Email:** keep it enabled. Under **Email Templates → Magic Link**, make sure the template includes `{{ .Token }}` so the email contains a 6-digit code.
-4. Copy `.env.example` to `.env` and fill in the values from **Project Settings → API**.
-5. Restart `npx expo start`, then sign in from **Settings** on each device.
+2. **SQL Editor** → paste `supabase/schema.sql` → **Run** (confirm the "destructive operations" warning; it's the `drop … if exists` lines). This creates one `items` table with row-level security, so each account only sees its own data, and grants signed-in users access (new Supabase projects no longer do that automatically). (Ran an older `schema.sql` already? Run the files in `supabase/migrations/` in date order instead.)
+3. **Authentication → Sign In / Providers:** keep **Email** enabled and turn **off** "Confirm email", then **Save**. LifeOS signs in with email + password, so no email is ever sent (free projects can't edit Supabase's auth emails without custom SMTP).
+4. Copy `.env.example` to `.env` and fill in the URL and **Publishable key** from **Project Settings → API Keys**.
+5. Restart `npx expo start`, then **Settings → Create account** on the first device and **Sign in** on the others.
+6. Once your account exists, turn **off** "Allow new users to sign up" in the same Supabase screen so nobody else can make an account on your project.
 
 How sync works: there's one row per record. When two devices edit the same record, the newer edit wins. A server-side trigger makes sure an older edit never overwrites a newer one. The app syncs on launch, when you return to it, and 3 seconds after each change.
 
