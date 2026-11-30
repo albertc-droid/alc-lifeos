@@ -111,14 +111,18 @@ export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (ye
  * Multi-line text box that starts one line tall and grows with the text (up to `max`).
  * Native inputs grow by themselves; on the web the textarea is sized from its content.
  */
-export function GrowInput({ min, max, value, style, ...rest }: TextInputProps & { min: number; max: number }) {
+export function GrowInput({ min, max, value, style, border = 0, ...rest }: TextInputProps & { min: number; max: number; border?: number }) {
   const [h, setH] = useState<number | null>(null);
   useEffect(() => { if (!value) setH(null); }, [value]);
   const web = Platform.OS === 'web';
+  // The measured height leaves out the border, so add it back, and hide the scrollbar until the box is full
+  // (Windows draws a classic ▲▼ scrollbar on a textarea that overflows by even a pixel).
+  const want = (h ?? min) + border * 2;
+  const webSize = { height: Math.min(max, Math.max(min, want)), overflowY: want > max ? 'auto' : 'hidden' } as unknown as TextStyle;
   return (
     <TextInput {...rest} value={value} multiline {...(web ? { rows: 1 } : {})}
       onContentSizeChange={web ? (e) => setH(e.nativeEvent.contentSize.height) : undefined}
-      style={[style, web ? { height: Math.min(max, Math.max(min, h ?? min)) } : { minHeight: min, maxHeight: max }]} />
+      style={[style, web ? webSize : { minHeight: min, maxHeight: max }]} />
   );
 }
 

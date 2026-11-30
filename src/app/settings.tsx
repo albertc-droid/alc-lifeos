@@ -199,7 +199,7 @@ function BuddySettings() {
       <Segmented<Provider> label="Buddy's AI" value={provider} onChange={(v) => set({ provider: v })}
         options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
       {provider === 'claude' ? (
-        <Muted>Claude Opus 5.5, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in. Each message costs a few cents.</Muted>
+        <Muted>Claude Sonnet 5.5, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in. Each message costs a few cents.</Muted>
       ) : (
         <>
           <Muted>A model running on this computer (Ollama or LM Studio). Free and private: nothing leaves the computer. Works in the browser on the same computer; phones can’t reach it.</Muted>

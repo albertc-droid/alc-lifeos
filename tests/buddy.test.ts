@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDDY_TOOLS, buddyContext, openAiTools, parseAction, parseOpenAiReply, starters, toApiMessages, type BuddyData, type ChatMsg } from '../src/lib/buddy.ts';
+import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, openAiTools, parseAction, parseOpenAiReply, starters, stripIds, toApiMessages, type BuddyData, type ChatMsg } from '../src/lib/buddy.ts';
 
 const today = '2026-11-30'; // a Monday
 const areas = [
@@ -145,4 +145,13 @@ test('buddy tools: every tool has an object schema; OpenAI shape mirrors it; sta
   assert.equal(openAiTools()[0].function.name, 'add_task');
   assert.equal(starters(9)[0], 'What should I focus on today?');
   assert.equal(starters(21)[1], 'Help me plan tomorrow');
+});
+
+test('buddy text: snapshot ids are taken out, ordinary colons stay; prompt asks for human dates', () => {
+  const ids = ['mx3h1gb6ctylm6', 'rent', 'run'];
+  assert.equal(stripIds('Then do your 20 push-ups (h:mx3h1gb6ctylm6) to start that streak.', ids), 'Then do your 20 push-ups to start that streak.');
+  assert.equal(stripIds('Pay rent [t:rent], then t:rent again, and g:run.', ids), 'Pay rent, then again, and.');
+  assert.equal(stripIds('Ratio 3:2 at 9:30, h:unknown stays.', ids), 'Ratio 3:2 at 9:30, h:unknown stays.');
+  assert.equal(stripIds('First line.\n\nSecond (t:rent) line.', ids), 'First line.\n\nSecond line.');
+  assert.match(BUDDY_SYSTEM, /never as YYYY-MM-DD, and never show the ids/);
 });
