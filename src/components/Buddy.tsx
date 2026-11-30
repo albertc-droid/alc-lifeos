@@ -1,0 +1,139 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
+import { Image, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import type { ActionItem, BuddyAction } from '@/lib/buddy';
+import { mainText } from '@/lib/buddyChat';
+import { dueLabel, fmtDay } from '@/lib/dates';
+import { today, useStore } from '@/lib/store';
+import { font, radius, type, useTheme } from '@/theme';
+import { Btn, Row, T, Tag, type IconName } from './ui';
+
+const MARK = require('../../assets/buddy-mark.png');
+
+/** Buddy's face (the app icon's blob, transparent background). */
+export function BuddyFace({ size = 32 }: { size?: number }) {
+  return <Image source={MARK} style={{ width: size, height: size }} accessibilityIgnoresInvertColors accessible={false} />;
+}
+
+/** "Thinking…" with a little dot animation. */
+export function Thinking() {
+  const [n, setN] = useState(1);
+  useEffect(() => {
+    const id = setInterval(() => setN((x) => (x % 3) + 1), 450);
+    return () => clearInterval(id);
+  }, []);
+  return (
+    <Row style={{ gap: 10 }} >
+      <BuddyFace size={26} />
+      <T v="small" c="mute" accessibilityLabel="Buddy is thinking">{`Thinking${'.'.repeat(n)}`}</T>
+    </Row>
+  );
+}
+
+interface Look { icon: IconName; label: string; doneLabel: string; yes: string; title: string; editable: boolean; details: string[]; list?: string[] }
+
+function useLook(a: BuddyAction): Look {
+  const areas = useStore((s) => s.areas);
+  const tasks = useStore((s) => s.tasks);
+  const goals = useStore((s) => s.goals);
+  const area = (id: string | null) => (id ? areas[id]?.name : undefined);
+  const d = today();
+  const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
+  switch (a.kind) {
+    case 'add_task':
+      return { icon: 'checkbox-outline', label: 'Add task', doneLabel: 'Added to your tasks', yes: 'Add it', title: a.title, editable: true,
+        details: [when(a.due) ?? 'No date', area(a.areaId), a.priority === 1 ? 'High priority' : a.priority === 3 ? 'Low priority' : null, a.goalId && goals[a.goalId] ? `↳ ${goals[a.goalId].title}` : null, a.notes].filter(Boolean) as string[] };
+    case 'complete_task':
+      return { icon: 'checkmark-done-outline', label: 'Mark done', doneLabel: 'Marked done', yes: 'Mark done', title: tasks[a.taskId]?.title ?? 'A task', editable: false,
+        details: [tasks[a.taskId]?.due ? when(tasks[a.taskId].due!) : null].filter(Boolean) as string[] };
+    case 'move_task':
+      return { icon: 'calendar-outline', label: 'Move task', doneLabel: 'Moved', yes: 'Move it', title: tasks[a.taskId]?.title ?? 'A task', editable: false,
+        details: [a.due ? `To ${fmtDay(a.due)}` : 'Take the date off'] };
+    case 'add_goal':
+      return { icon: 'flag-outline', label: 'Set a goal', doneLabel: 'Goal set', yes: 'Set goal', title: a.title, editable: true,
+        details: [a.target ? `By ${fmtDay(a.target)}` : null, area(a.areaId), a.why ? `Why: ${a.why}` : null].filter(Boolean) as string[], list: a.steps };
+    case 'add_habit':
+      return { icon: 'repeat-outline', label: 'Add habit', doneLabel: 'Habit added', yes: 'Add habit', title: a.name, editable: true, details: [area(a.areaId)].filter(Boolean) as string[] };
+    case 'set_big_three':
+      return { icon: 'list-outline', label: `Big three for ${a.day}`, doneLabel: 'Big three set', yes: 'Set them', title: '', editable: false, details: [], list: a.items };
+    case 'start_journal':
+      return { icon: 'book-outline', label: 'Journal prompt', doneLabel: 'Opened in your journal', yes: 'Write it out', title: a.prompt, editable: true, details: [] };
+  }
+}
+
+/** A suggested change: nothing happens until "Do it". Titles can be edited first. */
+export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (yes: boolean, edited?: string) => void }) {
+  const t = useTheme();
+  const look = useLook(item.action);
+  const [text, setText] = useState(mainText(item.action) ?? '');
+  const pending = item.status === 'pending';
+  const prompt = item.action.kind === 'start_journal';
+  const titleStyle: TextStyle = prompt ? { fontFamily: font.serif, fontSize: 19, lineHeight: 25 } : type.bodyMedium;
+  return (
+    <View style={{ borderWidth: 1, borderColor: t.field, borderRadius: radius.l, padding: 14, gap: 8, backgroundColor: t.ground }}
+      accessibilityLabel={`Suggestion: ${look.label}`}>
+      <Row style={{ gap: 6 }}>
+        <Ionicons name={look.icon} size={16} color={t.ember} />
+        <T v="label" c="mute">{look.label}</T>
+      </Row>
+      {look.title || look.editable ? (
+        look.editable && pending ? (
+          <GrowInput value={text} onChangeText={setText} accessibilityLabel={`${look.label}: text`} min={(titleStyle.lineHeight ?? 22) + 4} max={160}
+            style={[titleStyle, { color: t.ink, paddingVertical: 2 }, webNoOutline]} />
+        ) : (
+          <Text style={[titleStyle, { color: pending ? t.ink : t.ink2 }]}>{item.status === 'done' ? text || look.title : look.title}</Text>
+        )
+      ) : null}
+      {look.list?.length ? (
+        <View style={{ gap: 2 }}>
+          {look.list.map((x, i) => <T key={i} v="small" c="ink2">{item.action.kind === 'set_big_three' ? `${i + 1}. ${x}` : `☐ ${x}`}</T>)}
+        </View>
+      ) : null}
+      {look.details.length ? (
+        <Row wrap style={{ gap: 6 }}>{look.details.map((x) => <Tag key={x} label={x} />)}</Row>
+      ) : null}
+      {pending ? (
+        <Row style={{ gap: 4, marginTop: 2 }}>
+          <Btn small label={look.yes} icon="checkmark" onPress={() => onDecide(true, look.editable ? text : undefined)} disabled={look.editable && !text.trim()} />
+          <Btn small kind="quiet" label="Skip" onPress={() => onDecide(false)} />
+        </Row>
+      ) : (
+        <Row style={{ gap: 6 }}>
+          <Ionicons name={item.status === 'done' ? 'checkmark-circle' : 'remove-circle-outline'} size={16} color={t.mute} />
+          <T v="small" c="mute">{item.status === 'done' ? look.doneLabel : 'Skipped'}</T>
+        </Row>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Multi-line text box that starts one line tall and grows with the text (up to `max`).
+ * Native inputs grow by themselves; on the web the textarea is sized from its content.
+ */
+export function GrowInput({ min, max, value, style, ...rest }: TextInputProps & { min: number; max: number }) {
+  const [h, setH] = useState<number | null>(null);
+  useEffect(() => { if (!value) setH(null); }, [value]);
+  const web = Platform.OS === 'web';
+  return (
+    <TextInput {...rest} value={value} multiline {...(web ? { rows: 1 } : {})}
+      onContentSizeChange={web ? (e) => setH(e.nativeEvent.contentSize.height) : undefined}
+      style={[style, web ? { height: Math.min(max, Math.max(min, h ?? min)) } : { minHeight: min, maxHeight: max }]} />
+  );
+}
+
+/** Floating Buddy button (phones), above the round + button. */
+export function BuddyButton({ onPress, size = 52 }: { onPress: () => void; size?: number }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Talk to Buddy" hitSlop={4}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: '#1F1E1C', opacity: pressed ? 0.85 : 1,
+        shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,
+        borderWidth: t.dark ? 1 : 0, borderColor: t.glass.border })}>
+      <BuddyFace size={Math.round(size * 0.78)} />
+    </Pressable>
+  );
+}
+
+const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;

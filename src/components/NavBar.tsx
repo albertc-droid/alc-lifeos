@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Image, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { APP_VERSION } from '@/lib/version';
+import { BuddyButton, BuddyFace } from './Buddy';
 import { Glass } from './Glass';
 import type { IconName } from './ui';
 
@@ -17,6 +18,7 @@ export const TABS: { name: string; title: string; icon: IconName; active: IconNa
 ];
 
 export const openCapture = () => router.push('/capture');
+export const openBuddy = () => router.push('/buddy');
 
 /** Custom nav: floating glass bar + capture button on phones, glass sidebar on wide screens. Same on iOS, Android, web. */
 export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
@@ -40,8 +42,10 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       <View style={{ paddingTop: insets.top + 20, paddingLeft: insets.left + 20, paddingBottom: 20, backgroundColor: t.ground }}>
         <Glass radius={22} style={{ width: 232, paddingVertical: 14, paddingHorizontal: 10, gap: 2 }}>
           <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 14 }}>
-            <Image source={require('../../assets/buddy-mark.png')} style={{ width: 32, height: 32, marginVertical: -3 }}
-              accessibilityIgnoresInvertColors accessible={false} />
+            {/* Tapping Buddy opens the chat. */}
+            <Pressable onPress={openBuddy} accessibilityRole="button" accessibilityLabel="Talk to Buddy" hitSlop={6}>
+              <BuddyFace size={32} />
+            </Pressable>
             <Text style={[type.bodyMedium, { fontFamily: font.sansSemi, fontSize: 15, color: t.ink }]}>LifeOS</Text>
           </View>
           <View accessibilityRole="tablist" style={{ gap: 2 }}>
@@ -63,6 +67,14 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             })}
           </View>
           <View style={{ height: 1, backgroundColor: t.selected, marginVertical: 10, marginHorizontal: 8 }} />
+          <Pressable onPress={openBuddy} accessibilityRole="button" accessibilityLabel="Ask Buddy"
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
+              (pressed || hovered) && { backgroundColor: t.selected },
+            ]}>
+            <View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>
+            <Text style={[type.small, { color: t.ink2 }]}>Ask Buddy</Text>
+          </Pressable>
           <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture"
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
@@ -93,7 +105,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
       {/* Soft fade so content doesn't collide with the floating bar. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 130, ...fade(`linear-gradient(to bottom, ${t.ground}00, ${t.ground}${t.dark ? 'D9' : 'B3'})`) }} />
-      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
         <Glass radius={31} style={{ height: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 2, flexShrink: 1 }}>
           <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 2 }}>
             {state.routes.map((r, i) => {
@@ -111,11 +123,15 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             })}
           </View>
         </Glass>
-        <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture">
-          <Glass radius={31} interactive style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="add" size={26} color={t.ink} />
-          </Glass>
-        </Pressable>
+        {/* Buddy floats above the + (a column, so both stay inside the bar's touch area on Android). */}
+        <View pointerEvents="box-none" style={{ alignItems: 'center', gap: 12 }}>
+          <BuddyButton onPress={openBuddy} />
+          <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture">
+            <Glass radius={31} interactive style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="add" size={26} color={t.ink} />
+            </Glass>
+          </Pressable>
+        </View>
       </View>
     </View>
   );

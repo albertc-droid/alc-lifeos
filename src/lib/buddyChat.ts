@@ -1,0 +1,134 @@
+// Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
+import { router } from 'expo-router';
+import { askAI } from './ai';
+import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
+import { useBuddy } from './buddyStore';
+import { addDays } from './dates';
+import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
+
+export { useBuddy } from './buddyStore';
+
+/** Buddy's personality + the snapshot of LifeOS, as of right now. */
+export function buddySystem(day: string): string {
+  const s = useStore.getState();
+  const context = buddyContext(
+    {
+      areas: Object.values(s.areas), tasks: Object.values(s.tasks), goals: Object.values(s.goals), habits: Object.values(s.habits),
+      journal: Object.values(s.journal), reviews: Object.values(s.reviews), entries: Object.values(s.entries),
+      friction: Object.values(s.friction), sparks: Object.values(s.sparks),
+    },
+    { now: new Date(), day, today: today(), includeEntries: useBuddy.getState().readJournal },
+  );
+  return `${BUDDY_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (from the app; read-only):\n\n${context}`;
+}
+
+export async function sendToBuddy(text: string, day: string): Promise<void> {
+  const b = useBuddy.getState();
+  const msg = text.trim();
+  if (!msg || b.busy) return;
+  b.push({ id: uid(), role: 'user', text: msg, at: Date.now() });
+  await runBuddy(day);
+}
+
+/** Ask again after an error: drops the error and resends the same conversation. */
+export async function retryBuddy(day: string): Promise<void> {
+  const b = useBuddy.getState();
+  if (b.busy) return;
+  b.chat.filter((m) => m.error).forEach((m) => b.drop(m.id));
+  await runBuddy(day);
+}
+
+async function runBuddy(day: string): Promise<void> {
+  const b = useBuddy.getState();
+  b.set({ busy: true });
+  try {
+    const reply = await askAI({ system: buddySystem(day), messages: toApiMessages(useBuddy.getState().chat), tools: BUDDY_TOOLS, effort: 'low' });
+    const s = useStore.getState();
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s) };
+    const actions: ActionItem[] = [];
+    for (const c of reply.calls) {
+      const action = parseAction(c.name, c.input, data);
+      if (action) actions.push({ id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' });
+    }
+    let text = reply.text;
+    if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
+    else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
+    useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined });
+  } catch (e) {
+    useBuddy.getState().push({ id: uid(), role: 'buddy', text: '', at: Date.now(), error: e instanceof Error ? e.message : String(e) });
+  } finally {
+    useBuddy.getState().set({ busy: false });
+  }
+}
+
+/** The user tapped "Do it" (with the card's text possibly edited) or "Skip". */
+export function decide(msgId: string, actionId: string, yes: boolean, day: string, edited?: string): void {
+  const msg = useBuddy.getState().chat.find((m) => m.id === msgId);
+  const item = msg?.actions?.find((a) => a.id === actionId);
+  if (!msg || !item || item.status !== 'pending') return;
+  let action = item.action;
+  if (yes && edited?.trim()) action = withText(action, edited.trim());
+  if (yes) applyAction(action, day);
+  useBuddy.getState().update(msgId, (m: ChatMsg) => ({
+    ...m,
+    actions: m.actions?.map((a) => (a.id === actionId ? { ...a, action, status: yes ? 'done' : 'skipped' } : a)),
+  }));
+}
+
+/** The editable text on a card (task title, goal title, habit name, journal prompt). */
+export function mainText(a: BuddyAction): string | null {
+  switch (a.kind) {
+    case 'add_task': case 'add_goal': return a.title;
+    case 'add_habit': return a.name;
+    case 'start_journal': return a.prompt;
+    default: return null;
+  }
+}
+
+function withText(a: BuddyAction, text: string): BuddyAction {
+  switch (a.kind) {
+    case 'add_task': case 'add_goal': return { ...a, title: text };
+    case 'add_habit': return { ...a, name: text };
+    case 'start_journal': return { ...a, prompt: text };
+    default: return a;
+  }
+}
+
+export function applyAction(a: BuddyAction, day: string): void {
+  const s = useStore.getState();
+  const now = Date.now();
+  switch (a.kind) {
+    case 'add_task':
+      s.upsert('tasks', {
+        id: uid(), title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due,
+        priority: a.priority, done: false, createdAt: now, updatedAt: now,
+      });
+      return;
+    case 'complete_task':
+      if (s.tasks[a.taskId] && !s.tasks[a.taskId].done) s.patch('tasks', a.taskId, { done: true, doneAt: today() });
+      return;
+    case 'move_task':
+      if (s.tasks[a.taskId]) s.patch('tasks', a.taskId, { due: a.due });
+      return;
+    case 'add_goal':
+      s.upsert('goals', {
+        id: uid(), title: a.title, why: a.why ?? undefined, areaId: a.areaId, target: a.target, status: 'active', createdAt: now, updatedAt: now,
+        milestones: a.steps.map((title) => ({ id: uid(), title, done: false })),
+      });
+      return;
+    case 'add_habit':
+      s.upsert('habits', { id: uid(), name: a.name, areaId: a.areaId, log: {}, order: selectHabits(s).length, createdAt: now, updatedAt: now });
+      return;
+    case 'set_big_three': {
+      const date = a.day === 'tomorrow' ? addDays(day, 1) : day;
+      const cur = s.journalFor(date).big3;
+      // Keep the tick on an item that stays the same.
+      const big3 = [0, 1, 2].map((i) => (a.items[i] ? { title: a.items[i], done: cur.some((c) => c.title === a.items[i] && c.done) } : { title: '', done: false }));
+      s.patchJournal(date, { big3 });
+      return;
+    }
+    case 'start_journal':
+      router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });
+      return;
+  }
+}

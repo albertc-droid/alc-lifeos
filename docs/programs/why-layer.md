@@ -20,7 +20,7 @@ Ideas borrowed from danielmiessler/LifeOS (TELOS, current → ideal state, inter
 ## 3. Interview (onboarding + quarterly refresh) — part 3
 - Route `/interview`: chat UI, one question at a time, about 10–15 turns: mission → what's going well → problems → strategies → per-area now/target scores → 1–3 goals → 2–3 habits → sparks.
 - The final step asks the model for **structured JSON** (telos sections, area scores/targets, draft goals, habits, sparks). Show a review screen where the user ticks what to keep before anything is saved. Sparks save via `addSpark`, targets via `patch('areas', id, { score, target })`.
-- AI provider switch (Settings): **Claude** (Edge Function `ai`, generalising `coach` with a `mode` param and multi-turn `messages`) or **Local** (OpenAI-compatible URL, e.g. Ollama `http://<host>:11434/v1`, model name). Local is called directly from the device. Phone → computer needs the LAN IP and Ollama listening beyond localhost (`OLLAMA_HOST=0.0.0.0`); warn that this exposes it on the home network.
+- AI provider switch: **built with Buddy (v1.4.0, 2026-11-30)**: Settings → Buddy → **Claude** (Edge Function `buddy`: generic `{system, messages, tools?, effort?}`, multi-turn) or **Local model** (OpenAI-compatible URL, e.g. Ollama `http://localhost:11434/v1`, model name), both behind `askAI()` in `src/lib/ai.ts`. The interview can reuse it: its own system prompt, `effort: 'medium'`, and structured output parsed in the app. Local is called directly from the device; the HTTPS web app can reach `http://localhost` on the same computer, but phones can't reach a computer on the LAN from the HTTPS site (mixed content), so Local is a computer-only option for now.
 - Re-run every 12 weeks as a "season" retro.
 
 ## 4. Sparks — DONE
@@ -44,4 +44,4 @@ alter table public.items add constraint items_collection_check
 ```
 
 ## Build order
-Part 1 (§2, §4, §5): done. Part 2: §1 Why screen + coach summary + TELOS.md export. Part 3: §3 interview + provider switch.
+Part 1 (§2, §4, §5): done. Part 2: §1 Why screen + coach summary + TELOS.md export (Buddy's snapshot should then include mission/problems/strategies too). Part 3: §3 interview (the provider switch already exists, from Buddy).

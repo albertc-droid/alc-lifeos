@@ -4,6 +4,12 @@ Every update to LifeOS gets a new version number here and in `app.json` (`expo.v
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.4.0 (2026-11-30)
+- **Buddy is now someone you can talk to.** Tap Buddy (above the + button on your phone, or in the desktop sidebar) to open a chat. Buddy knows your tasks, goals, habits, check-ins, weekly review and journal patterns, and answers short, kind and honest, with a Stoic streak.
+- Buddy can suggest changes (add a task, finish or move one, set a goal, add a habit, set the big three, open a journal prompt). Nothing changes until you tap **Do it**, and you can edit the wording first.
+- Your journal entries stay private unless you switch on **Let Buddy read my journal** in a chat (last 14 days, for that chat only).
+- **Settings → Buddy:** use Claude (through your own server and Anthropic key) or a local model on your computer (Ollama or LM Studio). The weekly coach uses the same choice.
+
 ## 1.3.1 (2026-11-30)
 - The version number now shows in Settings and in the desktop sidebar, and this change log starts.
 - Buddy replaces the old "L" logo at the top of the desktop sidebar.
