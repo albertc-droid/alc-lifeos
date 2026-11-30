@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
+import { useKeyboardOpen } from '@/lib/keyboard';
 import { Glass } from './Glass';
 import type { IconName } from './ui';
 
@@ -21,6 +22,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   const t = useTheme();
   const wide = useWide();
   const evening = useEvening();
+  const keyboardOpen = useKeyboardOpen();
 
   const press = (key: string, focused: boolean) => {
     const e = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
@@ -82,6 +84,9 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       </View>
     );
   }
+
+  // Phones: step aside while typing (the bar would otherwise ride on top of the keyboard and cover the page).
+  if (keyboardOpen) return null;
 
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>

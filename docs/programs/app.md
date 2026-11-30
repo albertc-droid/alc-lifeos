@@ -39,6 +39,7 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `src/lib/why.ts`: `targetOf`, `biggestGaps`, `gapNeedingGoal`, `pickSpark`, `parseSpark`, `parseFriction`, `frictionInWeek`.
 - **`src/lib/evening.ts`**: `isEveningHour(hour, from)` (from → 04:00; null = off), `EVENING_DEFAULT = 18`, `EVENING_QUESTION`. **`src/lib/clock.ts`**: shared current hour (one 30 s timer).
 - `src/lib/stats.ts`, `src/lib/store.ts`, `src/lib/coach.ts`, `src/lib/sync.ts`, `src/lib/notifications.ts`: persist key `lifeos-v1`, sync iterates `COLLECTIONS`, coach via Edge Function. **`sync.ts` sign-in: `signIn(email, password)`, `createAccount(email, password)` (errors with a hint if Supabase still requires email confirmation), `signOut`**; both sign-ins reset the cursors for a full push + pull. Syncs on start, on foreground, 3 s after edits and, on web, on the browser's `online` event.
+- **`src/lib/keyboard.ts`**: `useKeyboardOpen()` (native: Keyboard will/did show/hide; web: a focused input/textarea). NavBar hides on phones while it's true.
 - **`src/lib/pwa.ts`**: `registerServiceWorker()` (called in `_layout.tsx`; web production builds only, never `__DEV__`/native), `setThemeColor(color)` (the root layout keeps `<meta name=theme-color>` on `t.ground`, so light/dark/evening tint the status bar).
 
 ## Server (`supabase/`)
