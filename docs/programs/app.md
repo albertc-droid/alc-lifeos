@@ -1,9 +1,9 @@
 # Program: the LifeOS app (Expo)
 
-_State as of 2026-11-30 (v0.1 + Why layer part 1 + redesign + email/password sign-in and schema grants). Repo: github.com/albertc-droid/alc-lifeos._
+_State as of 2026-11-30 (v0.1 + Why layer part 1 + redesign + email/password sign-in and schema grants + iPhone PWA and Android APK setup, commit `e0076f6`). Repo: github.com/albertc-droid/alc-lifeos._
 
 ## Stack
-Expo SDK 58, React Native 0.88, Expo Router (file routes in `src/app`; tabs from `expo-router/js-tabs`), TypeScript, Zustand + AsyncStorage persistence, react-native-svg, expo-notifications, @supabase/supabase-js, **expo-font + @expo-google-fonts/newsreader + @expo-google-fonts/inter (per-weight imports), expo-glass-effect, expo-blur (installed, not yet used)**. Path alias `@/*` → `src/*`. Pure lib files import siblings with `.ts` extensions so Node can run the tests (`allowImportingTsExtensions`).
+Expo SDK 58, React Native 0.88, Expo Router (file routes in `src/app`; tabs from `expo-router/js-tabs`), TypeScript, Zustand + AsyncStorage persistence, react-native-svg, expo-notifications, @supabase/supabase-js, **expo-font + @expo-google-fonts/newsreader + @expo-google-fonts/inter (per-weight imports), expo-glass-effect, expo-blur (installed, not yet used)**, expo-system-ui (standalone Android builds follow system dark mode), workbox-cli (dev; PWA service worker). Path alias `@/*` → `src/*`. Pure lib files import siblings with `.ts` extensions so Node can run the tests (`allowImportingTsExtensions`).
 
 ## Look
 See `programs/design.md` (tokens in `src/tokens.ts`, hooks in `src/theme.ts`, `<Glass>`, `NavBar`, `Sheet`, UI kit). Components read tokens only.
@@ -18,7 +18,7 @@ See `programs/design.md` (tokens in `src/tokens.ts`, hooks in `src/theme.ts`, `<
 | Review | `(tabs)/review.tsx` | Glass week switcher, 4 stats, friction log for the week, reflections, coach (Edge Function) + "Share to Claude app", wheel with now/target steppers, recent journal |
 | Capture | `src/app/capture.tsx` (sheet) | Task / Bugged me / Spark one-liners; parser preview; "More details" → task editor. Opened by the glass + button or ⌘/Ctrl+K |
 | Task editor | `src/app/task.tsx` (sheet) | Title, due chips/date, area, priority, energy, goal, notes, delete; params `id` or `goalId`/`areaId`/`title` |
-| Settings | `src/app/settings.tsx` | **Appearance (System/Light/Dark) + evening hour**, areas (rename, recolour, add, delete), daily reminder, sync sign-in (**email + password: Sign in / Create account**), JSON export (all `COLLECTIONS`) |
+| Settings | `src/app/settings.tsx` | **Appearance (System/Light/Dark) + evening hour**, areas (rename, recolour, add, delete), daily reminder (native only; on web a note says reminders work in the Android app), sync sign-in (**email + password: Sign in / Create account**), JSON export (all `COLLECTIONS`) |
 
 Shared UI: `src/components/ui.tsx` (T, Screen, Section, Divider, Callout, Toggle, Btn, GlassIconButton, ConfirmBtn (two-tap delete, since Alert doesn't work on web), Field, Chip, Segmented, Row, Check, Progress, Tag, AreaTag, Scale, TaskRow, RemoveX), `Glass.tsx`, `NavBar.tsx`, `Sheet.tsx`, `QuickAdd.tsx` (+ `useQuickPreview`), `Wheel.tsx` (+ `WheelLegend`, `compact`), `Gaps.tsx`.
 
@@ -38,7 +38,8 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `src/lib/quickAdd.ts`: `#tag` → area, `!1–3` → priority, today / tomorrow / weekday / next week / in N days / ISO date → due. Exports `matchArea`.
 - `src/lib/why.ts`: `targetOf`, `biggestGaps`, `gapNeedingGoal`, `pickSpark`, `parseSpark`, `parseFriction`, `frictionInWeek`.
 - **`src/lib/evening.ts`**: `isEveningHour(hour, from)` (from → 04:00; null = off), `EVENING_DEFAULT = 18`, `EVENING_QUESTION`. **`src/lib/clock.ts`**: shared current hour (one 30 s timer).
-- `src/lib/stats.ts`, `src/lib/store.ts`, `src/lib/coach.ts`, `src/lib/sync.ts`, `src/lib/notifications.ts`: persist key `lifeos-v1`, sync iterates `COLLECTIONS`, coach via Edge Function. **`sync.ts` sign-in: `signIn(email, password)`, `createAccount(email, password)` (errors with a hint if Supabase still requires email confirmation), `signOut`**; both sign-ins reset the cursors for a full push + pull.
+- `src/lib/stats.ts`, `src/lib/store.ts`, `src/lib/coach.ts`, `src/lib/sync.ts`, `src/lib/notifications.ts`: persist key `lifeos-v1`, sync iterates `COLLECTIONS`, coach via Edge Function. **`sync.ts` sign-in: `signIn(email, password)`, `createAccount(email, password)` (errors with a hint if Supabase still requires email confirmation), `signOut`**; both sign-ins reset the cursors for a full push + pull. Syncs on start, on foreground, 3 s after edits and, on web, on the browser's `online` event.
+- **`src/lib/pwa.ts`**: `registerServiceWorker()` (called in `_layout.tsx`; web production builds only, never `__DEV__`/native), `setThemeColor(color)` (the root layout keeps `<meta name=theme-color>` on `t.ground`, so light/dark/evening tint the status bar).
 
 ## Server (`supabase/`)
 `schema.sql` (`items` table, **explicit grants to `authenticated`, none to `anon`**, LWW trigger, RLS; constraint allows `areas, tasks, goals, habits, journal, reviews, telos, sparks, friction`), `migrations/2026-11-30_why_layer.sql`, **`migrations/2026-11-30_grants.sql`**, `functions/coach/index.ts`. Supabase Auth: Email provider on, **Confirm email off**; turn off "Allow new users to sign up" after the user's account exists. The live project is in Singapore (ap-southeast-1); the URL and publishable key go in the git-ignored `.env`. `.env`: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`.
@@ -47,12 +48,28 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `git clone https://github.com/albertc-droid/alc-lifeos && cd alc-lifeos && npm install && npx expo start` (Expo Go on the phone, `w` for web).
 - `npm run typecheck`, `npm test` (14 tests), `npm run build:web`.
 - Click-through: serve `dist/` with a single-page fallback and drive it with Playwright + Chrome. Set the time with `page.clock.set_fixed_time(...)` (09:00 for morning, 20:00 for evening) and carry data between contexts with `storage_state`. Inactive tab screens stay mounted on web, so scope locators to visible elements and use **exact** role names (Today's "Mood: Low" vs the sheet's "Low"). Wait for the sheet's "Task" radio before typing into capture. The 2026-11-30 run: 31 checks (morning light, system dark, evening, next-morning carry-over of tomorrow's big three, desktop 1280 with ⌘K/Escape), 0 console errors.
-- Web hosting: `vercel.json` / `public/_redirects`.
-- Phones: `eas.json` profiles. Change `com.yourname.lifeos` in `app.json` first. Private install only (no store listing); options and constraints (Apple US$99/yr without a Mac, Android developer verification in Indonesia) are in STATUS Next 1.
+- Web hosting: `vercel.json` (build `npm run build:web`, output `dist`, SPA rewrite, `no-cache` on `sw.js` and `manifest.json`, immutable `/_expo/static/*`) / `public/_redirects` (Netlify).
+
+## Install on phones (private: no stores, no Apple fee; see DECISIONS 2026-11-30)
+**iPhone: home-screen web app (PWA).**
+- Files: `public/index.html` (the HTML template Expo uses because `web.output` is `single`; `+html.tsx` only applies to static/server output): manifest link, `apple-touch-icon`, `apple-mobile-web-app-capable`, title, status-bar style **`default`** (the bar sits outside the page and takes `theme-color`; `black-translucent` would put white text on the light page), `viewport-fit=cover` (react-native-safe-area-context reads `env(safe-area-inset-*)` on web), body background per `prefers-color-scheme` before JS loads. `public/manifest.json` (standalone, portrait, icons 192/512 + maskable 512). `public/icons/` (from `scripts/make-icons.py`).
+- Service worker: `npm run build:web` = `expo export --platform web && workbox generateSW workbox-config.js` → `dist/sw.js`. Precaches every html/js/ttf/png/ico/json file (`globIgnores` overridden, because Expo puts the fonts under `dist/assets/node_modules/` and Workbox skips `node_modules` by default), `navigateFallback: /index.html`, `skipWaiting` + `clientsClaim`. `src/lib/pwa.ts` registers it after `load`, calls `registration.update()` whenever the app returns to the foreground, and when a new worker takes over reloads right away if the app is hidden, else on the next return (never under the user's fingers).
+- Deploy: Vercel project from the repo (preset "Other"), env vars `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_KEY` (inlined at build time, like `.env`). Safari → Share → Add to Home Screen. The home-screen app has its own storage: sign in again there. Home-screen apps are exempt from Safari's 7-day storage cap.
+- Gaps: CSS glass, not native Liquid Glass; no daily reminder (needs Web Push); no iOS splash images (launch shows the plain ground colour).
+- Verify locally: serve `dist/` with an SPA fallback on `localhost` (service workers need a secure context; localhost counts), Playwright with `serviceWorkers: 'allow'`, reload once so the page is controlled, then `context.setOffline(true)` and reload / deep-link. `document.fonts.check()` returns true for unknown fonts, so check `document.fonts` entries with `status === 'loaded'` instead. Update test: change `dist/index.html`, rerun `workbox generateSW`, fire `visibilitychange`.
+
+**Android: APK via EAS.**
+- `app.json`: `android.package` and `ios.bundleIdentifier` = **`com.albertcdroid.lifeos`**; adaptive icon on ink `#1F1E1C`; notification colour ember `#C2492A`.
+- `eas.json`: every profile names its EAS environment (`development` / `preview` / `production`); `preview` = internal distribution, `buildType: apk`. `.env` is git-ignored and not uploaded, so the two `EXPO_PUBLIC_` values live in the EAS `preview` environment (`eas env:set --environment preview --visibility plaintext --name … --value …`). `eas init` adds `extra.eas.projectId` and `owner` to `app.json` on first use (needs the user's Expo account).
+- Build: `npx eas-cli@latest build --profile preview --platform android`. Install: `adb install <file>.apk` from the PC (works under Indonesia's developer verification, in force since 30 Sep 2026) or limited distribution in the Android Developer Console (up to 20 devices).
+- Check config without a build: `npx expo prebuild --platform android --no-install`, then delete `android/` and undo the `package.json` script changes prebuild makes.
+
+**Icons:** `python3 scripts/make-icons.py` (Pillow, after `npm install`, uses the bundled Newsreader 500) redraws `assets/icon.png`, `assets/favicon.png`, the three `assets/android-icon-*.png` and `public/icons/*`. Mark: ink square, paper-coloured serif "L", ember full stop.
 
 ## Known limits
 - Dates are typed as text or picked from chips; no native date picker yet.
 - No undo after delete (two-tap confirm or ×).
 - Sync is last-writer-wins per record.
-- Checked on an iPhone in Expo Go (2026-11-30, all good). Runs only through Expo Go + the PC dev server until a standalone build is made (see STATUS Next 1). Android glass is a near-solid surface (see design.md).
+- Checked on an iPhone in Expo Go (2026-11-30, all good). The PWA and the APK are built and checked in the cloud sandbox only; not yet on a phone (see STATUS Next 1). Android glass is a near-solid surface (see design.md).
+- Daily reminder only in native builds (Android APK, Expo Go), not in the web / iPhone home-screen app.
 - Long single-line inline fields (e.g. a spark with a long #tag) clip at the right edge instead of wrapping.

@@ -29,11 +29,12 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 - **Habits, Tasks, Settings** in the same system. Settings adds **Appearance** (System / Light / Dark) and **Evening mode** (Off, 17–21:00; default 18:00).
 
 ## Decided defaults (open questions not yet answered by the user)
-- UI fully monochrome + ember; the evergreen/orange **app icon and notification colour are unchanged** (still `#0F3D2E` in `app.json`). Change when the user decides.
+- UI fully monochrome + ember. **App icon (2026-11-30):** ink `#1F1E1C` square, serif "L" (Newsreader 500) in paper `#F6F5F2`, ember full stop `#E26A45`; the same mark as the sidebar. Android adaptive icon on ink, monochrome layer for themed icons; notification colour ember `#C2492A`. Drawn by `scripts/make-icons.py` (replaced the Expo template icon). Change when the user decides.
 - Evening mode at a set hour (default 18:00), forcing dark. Sunset-based switching not built.
 - Goals and Habits built from the system without separate mockups.
 
 ## Known gaps / next
 - **Android:** glass is a near-solid surface. Real blur needs `expo-blur` `BlurView` with `blurMethod="dimezisBlurViewSdk31Plus"` and `blurTarget` = ref of a `BlurTargetView` wrapping the screen content behind the bar (SDK 58 API). Not wired because it can't be verified without a device.
 - **iOS:** checked in Expo Go on the user's iPhone (2026-11-30): tab bar, + button, sheets over the backdrop, Reduce Transparency fallback and evening mode all looked good; no changes.
-- No haptics or press animations on the glass yet; no app icon redesign.
+- **iPhone home-screen web app (PWA):** glass is the CSS blur version, as on web. The status bar uses `apple-mobile-web-app-status-bar-style: default` and takes `theme-color`, which the root layout keeps on `t.ground` (white, `#0C0C0D` in dark and evening). Not yet seen on the phone.
+- No haptics or press animations on the glass yet.
