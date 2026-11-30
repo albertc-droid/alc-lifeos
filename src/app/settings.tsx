@@ -18,14 +18,14 @@ const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30]
 
 export default function Settings() {
   return (
-    <Screen eyebrow="LifeOS" title="Settings" back>
+    <Screen eyebrow="Buddy: a LifeOS" title="Settings" back>
       <Appearance />
       <Areas />
       <Reminders />
       <SyncCard />
       <BuddySettings />
       <Backup />
-      <Muted>LifeOS v{APP_VERSION}</Muted>
+      <Muted>Buddy: a LifeOS v{APP_VERSION}</Muted>
     </Screen>
   );
 }

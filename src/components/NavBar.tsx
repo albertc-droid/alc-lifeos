@@ -46,7 +46,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <Pressable onPress={openBuddy} accessibilityRole="button" accessibilityLabel="Talk to Buddy" hitSlop={6}>
               <BuddyFace size={32} />
             </Pressable>
-            <Text style={[type.bodyMedium, { fontFamily: font.sansSemi, fontSize: 15, color: t.ink }]}>LifeOS</Text>
+            <Text style={[type.bodyMedium, { fontFamily: font.sansSemi, fontSize: 15, color: t.ink }]}>Buddy: a LifeOS</Text>
           </View>
           <View accessibilityRole="tablist" style={{ gap: 2 }}>
             {state.routes.map((r, i) => {
@@ -92,7 +92,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <Ionicons name="settings-outline" size={18} color={t.ink2} />
             <Text style={[type.small, { color: t.ink2 }]}>Settings</Text>
           </Pressable>
-          <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>LifeOS v{APP_VERSION}</Text>
+          <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>Buddy: a LifeOS v{APP_VERSION}</Text>
         </Glass>
       </View>
     );

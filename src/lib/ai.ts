@@ -55,7 +55,7 @@ async function post(url: string, body: unknown, ms: number): Promise<Response> {
 }
 
 const unreachable = (url: string) =>
-  `Couldn’t reach your local model at ${url}. Is Ollama or LM Studio running on this computer, and allowed to talk to LifeOS? (Settings → Buddy.)`;
+  `Couldn’t reach your local model at ${url}. Is Ollama or LM Studio running on this computer, and allowed to talk to Buddy? (Settings → Buddy.)`;
 
 async function askLocal(req: AiRequest): Promise<AiReply> {
   const { localUrl, localModel } = useBuddy.getState();
