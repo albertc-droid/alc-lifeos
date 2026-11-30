@@ -2,6 +2,14 @@
 
 LifeOS is a personal life operating system: tasks, goals, habits, journal and a weekly review with an AI coach. It is **one Expo (React Native) codebase** that runs as a website and as iPhone and Android apps. A planned bridge lets Claude Code and local models use the same data.
 
+## How to talk to the user (read first)
+The user is **not an engineer and not fluent in code**. In every reply:
+- Use plain, everyday words. When a technical term can't be avoided, explain it in a few words the first time (e.g. "a secret: a hidden setting GitHub keeps for the build").
+- Do the technical work yourself wherever a tool allows it. Only hand over what truly needs the user (their accounts, passwords, phones, approvals), and say why.
+- Guide those steps **one at a time, numbered**: which website or app, exactly what to click or type (button names in **bold**), what to copy from where, and what they should see when it worked. Give a command only when there's no click-through way, in its own copy-paste block, and say where to type it.
+- Say what to do if a step looks different or fails ("send me a screenshot" is fine).
+- Lead with the outcome ("your app is ready to install"), not the mechanics. Keep code, file names and commit hashes out of the main message unless the user needs them.
+
 ## Reading order for every chat
 1. This file.
 2. `claude/STATUS.md`: what exists, what's next, open questions.
