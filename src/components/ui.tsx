@@ -76,6 +76,10 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
         )}
       </View>
     </ScrollView>
+    {/* Status-bar strip: the app draws edge to edge on phones, so without it the page scrolls under the clock. */}
+    {insets.top > 0 ? (
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: t.ground }} />
+    ) : null}
     </KeyboardAvoidingView>
   );
 }
