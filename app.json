@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Buddy",
+    "name": "Buddy: a LifeOS",
     "slug": "lifeos",
     "version": "1.4.2",
     "orientation": "portrait",
@@ -21,8 +21,6 @@
       "package": "com.albertcdroid.lifeos"
     },
     "web": {
-      "name": "Buddy: a LifeOS",
-      "shortName": "Buddy",
       "favicon": "./assets/favicon.png",
       "output": "single",
       "bundler": "metro"
