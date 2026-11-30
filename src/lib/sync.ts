@@ -36,16 +36,20 @@ async function doSync() {
     const cutoff = Date.now();
     const since = store.settings.pushedAt;
 
-    const rows = COLLECTIONS.flatMap((c) =>
-      Object.values(store[c] as Record<string, Entities[Coll]>)
+    // Push collection by collection, so one the server doesn't accept yet (a new type whose migration hasn't
+    // been run: check-constraint error 23514) can't block the rest. Its rows stay unpushed and go next time.
+    const blocked: Coll[] = [];
+    for (const c of COLLECTIONS) {
+      const rows = Object.values(store[c] as Record<string, Entities[Coll]>)
         .filter((r) => r.updatedAt > since)
         .map((r) => ({
           user_id: session.user.id, collection: c, id: r.id, data: r, updated_at: r.updatedAt, deleted: !!r.deleted,
-        })),
-    );
-    for (let i = 0; i < rows.length; i += 500) {
-      const { error } = await supabase.from('items').upsert(rows.slice(i, i + 500), { onConflict: 'user_id,collection,id' });
-      if (error) throw error;
+        }));
+      for (let i = 0; i < rows.length; i += 500) {
+        const { error } = await supabase.from('items').upsert(rows.slice(i, i + 500), { onConflict: 'user_id,collection,id' });
+        if (error?.code === '23514') { blocked.push(c); break; }
+        if (error) throw error;
+      }
     }
 
     let cursor = store.settings.pulledAt;
@@ -60,8 +64,16 @@ async function doSync() {
       if (data.length < 1000) break;
     }
 
-    useStore.getState().setSettings({ pushedAt: cutoff, pulledAt: cursor });
-    useSyncStatus.setState({ status: 'idle', error: null, lastSync: Date.now() });
+    // Don't move the push cursor past rows the server refused, or they'd never be sent.
+    useStore.getState().setSettings({ pushedAt: blocked.length ? since : cutoff, pulledAt: cursor });
+    if (blocked.length) {
+      useSyncStatus.setState({
+        status: 'error', lastSync: Date.now(),
+        error: `Synced, except ${blocked.join(', ')}: the database needs an update first (run the latest file in supabase/migrations in Supabase → SQL Editor). They're safe on this device meanwhile.`,
+      });
+    } else {
+      useSyncStatus.setState({ status: 'idle', error: null, lastSync: Date.now() });
+    }
   } catch (e) {
     useSyncStatus.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
   }

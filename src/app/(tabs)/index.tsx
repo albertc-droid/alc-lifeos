@@ -61,6 +61,7 @@ function Morning({ d }: { d: string }) {
       <Field label="Today’s win" value={j.win ?? ''} onChangeText={(v) => patchJournal(d, { win: v })} placeholder="One thing that went right" />
       <Field label="Grateful for" value={j.grateful ?? ''} onChangeText={(v) => patchJournal(d, { grateful: v })} placeholder="Small counts" />
       {!wide ? <FrictionCapture date={d} /> : null}
+      <JournalLink kind="morning" d={d} />
     </Section>
   );
 
@@ -106,6 +107,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
       aside={wide ? <><WheelSection compact /><HabitPills d={d} /></> : undefined}
     >
       <EveningQuestion d={d} j={j} />
+      <JournalLink kind="evening" d={d} />
 
       <Section label="How was today?" gap={10}>
         <Scale name="Mood" value={j.mood} onChange={(v) => patchJournal(d, { mood: v })} labels={MOODS} />
@@ -124,6 +126,18 @@ function Evening({ d, late }: { d: string; late: boolean }) {
         </View>
       </Toggle>
     </Screen>
+  );
+}
+
+/** Quiet link from Today's check-in into the journal's guided session. */
+function JournalLink({ kind, d }: { kind: 'morning' | 'evening'; d: string }) {
+  const done = useStore((s) => Object.values(s.entries).find((e) => !e.deleted && e.date === d && e.kind === kind));
+  const label = kind === 'morning' ? 'Morning journal: set your intention' : 'Evening review: three questions';
+  return (
+    <View style={{ alignItems: 'flex-start', marginTop: kind === 'evening' ? -14 : 0 }}>
+      <Btn small kind="quiet" icon={done ? 'checkmark' : 'book-outline'} label={done ? `${label} ✓` : label}
+        onPress={() => router.push({ pathname: '/entry', params: done ? { id: done.id } : { kind, date: d } })} />
+    </View>
   );
 }
 

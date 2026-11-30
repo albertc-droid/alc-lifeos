@@ -101,6 +101,24 @@ export interface Friction extends Base {
   createdAt: number;
 }
 
+export type EntryKind = 'free' | 'morning' | 'evening' | 'quote';
+
+/** A journal entry (Journal tab). Several a day; the daily check-in stays in `journal`. */
+export interface Entry extends Base {
+  /** YYYY-MM-DD, local: the day it belongs to */
+  date: string;
+  createdAt: number;
+  kind: EntryKind;
+  /** Free writing: the prompt shown when it was written (if any) */
+  prompt?: string | null;
+  /** Free writing and quote reflections */
+  body?: string;
+  /** Morning / evening guides: question + answer, stored together so old entries survive prompt changes */
+  answers?: { q: string; a: string }[];
+  /** Quote reflections: the quote reflected on */
+  quote?: { text: string; by: string } | null;
+}
+
 export interface Entities {
   areas: Area;
   tasks: Task;
@@ -110,7 +128,8 @@ export interface Entities {
   reviews: Review;
   sparks: Spark;
   friction: Friction;
+  entries: Entry;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries'];

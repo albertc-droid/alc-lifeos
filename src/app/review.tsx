@@ -36,7 +36,6 @@ export default function Review() {
   const journal = Object.values(journalMap).filter((j) => !j.deleted);
   const st = weekStats({ tasks, habits, journal, goals }, week, d);
   const isThisWeek = week === weekStart(d);
-  const recent = journal.filter((j) => j.mood || j.win).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
 
   const getCoach = async () => {
     setCoaching(true); setCoachErr(null);
@@ -78,7 +77,7 @@ export default function Review() {
   );
 
   return (
-    <Screen eyebrow="Sunday ritual · 20 minutes" title="Weekly review" aside={wide ? wheel : undefined}>
+    <Screen eyebrow="Sunday ritual · 20 minutes" title="Weekly review" back aside={wide ? wheel : undefined}>
       <View style={{ alignItems: wide ? 'flex-start' : 'center', marginTop: -6 }}>
         <Glass radius={22} style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 }}>
           <WeekBtn icon="chevron-back" label="Previous week" onPress={() => setWeek(addDays(week, -7))} />
@@ -138,18 +137,6 @@ export default function Review() {
 
       {!wide ? wheel : null}
 
-      <Section label="Journal" meta="Recent check-ins">
-        {recent.length ? recent.map((j, i) => (
-          <View key={j.id} style={{ borderBottomColor: t.lineSoft, borderBottomWidth: i < recent.length - 1 ? 1 : 0, paddingVertical: 10, gap: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T v="smallSemi">{fmtDay(j.date)}</T>
-              <T v="meta" c="mute">{j.mood ? MOODS[j.mood - 1] : ''}</T>
-            </Row>
-            {j.win ? <Muted>Win: {j.win}</Muted> : null}
-            {j.grateful ? <Muted>Grateful: {j.grateful}</Muted> : null}
-          </View>
-        )) : <Empty text="Your daily check-ins from Today collect here." />}
-      </Section>
     </Screen>
   );
 }
