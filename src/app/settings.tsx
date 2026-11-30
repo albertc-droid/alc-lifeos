@@ -9,6 +9,7 @@ import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sy
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
+import { APP_VERSION } from '@/lib/version';
 import { useTheme } from '@/theme';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
@@ -21,6 +22,7 @@ export default function Settings() {
       <Reminders />
       <SyncCard />
       <Backup />
+      <Muted>LifeOS v{APP_VERSION}</Muted>
     </Screen>
   );
 }

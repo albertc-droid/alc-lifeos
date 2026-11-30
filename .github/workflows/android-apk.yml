@@ -95,8 +95,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
           gh release create "apk-${GITHUB_RUN_NUMBER}" LifeOS.apk \
             --target "$GITHUB_SHA" \
-            --title "LifeOS for Android, build ${GITHUB_RUN_NUMBER}" \
+            --title "LifeOS v${VERSION} for Android (build ${GITHUB_RUN_NUMBER})" \
             --notes "Built from ${GITHUB_SHA::7}. On the phone, open https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/LifeOS.apk, or install from the PC with: adb install -r LifeOS.apk" \
             --latest

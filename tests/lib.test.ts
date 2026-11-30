@@ -253,3 +253,12 @@ test('journal: weekly theme and prompt cards', () => {
   assert.notEqual(cards[0], cards[1]);
   assert.deepEqual(promptCards('2026-11-30'), cards);
 });
+
+// ---------- version log ----------
+import { readFileSync } from 'node:fs';
+
+test('version: app.json matches the newest CHANGELOG entry', () => {
+  const version = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8')).expo.version;
+  const top = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').match(/^## (\d+\.\d+\.\d+)/m)?.[1];
+  assert.equal(top, version, 'Bump expo.version in app.json and add a CHANGELOG.md entry with every update');
+});
