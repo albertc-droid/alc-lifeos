@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.4.3 (2026-12-01)
+- **Home screens say just "Buddy" again** (iPhone, Android and the installed web app), because the long name got cut off under the icon. The full name "Buddy: a LifeOS" stays in Settings, the desktop sidebar and the browser tab.
+- To see it: Android updates by installing the new build over the old one. On the iPhone, remove the home-screen app and add it again from Safari (**Share → Add to Home Screen**), then sign in again; your data syncs back.
+
 ## 1.4.2 (2026-12-01)
 - **The app is now called "Buddy: a LifeOS".** You'll see the full name in Settings, the desktop sidebar, the browser tab and under the icon on your phone (a phone may cut a long label short, like "Buddy: a Lif…").
 - On the iPhone the home-screen name only changes if you remove the app and add it again from Safari (**Share → Add to Home Screen**), then sign in again. Android updates by itself when you install the new build. Your data is safe either way: it syncs.
