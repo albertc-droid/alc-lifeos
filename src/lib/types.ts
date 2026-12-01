@@ -134,6 +134,13 @@ export interface Entry extends Base {
   feelings?: string[];
 }
 
+export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
+
+/** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
+export interface Telos extends Base, Partial<Record<TelosKey, string>> {
+  sectionUpdated?: Partial<Record<TelosKey, string>>;
+}
+
 export interface Entities {
   areas: Area;
   tasks: Task;
@@ -144,7 +151,8 @@ export interface Entities {
   sparks: Spark;
   friction: Friction;
   entries: Entry;
+  telos: Telos;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos'];

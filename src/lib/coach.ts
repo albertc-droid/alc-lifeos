@@ -1,6 +1,7 @@
 import { addDays, fmtDay } from './dates.ts';
 import { goalProgress, rate, weekStats } from './stats.ts';
-import { selectAreas, selectFriction, selectGoals, selectHabits, selectTasks, today, type LifeState } from './store.ts';
+import { selectAreas, selectFriction, selectGoals, selectHabits, selectTasks, selectTelos, today, type LifeState } from './store.ts';
+import { telosSummary } from './telos.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 import { askAI } from './ai';
 
@@ -19,6 +20,8 @@ export function weekSummary(s: LifeState, week: string): string {
 
   const lines: string[] = [];
   lines.push(`WEEK ${fmtDay(week)} – ${fmtDay(end)}`);
+  // The Why: what this week is in service of.
+  telosSummary(selectTelos(s), ['mission', 'problems', 'strategies'], 300).forEach((l) => lines.push(l));
   lines.push(`Life areas (now/target, 1-10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ')}`);
   const gaps = biggestGaps(areas);
   if (gaps.length) lines.push(`Biggest gaps: ${gaps.map(fmtGap).join('; ')}`);

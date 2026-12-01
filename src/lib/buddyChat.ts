@@ -16,7 +16,7 @@ export function buddySystem(day: string): string {
     {
       areas: Object.values(s.areas), tasks: Object.values(s.tasks), goals: Object.values(s.goals), habits: Object.values(s.habits),
       journal: Object.values(s.journal), reviews: Object.values(s.reviews), entries: Object.values(s.entries),
-      friction: Object.values(s.friction), sparks: Object.values(s.sparks),
+      friction: Object.values(s.friction), sparks: Object.values(s.sparks), telos: s.telos.main,
     },
     { now: new Date(), day, today: today(), includeEntries: useBuddy.getState().readJournal },
   );

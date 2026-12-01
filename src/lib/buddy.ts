@@ -10,7 +10,8 @@ import { moodPatterns, weekInsights } from './insights.ts';
 import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLEEP } from './journal.ts';
 import { ENERGY, MOODS } from './labels.ts';
 import { goalProgress, rate, streak } from './stats.ts';
-import type { Area, Entry, Friction, Goal, Habit, Journal, Review, Spark, Task } from './types.ts';
+import { telosSummary } from './telos.ts';
+import type { Area, Entry, Friction, Goal, Habit, Journal, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -243,6 +244,8 @@ export interface BuddyData {
   entries: Entry[];
   friction: Friction[];
   sparks: Spark[];
+  /** The Why (TELOS), if written */
+  telos?: Telos;
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -270,6 +273,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const L: string[] = [];
 
   L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''}`);
+
+  const why = telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
+  if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
 
   L.push('', `LIFE AREAS (now/target out of 10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ') || 'none'}`);
   const gaps = biggestGaps(areas);

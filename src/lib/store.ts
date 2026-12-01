@@ -4,7 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd } from './quickAdd.ts';
 import { parseFriction, parseSpark } from './why.ts';
-import type { Area, Coll, Entities, Friction, Goal, Habit, ID, Journal, Review, Spark, Task } from './types.ts';
+import { TELOS_ID, telosPatch } from './telos.ts';
+import type { Area, Coll, Entities, Friction, Goal, Habit, ID, Journal, Review, Spark, Task, TelosKey } from './types.ts';
 import { COLLECTIONS } from './types.ts';
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -47,6 +48,8 @@ interface State extends Tables {
   toggleHabit(id: ID, date: string): void;
   journalFor(date: string): Journal;
   patchJournal(date: string, changes: Partial<Journal>): void;
+  /** The Why: set one section's text (dated today). */
+  setTelos(key: TelosKey, text: string): void;
   patchReview(week: string, changes: Partial<Review>): void;
   toggleMilestone(goalId: ID, msId: ID): void;
   /** One line, saved instantly. A #tag that matches an area files it there. */
@@ -56,7 +59,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -141,6 +144,11 @@ export const useStore = create<State>()(
 
       patchJournal: (date, changes) => get().upsert('journal', { ...get().journalFor(date), ...changes }),
 
+      setTelos: (key, text) => {
+        const cur = get().telos[TELOS_ID];
+        get().upsert('telos', { ...(cur ?? { id: TELOS_ID, updatedAt: 0 }), ...telosPatch(cur, key, text, today()) });
+      },
+
       patchReview: (week, changes) =>
         get().upsert('reviews', { ...(get().reviews[week] ?? { id: week, week, updatedAt: 0 }), ...changes }),
 
@@ -195,8 +203,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -212,6 +220,7 @@ export const selectAreas = (s: State) => live(s.areas).sort((a, b) => a.order - 
 export const selectHabits = (s: State) => live(s.habits).sort((a, b) => a.order - b.order);
 export const selectGoals = (s: State) => live(s.goals).sort((a, b) => (a.target ?? '9999').localeCompare(b.target ?? '9999'));
 export const selectTasks = (s: State) => live(s.tasks);
+export const selectTelos = (s: State) => (s.telos?.[TELOS_ID]?.deleted ? undefined : s.telos?.[TELOS_ID]);
 export const selectSparks = (s: State) => live(s.sparks).sort((a, b) => a.createdAt - b.createdAt);
 export const selectEntries = (s: State) => live(s.entries).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 export const selectFriction = (s: State) => live(s.friction).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
