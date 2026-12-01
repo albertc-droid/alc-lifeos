@@ -32,6 +32,7 @@ The same seven docs exist in two places, kept identical:
 
 ## Working rules
 - **Every update gets a version number** (user's rule, 2026-11-30): bump `expo.version` in `app.json` (middle number for features, last number for fixes and small changes) and add an entry at the top of `CHANGELOG.md` (version, date, plain-words summary for the user). The app shows it in Settings and the desktop sidebar; `npm test` fails if `app.json` and the newest CHANGELOG entry disagree. Docs-only changes don't need a bump. Tell the user the new version number when an update ships.
+- **Buttery smooth UI** (user's standing wish, 2026-12-01): every element should feel buttery smooth (motion, not jumps; soft springs; instant press feedback; haptic ticks on phones). Details and how in `programs/design.md` → Direction.
 - Verify before calling anything done: `npm run typecheck`, `npm test`, `npm run build:web`, plus a click-through of the web build at phone size (390×844) in light, dark and evening mode, and at desktop width (1280). Inactive tab screens stay mounted on web, so scope click-through locators to the visible screen and use exact role names (details in `programs/app.md`).
 - Expo SDK 58: check the current Expo docs (docs.expo.dev, `.md` URLs) before using an Expo API. Install packages with `npx expo install` (`EXPO_OFFLINE=1` when the version server is unreachable).
 - Every synced record type must be in `COLLECTIONS` (src/lib/types.ts) **and** in the `collection` check constraint in `supabase/schema.sql`. A new type needs a file in `supabase/migrations/`.
