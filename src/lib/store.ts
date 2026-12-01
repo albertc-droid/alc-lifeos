@@ -61,7 +61,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -205,8 +205,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -223,6 +223,7 @@ export const selectHabits = (s: State) => live(s.habits).sort((a, b) => a.order 
 export const selectGoals = (s: State) => live(s.goals).sort((a, b) => (a.target ?? '9999').localeCompare(b.target ?? '9999'));
 export const selectTasks = (s: State) => live(s.tasks);
 export const selectTelos = (s: State) => (s.telos?.[TELOS_ID]?.deleted ? undefined : s.telos?.[TELOS_ID]);
+export const selectPeople = (s: State) => live(s.people ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectSparks = (s: State) => live(s.sparks).sort((a, b) => a.createdAt - b.createdAt);
 export const selectEntries = (s: State) => live(s.entries).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 export const selectFriction = (s: State) => live(s.friction).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);

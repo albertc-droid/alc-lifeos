@@ -12,7 +12,8 @@ import { ENERGY, MOODS } from './labels.ts';
 import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
-import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Review, Spark, Task, Telos } from './types.ts';
+import { peopleSummary } from './people.ts';
+import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Person, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -249,6 +250,8 @@ export interface BuddyData {
   telos?: Telos;
   /** Apple Health numbers (sleep, steps, resting heart rate) per day */
   health?: Health[];
+  /** People who matter (catch-ups, birthdays, notes) */
+  people?: Person[];
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -279,6 +282,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   const why = telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
+
+  const ps = peopleSummary(d.people ?? [], today);
+  if (ps.length) L.push('', 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
 
   const hs = healthSummary(d.health ?? [], today);
   if (hs.length) L.push('', 'HEALTH (from Apple Health; sleep is saved on the morning they woke up):', ...hs);
