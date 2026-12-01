@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.13.0 (2026-12-01)
+- **Let Buddy interview you.** On Goals, tap **Let Buddy interview you** (or **Redo with Buddy** once your Why is written). Ten questions, one card at a time, about 15 minutes. Write as much or as little as you like and skip anything; Buddy may ask a short follow-up now and then.
+- At the end, Buddy drafts **your Why, scores for your life areas, a few goals for the next 12 weeks, daily habits and sparks**. You tick what to keep; nothing is saved before that, and anything you already wrote yourself stays unless you choose to replace it.
+- Leave halfway and pick up where you left off later.
+- No internet or Buddy unavailable? **Use my answers as they are** fills your Why straight from your answers.
+
 ## 1.12.0 (2026-12-01)
 - **Your Why, at the top of Goals.** Write what your life is about in one or two sentences, then fill in, whenever you like: long-term goals, problems you want to solve, strategies, challenges, beliefs and values, and lessons you live by. Everything saves as you type and syncs to your other devices.
 - Your Sparks now live inside the Why card.

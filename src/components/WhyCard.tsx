@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, LayoutAnimation, Platform, Pressable, Share, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -39,8 +40,11 @@ export function WhyCard({ children, footer }: { children?: ReactNode; footer?: R
         {TELOS_SECTIONS.filter((s) => s.key !== 'mission').map((s) => <WhySection key={s.key} k={s.key} label={s.label} prompt={s.prompt} />)}
       </View>
       {children}
-      <Row wrap style={{ gap: 4, marginLeft: -6 }}>
+      <Row wrap style={{ gap: 4, marginLeft: n ? -6 : 0 }}>
         {footer}
+        {/* Empty Why: the interview is the main way in; once written, it stays as a quiet "redo". */}
+        <Btn small kind={n ? 'quiet' : 'primary'} icon="chatbubbles-outline" label={n ? 'Redo with Buddy' : 'Let Buddy interview you'}
+          a11y={n ? 'Redo the Buddy interview' : 'Let Buddy interview you'} onPress={() => router.push('/interview')} />
         {n ? <Btn small kind="quiet" icon="share-outline" label="Share my Why" a11y="Share my Why as TELOS.md" onPress={share} /> : null}
       </Row>
     </View>
