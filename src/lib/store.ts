@@ -28,6 +28,8 @@ export interface Settings {
   eveningFrom?: number | null;
   /** Daily pop-up check-in on opening the app (morning and evening). Missing = on. */
   checkinPopup?: boolean;
+  /** Buddy's daily briefing on Today (morning). Missing = on. */
+  briefingOn?: boolean;
   /** App version last opened on this device, for the "Buddy was updated" note */
   lastSeenVersion?: string;
 }

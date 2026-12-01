@@ -80,6 +80,8 @@ export interface Journal extends Base {
   notes?: string;
   /** Feelings words from the daily pop-up check-in (FEELINGS) */
   feelings?: string[];
+  /** Buddy's morning briefing (v1.14.0): three short lines, written once a day and shared by every device */
+  briefing?: { lines: string[]; at: number };
   /** Daily pop-up check-in: which parts of the day were answered or skipped (synced, so it pops up once across devices) */
   popups?: Partial<Record<'morning' | 'evening', 'done' | 'skipped'>>;
 }
