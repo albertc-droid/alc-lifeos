@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { BuddyFace } from '@/components/Buddy';
+import { StepSlider } from '@/components/StepSlider';
 import { Btn, Chip, Row } from '@/components/ui';
 import { dayPart, feelingsFor, streakLine, weekDots, type DayPart } from '@/lib/checkin';
 import { useClock } from '@/lib/clock';
@@ -73,7 +74,7 @@ export default function CheckIn() {
                 <Text style={[type.body, { color: t.mute }]}>I’m feeling</Text>
                 <Text style={[type.display, { color: t.ink }]} accessibilityLiveRegion="polite">{MOODS[mood - 1]}</Text>
               </View>
-              <MoodSlider value={mood} onChange={setMood} />
+              <StepSlider value={mood} onChange={setMood} labels={MOODS} name="How are you feeling" />
             </View>
             <View style={{ gap: 6, alignItems: 'center' }}>
               <Wide><Btn label="Continue" onPress={saveMood} /></Wide>
@@ -130,53 +131,4 @@ export default function CheckIn() {
 /** A full-width primary button. */
 function Wide({ children }: { children: React.ReactNode }) {
   return <View style={{ alignSelf: 'stretch' }}>{children}</View>;
-}
-
-/**
- * Mood slider, Rough → Great in five steps: drag or tap anywhere on the track; the mood words under it are buttons too.
- * Children ignore touches, so positions are always measured on the track itself.
- */
-function MoodSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const t = useTheme();
-  const [w, setW] = useState(0);
-  const THUMB = 30;
-  const at = (x: number) => {
-    if (!w) return;
-    const v = Math.round(((x - THUMB / 2) / Math.max(1, w - THUMB)) * 4) + 1;
-    const c = Math.max(1, Math.min(5, v));
-    if (c !== value) onChange(c);
-  };
-  const left = ((value - 1) / 4) * Math.max(0, w - THUMB);
-  return (
-    <View style={{ gap: 10 }}>
-      <View
-        onLayout={(e) => setW(e.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderTerminationRequest={() => false}
-        onResponderGrant={(e) => at(e.nativeEvent.locationX)}
-        onResponderMove={(e) => at(e.nativeEvent.locationX)}
-        accessible accessibilityRole="adjustable" accessibilityLabel="How are you feeling"
-        accessibilityValue={{ min: 1, max: 5, now: value, text: MOODS[value - 1] }}
-        aria-valuemin={1} aria-valuemax={5} aria-valuenow={value} aria-valuetext={MOODS[value - 1]}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => onChange(Math.max(1, Math.min(5, value + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
-        style={{ height: 44, justifyContent: 'center' }}
-      >
-        <View pointerEvents="none" style={{ height: 30, borderRadius: 15, backgroundColor: t.block, borderWidth: 1, borderColor: t.field, overflow: 'hidden' }}>
-          <View style={{ width: left + THUMB, height: '100%', backgroundColor: t.ink, opacity: 0.85 }} />
-        </View>
-        <View pointerEvents="none" style={{ position: 'absolute', left, width: THUMB, height: THUMB, borderRadius: THUMB / 2,
-          backgroundColor: t.ground, borderWidth: 2, borderColor: t.ink, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } }} />
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        {MOODS.map((m, i) => (
-          <Pressable key={m} onPress={() => onChange(i + 1)} accessibilityRole="button" accessibilityLabel={`Feeling ${m}`} aria-selected={value === i + 1} hitSlop={6}
-            style={{ minWidth: 44, alignItems: i === 0 ? 'flex-start' : i === 4 ? 'flex-end' : 'center' }}>
-            <Text style={[value === i + 1 ? type.smallSemi : type.small, { color: value === i + 1 ? t.ink : t.faint, fontSize: 12 }]}>{m}</Text>
-          </Pressable>
-        ))}
-      </View>
-    </View>
-  );
 }

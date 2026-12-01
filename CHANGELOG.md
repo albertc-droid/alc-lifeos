@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.9.0 (2026-12-01)
+- **The check-in slider now moves smoothly.** The knob follows your finger, slows down as it nears each mood and speeds up between them, then glides gently into place when you let go. Tapping the bar or a word glides there too.
+- On the phones you'll feel a light tick as you pass each mood, and the knob grows a little while you hold it.
+- Works the same on the iPhone app, Android and the website (with a mouse too).
+
 ## 1.8.0 (2026-12-01)
 - **Big three now links to your real tasks and habits**, so nothing is listed or ticked twice. Tap an empty slot, then either type something new (it becomes a task for today, and **#money** or **!1** work like in quick add) or pick one of today's tasks or habits.
 - Tick a big-three item and the task or habit gets ticked too. Tasks in your big three no longer appear again under On deck.
