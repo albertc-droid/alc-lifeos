@@ -1,0 +1,142 @@
+# Builds the native iPhone app (an unsigned .ipa) on GitHub's Mac machines. No Apple fee, no Expo account.
+#
+# The .ipa is unsigned on purpose: the user's free Apple ID signs it on their own Mac when it is installed
+# (AltStore / AltServer, or Sideloadly), and AltServer renews that signature every few days over Wi-Fi.
+#
+# - Every merge to main that touches the app: builds, then publishes it as a GitHub Release.
+#   Each build gets its own Release "ios-<run>", and the fixed Release "ios-newest" always holds the newest copy:
+#   https://github.com/albertc-droid/alc-lifeos/releases/download/ios-newest/Buddy.ipa
+#   iOS Releases are NEVER marked "latest": the Android phone link (releases/latest/download/LifeOS.apk)
+#   must keep pointing at the newest APK.
+# - Pull requests: test build only (kept as a download on the run for 7 days), nothing published.
+# - "Run workflow" button (Actions tab): build and publish on demand.
+#
+# Same two repository secrets as the Android workflow: EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY.
+# Runs on the standard "xcode-27" runner (Apple Silicon, macOS 27, Xcode 27.1 default): free for public repos.
+# Details: docs/programs/app.md → "Install on phones".
+name: iPhone IPA
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # to publish the Release
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+      PUBLISH: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - name: Check the Supabase secrets
+        run: |
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_KEY" ]; then
+            if [ "$PUBLISH" = "true" ]; then
+              echo "::error::Add the repository secrets EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_KEY (Settings → Secrets and variables → Actions), then press 'Run workflow' on the Actions tab."
+              exit 1
+            fi
+            echo "::warning::Supabase secrets not set: this test build would run offline-only (no sync)."
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Show the tools
+        run: |
+          sw_vers
+          xcodebuild -version
+          pod --version
+
+      - run: npm ci
+
+      - name: Give this build its own build number
+        # Shown as "(build N)"; also keeps each build newer than the last for iOS.
+        run: |
+          node -e "
+            const fs = require('fs');
+            const app = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            app.expo.ios.buildNumber = String(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
+          "
+
+      - name: Generate the iPhone project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Check there is no push-notification permission
+        # A free Apple ID can't sign an app that asks for push (aps-environment). The daily reminder is a
+        # local notification and doesn't need it; app.json sets expo-notifications "enableRemoteNotifications": false.
+        run: |
+          if grep -q "aps-environment" ios/Buddy/Buddy.entitlements; then
+            echo "::error::ios/Buddy/Buddy.entitlements asks for push notifications (aps-environment); a free Apple ID can't sign that."
+            exit 1
+          fi
+
+      - name: Install the iPhone libraries (CocoaPods)
+        working-directory: ios
+        run: pod install
+
+      - name: Build the app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace ios/Buddy.xcworkspace \
+            -scheme Buddy \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 200
+
+      - name: Pack Buddy.ipa
+        run: |
+          APP=build/Build/Products/Release-iphoneos/Buddy.app
+          test -d "$APP" || { echo "::error::No Buddy.app was built"; exit 1; }
+          test -f "$APP/main.jsbundle" || { echo "::error::Buddy.app has no JavaScript bundle (main.jsbundle)"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" -c "Print :CFBundleShortVersionString" -c "Print :CFBundleVersion" "$APP/Info.plist"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry Buddy.ipa Payload
+          ls -lh Buddy.ipa
+
+      - name: Keep the IPA on this run (7 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Buddy-ipa
+          path: Buddy.ipa
+          retention-days: 7
+
+      - name: Publish as a GitHub Release (never "latest")
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          TITLE="Buddy: a LifeOS v${VERSION} for iPhone (build ${GITHUB_RUN_NUMBER})"
+          NOTES="Built from ${GITHUB_SHA::7}. Unsigned: install it with AltStore (AltServer on the Mac) or Sideloadly and a free Apple ID. Newest copy always at https://github.com/${GITHUB_REPOSITORY}/releases/download/ios-newest/Buddy.ipa"
+          gh release create "ios-${GITHUB_RUN_NUMBER}" Buddy.ipa \
+            --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest=false
+          # The fixed "ios-newest" Release: one stable link to the newest iPhone build.
+          if ! gh release view ios-newest >/dev/null 2>&1; then
+            gh release create ios-newest --target "$GITHUB_SHA" --title "Buddy for iPhone (newest)" \
+              --notes "Placeholder" --latest=false
+          fi
+          gh release upload ios-newest Buddy.ipa --clobber
+          gh release edit ios-newest --title "Buddy for iPhone (newest: v${VERSION}, build ${GITHUB_RUN_NUMBER})" \
+            --notes "$NOTES" --latest=false

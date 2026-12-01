@@ -117,7 +117,7 @@ function Reminders() {
           {msg ? <Muted>{msg}</Muted> : null}
         </>
       ) : (
-        <Muted>Reminders work in the Android app. The web and iPhone home-screen versions can’t schedule them yet.</Muted>
+        <Muted>Reminders work in the phone apps (Android and the iPhone app). The website and the home-screen web app can’t schedule them yet.</Muted>
       )}
     </Section>
   );
