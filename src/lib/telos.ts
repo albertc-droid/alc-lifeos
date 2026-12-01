@@ -5,6 +5,9 @@ import { daysBetween } from './dates.ts';
 
 export const TELOS_ID = 'main';
 
+/** Literal "\n" / "\t" that some AI replies put inside text, turned into real line breaks (v1.14.1). */
+export const unescapeText = (s: string) => s.replace(/\\r\\n|\\n|\\r/g, '\n').replace(/\\t/g, ' ');
+
 /** Section order, labels and the gentle prompt shown when a section is empty. */
 export const TELOS_SECTIONS: { key: TelosKey; label: string; prompt: string }[] = [
   { key: 'mission', label: 'Mission', prompt: 'What is your life about? One or two sentences.' },

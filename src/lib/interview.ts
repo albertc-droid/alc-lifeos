@@ -2,6 +2,7 @@
 // a few of them, then Buddy drafts the Why, area scores, a few goals, habits and sparks for the user to tick through.
 // Pure (no app imports), so Node can test it.
 import { areaIdFor, type ToolDef } from './buddy.ts';
+import { unescapeText } from './telos.ts';
 import type { Area, TelosKey } from './types.ts';
 
 export interface Question { id: string; q: string; hint: string; telos?: TelosKey }
@@ -95,7 +96,7 @@ export function answersText(answers: Answers): string {
   }).join('\n\n');
 }
 
-const clip = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const clip = (v: unknown, n: number) => (typeof v === 'string' ? unescapeText(v).trim().slice(0, n) : '');
 const score = (v: unknown) => { const n = Math.round(Number(v)); return n >= 1 && n <= 10 ? n : null; };
 
 /** Check the model's draft against the user's data: known areas only, scores 1–10, short texts, a few items each. */

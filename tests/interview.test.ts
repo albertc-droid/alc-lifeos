@@ -44,3 +44,8 @@ test('interview: plain draft without AI, and JSON from text', () => {
   assert.deepEqual(jsonFromText('Here: {"mission":"x"} done'), { mission: 'x' });
   assert.equal(jsonFromText('no json'), null);
 });
+
+test('interview: escaped line breaks in a draft are fixed', () => {
+  const d = parseDraft({ mission: 'Be well', challenges: 'Bad habits\\nProcrastination' }, areas);
+  assert.equal(d!.telos.challenges, 'Bad habits\nProcrastination');
+});

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, LayoutAnimation, Platform, Pressable, Share, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { daysBetween } from '@/lib/dates';
-import { selectSparks, selectTelos, today, useStore } from '@/lib/store';
+import { fixTelosEscapes, selectSparks, selectTelos, today, useStore } from '@/lib/store';
 import { filledCount, isStale, TELOS_SECTIONS, telosMarkdown, telosText } from '@/lib/telos';
 import type { TelosKey } from '@/lib/types';
 import { font, radius, type, useTheme } from '@/theme';
@@ -24,6 +24,8 @@ export function WhyCard({ children, footer }: { children?: ReactNode; footer?: R
   const sparks = useStore(useShallow(selectSparks));
   const setTelos = useStore((s) => s.setTelos);
   const n = filledCount(telos);
+  // Clean up literal "\n" an early interview draft (v1.13.0) may have saved; synced, so it happens once.
+  useEffect(() => { fixTelosEscapes(); }, [telos]);
   const share = () => Share.share({ message: telosMarkdown(telos, sparks.map((s) => s.text)) }).catch(() => {});
 
   return (
