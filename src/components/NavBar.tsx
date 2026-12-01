@@ -92,6 +92,14 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <Ionicons name="people-outline" size={18} color={t.ink2} />
             <Text style={[type.small, { color: t.ink2 }]}>People</Text>
           </Pressable>
+          <Pressable onPress={() => router.push('/money')} accessibilityRole="button" accessibilityLabel="Money"
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
+              (pressed || hovered) && { backgroundColor: t.selected },
+            ]}>
+            <Ionicons name="wallet-outline" size={18} color={t.ink2} />
+            <Text style={[type.small, { color: t.ink2 }]}>Money</Text>
+          </Pressable>
           <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Settings"
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },

@@ -63,6 +63,7 @@ export default function RootLayout() {
           <Stack.Screen name="interview" />
           <Stack.Screen name="people" />
           <Stack.Screen name="person" />
+          <Stack.Screen name="money" />
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={sheet} />
           <Stack.Screen name="capture" options={sheet} />

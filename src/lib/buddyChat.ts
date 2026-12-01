@@ -17,6 +17,10 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       areas: Object.values(s.areas), tasks: Object.values(s.tasks), goals: Object.values(s.goals), habits: Object.values(s.habits),
       journal: Object.values(s.journal), reviews: Object.values(s.reviews), entries: Object.values(s.entries),
       friction: Object.values(s.friction), sparks: Object.values(s.sparks), telos: s.telos.main, health: Object.values(s.health ?? {}), people: Object.values(s.people ?? {}),
+      money: {
+        money: s.money?.main, spends: Object.values(s.spends ?? {}), bills: Object.values(s.bills ?? {}), pots: Object.values(s.pots ?? {}),
+        wants: Object.values(s.wants ?? {}), worth: Object.values(s.worth ?? {}), journal: s.journal,
+      },
     },
     { now: new Date(), day, today: today(), includeEntries },
   );

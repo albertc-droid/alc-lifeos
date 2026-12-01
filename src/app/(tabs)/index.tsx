@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { BriefingCard } from '@/components/Briefing';
+import { MoneyCard } from '@/components/Money';
 import { ReachOutCard } from '@/components/People';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
@@ -93,6 +94,7 @@ function Morning({ d }: { d: string }) {
       <Divider />
       <OnDeck d={d} />
       <ReachOutCard d={d} />
+      <MoneyCard d={d} />
       {!wide ? <HabitPills d={d} /> : null}
       {checkIn}
       {!wide ? <WheelSection /> : null}
@@ -126,6 +128,8 @@ function Evening({ d, late }: { d: string; late: boolean }) {
       <Section label="Something bugged me" gap={6}>
         <FrictionCapture date={d} bare />
       </Section>
+
+      <MoneyCard d={d} compact />
 
       <BigThree d={tomorrow} planning />
 

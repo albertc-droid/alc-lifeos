@@ -84,6 +84,8 @@ export interface Journal extends Base {
   briefing?: { lines: string[]; at: number };
   /** Daily pop-up check-in: which parts of the day were answered or skipped (synced, so it pops up once across devices) */
   popups?: Partial<Record<'morning' | 'evening', 'done' | 'skipped'>>;
+  /** Marked as a no-spend day (Money, v1.17.0); only counts while the day has no spends */
+  noSpend?: boolean;
 }
 
 /** One per week; id is the Monday date. */
@@ -163,6 +165,79 @@ export interface Person extends Base {
   createdAt: number;
 }
 
+/** A spending category with an optional monthly budget (Money, v1.17.0). */
+export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
+/** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
+export interface MoneyAccount { id: ID; name: string; debt?: boolean }
+
+/** Money settings, one record id `main`: currency, categories with budgets, net-worth accounts, Buddy's access. */
+export interface MoneySettings extends Base {
+  /** ISO code, e.g. "USD"; missing = not chosen yet (amounts shown without a symbol) */
+  currency?: string | null;
+  categories: MoneyCategory[];
+  accounts: MoneyAccount[];
+  /** Buddy may read money totals (no notes). Missing = yes (user's pick). */
+  buddy?: boolean;
+}
+
+/** One spend (Money, v1.17.0). */
+export interface Spend extends Base {
+  amount: number;
+  categoryId: ID;
+  note?: string;
+  /** YYYY-MM-DD, local */
+  date: string;
+  createdAt: number;
+  /** Set when it came from paying a bill or buying a wait-list item */
+  billId?: ID | null;
+  wantId?: ID | null;
+}
+
+export type BillEvery = 'week' | 'month' | 'quarter' | 'year';
+
+/** A bill or subscription (Money, v1.17.0). */
+export interface Bill extends Base {
+  name: string;
+  amount: number;
+  every: BillEvery;
+  /** Next due date, YYYY-MM-DD */
+  due: string;
+  /** Day of the month it falls on (keeps 31st bills on month ends) */
+  day?: number | null;
+  categoryId?: ID | null;
+  /** Pays itself (direct debit): logged as a spend by itself on the due date */
+  auto?: boolean;
+  createdAt: number;
+}
+
+/** A savings pot (Money, v1.17.0). Saved = sum of the log. */
+export interface Pot extends Base {
+  name: string;
+  target?: number | null;
+  /** Reach the target by this month, YYYY-MM */
+  by?: string | null;
+  log: { id: ID; date: string; amount: number }[];
+  createdAt: number;
+}
+
+/** Wait list (30-day rule, Money v1.17.0): something you want to buy, parked until `until`. */
+export interface Want extends Base {
+  name: string;
+  price?: number | null;
+  addedOn: string;
+  /** Ask again on this day, YYYY-MM-DD */
+  until: string;
+  decision?: 'bought' | 'skipped' | null;
+  decidedOn?: string | null;
+  createdAt: number;
+}
+
+/** Net-worth check-in for one month; id = month (YYYY-MM). Values per account id. */
+export interface Worth extends Base {
+  month: string;
+  values: Record<ID, number>;
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -183,7 +258,13 @@ export interface Entities {
   telos: Telos;
   health: Health;
   people: Person;
+  money: MoneySettings;
+  spends: Spend;
+  bills: Bill;
+  pots: Pot;
+  wants: Want;
+  worth: Worth;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth'];
