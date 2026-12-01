@@ -13,8 +13,10 @@ const native = Platform.OS !== 'web';
  * and on release the thumb glides into the nearest stop. Tap the track or a word to glide there.
  * `labels` are the stops left to right; `value` is 1-based.
  */
-export function StepSlider({ value, onChange, labels, name }: {
+export function StepSlider({ value, onChange, labels, name, progress }: {
   value: number; onChange: (v: number) => void; labels: string[]; name: string;
+  /** Optional 0…1 position, moved frame by frame with the thumb (e.g. for the mood glow) */
+  progress?: Animated.Value;
 }) {
   const t = useTheme();
   const steps = labels.length - 1;
@@ -33,6 +35,7 @@ export function StepSlider({ value, onChange, labels, name }: {
 
   const glideTo = (stop: number) => {
     Animated.spring(x, { toValue: toPx(stop), useNativeDriver: native, speed: 16, bounciness: 3 }).start();
+    if (progress) Animated.spring(progress, { toValue: stop / Math.max(1, steps), useNativeDriver: native, speed: 16, bounciness: 3 }).start();
   };
   const pick = (stop: number) => {
     const v = stop + 1;
@@ -47,7 +50,7 @@ export function StepSlider({ value, onChange, labels, name }: {
   const laidOut = useRef(false);
   useEffect(() => {
     if (!range || dragging.current) return;
-    if (!laidOut.current) { laidOut.current = true; x.setValue(toPx(value - 1)); return; }
+    if (!laidOut.current) { laidOut.current = true; x.setValue(toPx(value - 1)); progress?.setValue((value - 1) / Math.max(1, steps)); return; }
     glideTo(value - 1);
   }, [value, range]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -62,11 +65,14 @@ export function StepSlider({ value, onChange, labels, name }: {
       Animated.timing(press, { toValue: 1, duration: 120, useNativeDriver: native }).start();
       // Ease the thumb to the finger instead of jumping.
       Animated.timing(x, { toValue: toPx(magnetic(u, steps)), duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
+      if (progress) Animated.timing(progress, { toValue: magnetic(u, steps) / Math.max(1, steps), duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: native }).start();
       pick(nearestStop(u, steps));
     },
     onPanResponderMove: (_e, g) => {
       const u = unitsAt(startX.current + g.dx);
-      x.setValue(toPx(magnetic(u, steps)));
+      const m = magnetic(u, steps);
+      x.setValue(toPx(m));
+      progress?.setValue(m / Math.max(1, steps));
       pick(nearestStop(u, steps));
     },
     onPanResponderRelease: (_e, g) => {
