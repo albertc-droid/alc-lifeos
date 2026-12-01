@@ -74,6 +74,10 @@ export interface Journal extends Base {
   win?: string;
   grateful?: string;
   notes?: string;
+  /** Feelings words from the daily pop-up check-in (FEELINGS) */
+  feelings?: string[];
+  /** Daily pop-up check-in: which parts of the day were answered or skipped (synced, so it pops up once across devices) */
+  popups?: Partial<Record<'morning' | 'evening', 'done' | 'skipped'>>;
 }
 
 /** One per week; id is the Monday date. */

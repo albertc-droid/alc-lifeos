@@ -21,7 +21,8 @@ export default function Settings() {
     <Screen eyebrow="Buddy: a LifeOS" title="Settings" back>
       <Appearance />
       <Areas />
-      <Reminders />
+      <CheckinPopup />
+        <Reminders />
       <SyncCard />
       <BuddySettings />
       <Backup />
@@ -83,6 +84,19 @@ function Areas() {
         <Btn label="Add" icon="add" onPress={add} disabled={!name.trim()} />
       </Row>
       <Muted>Tip: in quick add, “#health” or “#rel” files a task under that area.</Muted>
+    </Section>
+  );
+}
+
+function CheckinPopup() {
+  const on = useStore((s) => s.settings.checkinPopup !== false);
+  const setSettings = useStore((s) => s.setSettings);
+  return (
+    <Section label="Daily check-in card" gap={10} hint="When you open Buddy each morning and evening, a card asks how you’re feeling. On this device only.">
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Muted>Show the check-in card</Muted>
+        <Switch value={on} onValueChange={(v) => setSettings({ checkinPopup: v })} accessibilityLabel="Show the daily check-in card" />
+      </Row>
     </Section>
   );
 }
