@@ -7,6 +7,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 ## 1.11.0 (2026-12-01)
 - **The phone apps now update themselves.** New versions download quietly in the background and switch on the next time you come back to Buddy, just like the website. No more Sideloadly or APK downloads for most updates; only rare deeper changes (like a new phone feature) still need one.
 - **Settings → App updates** shows whether you're up to date, with **Check now** and, when a new version is waiting, **Restart with the new version**.
+- The updates come from Buddy's own website, so there are no new accounts or services involved.
 - To start getting these, install this version once more the usual way (Sideloadly on the iPhone, the phone link on Android).
 
 ## 1.10.0 (2026-12-01)

@@ -47,17 +47,12 @@
       "policy": "fingerprint"
     },
     "updates": {
-      "url": "https://u.expo.dev/__EXPO_PROJECT_ID__",
+      "url": "https://alc-lifeos.vercel.app/ota/unset/manifest.json",
       "requestHeaders": {
         "expo-channel-name": "production"
       },
       "checkAutomatically": "ON_LOAD",
       "fallbackToCacheTimeout": 0
-    },
-    "extra": {
-      "eas": {
-        "projectId": "__EXPO_PROJECT_ID__"
-      }
     }
   }
 }

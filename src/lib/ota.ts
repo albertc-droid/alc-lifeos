@@ -3,8 +3,8 @@ import * as Updates from 'expo-updates';
 import { create } from 'zustand';
 
 /**
- * Over-the-air updates for the phone apps (v1.11.0, Expo Update): most new versions arrive by themselves, without
- * Sideloadly or a new APK. Like the website: when the app comes back to the front it checks for a new version and
+ * Over-the-air updates for the phone apps (v1.11.0): most new versions arrive by themselves, without Sideloadly or a
+ * new APK. Served by our own website (Vercel builds them with scripts/build-ota.mjs; no Expo account or service). Like the website: when the app comes back to the front it checks for a new version and
  * downloads it quietly; the next time it comes back, it reloads into the new version (never under the user's fingers).
  * Only changes to native parts (a new phone module) still need a new install; the runtime version (fingerprint)
  * keeps those updates away from builds that can't run them.
