@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.10.0 (2026-12-01)
+- **The check-in card now glows with your mood.** A soft light drifts slowly behind "How are you feeling?" and changes colour as you move the slider: cool slate when you're feeling rough, soft sand at okay, warm ember when you're feeling great. It follows your finger as smoothly as the knob does, and swells gently on the streak card.
+- If your phone has **Reduce Motion** switched on, the light stays still (it still changes colour).
+
 ## 1.9.0 (2026-12-01)
 - **The check-in slider now moves smoothly.** The knob follows your finger, slows down as it nears each mood and speeds up between them, then glides gently into place when you let go. Tapping the bar or a word glides there too.
 - On the phones you'll feel a light tick as you pass each mood, and the knob grows a little while you hold it.

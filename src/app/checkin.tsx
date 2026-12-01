@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { BuddyFace } from '@/components/Buddy';
+import { MoodGlow } from '@/components/MoodGlow';
 import { StepSlider } from '@/components/StepSlider';
 import { Btn, Chip, Row } from '@/components/ui';
 import { dayPart, feelingsFor, streakLine, weekDots, type DayPart } from '@/lib/checkin';
@@ -35,6 +36,8 @@ export default function CheckIn() {
 
   const [step, setStep] = useState<Step>('mood');
   const [mood, setMood] = useState(j?.mood ?? 3);
+  // 0 (Rough) … 1 (Great), moved by the slider frame by frame; colours the glow behind the card.
+  const glow = useRef(new Animated.Value(((j?.mood ?? 3) - 1) / 4)).current;
   const [feelings, setFeelings] = useState<string[]>(j?.feelings ?? []);
 
   const mark = (status: 'done' | 'skipped') => ({ popups: { ...useStore.getState().journal[d]?.popups, [part]: status } });
@@ -57,6 +60,7 @@ export default function CheckIn() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.ground, paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20, paddingHorizontal: 24 }}>
+      <MoodGlow progress={glow} bloom={step === 'done'} />
       <View style={{ flex: 1, width: '100%', maxWidth: 460, alignSelf: 'center' }}>
         <Row style={{ justifyContent: 'space-between', minHeight: 44 }}>
           <Text style={[type.eyebrow, { color: t.mute }]}>{part === 'morning' ? 'Morning check-in' : 'Evening check-in'}</Text>
@@ -74,7 +78,7 @@ export default function CheckIn() {
                 <Text style={[type.body, { color: t.mute }]}>I’m feeling</Text>
                 <Text style={[type.display, { color: t.ink }]} accessibilityLiveRegion="polite">{MOODS[mood - 1]}</Text>
               </View>
-              <StepSlider value={mood} onChange={setMood} labels={MOODS} name="How are you feeling" />
+              <StepSlider value={mood} onChange={setMood} labels={MOODS} name="How are you feeling" progress={glow} />
             </View>
             <View style={{ gap: 6, alignItems: 'center' }}>
               <Wide><Btn label="Continue" onPress={saveMood} /></Wide>
