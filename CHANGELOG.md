@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.7.1 (2026-12-01)
+- **Rescore is easier to spot** on Today: it's now an outlined button with a pencil, and you can simply **tap the wheel** to rescore (a small hint under it says so).
+
 ## 1.7.0 (2026-12-01)
 - **A daily check-in card**, like Stoic's. The first time you open Buddy each morning, and again each evening, a card asks **"How are you feeling?"**: slide (or tap a word) from Rough to Great, then pick the feelings that fit, then see your streak for the week. It takes about ten seconds, fills in the mood on Today's check-in, and the finish card can take you straight to the morning journal or the evening reflection.
 - Don't feel like it? Tap **Skip** and it won't ask again until the next morning or evening. To turn it off on a device: **Settings → Daily check-in card**.

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -252,11 +252,17 @@ function HabitPills({ d }: { d: string }) {
 
 function WheelSection({ compact }: { compact?: boolean }) {
   const areas = useStore(useShallow(selectAreas));
+  const rescore = () => router.push({ pathname: '/review', params: { score: '1' } });
   return (
-    <Section label="Wheel of life" right={<Btn small kind="quiet" label="Rescore" onPress={() => router.push({ pathname: '/review', params: { score: '1' } })} />} gap={8}>
+    <Section label="Wheel of life" right={<Btn small kind="ghost" icon="create-outline" label="Rescore" a11y="Rescore your wheel of life" onPress={rescore} />} gap={8}>
       <Gaps compact={compact} />
-      <Wheel areas={areas} compact={compact} height={compact ? 210 : 260} />
+      {/* The wheel itself opens the score cards too. */}
+      <Pressable onPress={rescore} accessibilityRole="button" accessibilityLabel="Rescore your wheel of life"
+        style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <Wheel areas={areas} compact={compact} height={compact ? 210 : 260} />
+      </Pressable>
       {!compact ? <WheelLegend /> : null}
+      <T v="meta" c="faint" style={{ textAlign: 'center' }}>Tap the wheel to rescore</T>
     </Section>
   );
 }
