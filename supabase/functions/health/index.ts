@@ -112,6 +112,10 @@ Deno.serve(async (req) => {
       };
       check('sleep_samples', has('sleepMinutes')); check('sleep', has('sleepMinutes')); check('sleep_minutes', has('sleepMinutes'));
       check('steps', has('steps')); check('resting_hr', has('restingHr'));
+      // Fields sent but empty (e.g. no steps yet just after midnight, no sleep without the watch): nothing new, not an error.
+      if (typeof days === 'string' && Object.keys(unread).length && Object.keys(unread).every((k) => /^""$|^"\\"\\""$|^\[\]$|^null$/.test(unread[k]))) {
+        return reply({ ok: true, saved: [], note: 'Nothing new yet: the values were empty.' });
+      }
       if (typeof days === 'string') return reply({ error: 'bad_request', message: days, unread }, 400);
       return reply({ ok: true, saved: await save(userId, days), ...(Object.keys(unread).length ? { unread } : {}) });
     }
