@@ -11,7 +11,8 @@ import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLE
 import { ENERGY, MOODS } from './labels.ts';
 import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
-import type { Area, Entry, Friction, Goal, Habit, Journal, Review, Spark, Task, Telos } from './types.ts';
+import { healthSummary } from './health.ts';
+import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -246,6 +247,8 @@ export interface BuddyData {
   sparks: Spark[];
   /** The Why (TELOS), if written */
   telos?: Telos;
+  /** Apple Health numbers (sleep, steps, resting heart rate) per day */
+  health?: Health[];
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -276,6 +279,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   const why = telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
+
+  const hs = healthSummary(d.health ?? [], today);
+  if (hs.length) L.push('', 'HEALTH (from Apple Health; sleep is saved on the morning they woke up):', ...hs);
 
   L.push('', `LIFE AREAS (now/target out of 10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ') || 'none'}`);
   const gaps = biggestGaps(areas);

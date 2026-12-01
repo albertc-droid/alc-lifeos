@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Pressable, Share, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
-import { syncConfigured } from '@/lib/supabase';
+import { supabase, syncConfigured } from '@/lib/supabase';
+import { fmtSleep, fmtSteps } from '@/lib/health';
+import { fmtDay } from '@/lib/dates';
 import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
@@ -25,6 +27,7 @@ export default function Settings() {
       <CheckinPopup />
       <Reminders />
       <SyncCard />
+      <AppleHealth />
       <BuddySettings />
       <Backup />
       <AppUpdates />
@@ -157,6 +160,57 @@ function Reminders() {
       ) : (
         <Muted>Reminders work in the phone apps (Android and the iPhone app). The website and the home-screen web app can’t schedule them yet.</Muted>
       )}
+    </Section>
+  );
+}
+
+/**
+ * Apple Health via a Shortcut (v1.15.0): make a private key for the "health" Edge Function, shown once, and see what
+ * arrived last. The Shortcut itself is built on the iPhone (steps in programs/app.md → Apple Health).
+ */
+function AppleHealth() {
+  const t = useTheme();
+  const status = useSyncStatus((s) => s.status);
+  const latest = useStore((s) => Object.values(s.health ?? {}).filter((h) => !h.deleted).sort((a, b) => b.date.localeCompare(a.date))[0]);
+  const [key, setKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const address = `${process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''}/functions/v1/health`;
+  const signedIn = status === 'idle' || status === 'syncing' || status === 'error';
+
+  const make = async () => {
+    if (!supabase) return;
+    setBusy(true); setErr(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('health', { body: { action: 'new_key' } });
+      if (error) throw new Error('Couldn’t make a key. Are you online and signed in?');
+      setKey((data as { key?: string })?.key ?? null);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Section label="Apple Health" gap={10}
+      hint="Sleep, steps and resting heart rate, sent each morning by a Shortcut on your iPhone. Buddy uses them in your briefing, and Insights shows how sleep affects your mood.">
+      {latest ? (
+        <Muted>Last received for {fmtDay(latest.date)}: {[latest.sleepMinutes != null ? `slept ${fmtSleep(latest.sleepMinutes)}` : '', latest.steps != null ? `${fmtSteps(latest.steps)} steps` : '', latest.restingHr != null ? `resting heart ${latest.restingHr}` : ''].filter(Boolean).join(' · ')}</Muted>
+      ) : <Muted>Nothing received yet.</Muted>}
+      {!syncConfigured || !signedIn ? <Muted>Sign in above first; the Shortcut sends to your account.</Muted> : key ? (
+        <View style={{ gap: 8 }}>
+          <Muted>Your health key. It's shown only now; making a new one switches the old one off.</Muted>
+          <Text selectable style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 13, color: t.ink, backgroundColor: t.block, padding: 10, borderRadius: 8 }}>{key}</Text>
+          <Muted>Address for the Shortcut:</Muted>
+          <Text selectable style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 12, color: t.ink2, backgroundColor: t.block, padding: 10, borderRadius: 8 }}>{address}</Text>
+          <Row wrap>
+            <Btn small kind="ghost" icon="share-outline" label="Copy or send the key" onPress={() => void Share.share({ message: key }).catch(() => {})} />
+            <Btn small kind="ghost" icon="link-outline" label="Copy or send the address" onPress={() => void Share.share({ message: address }).catch(() => {})} />
+          </Row>
+        </View>
+      ) : (
+        <Row wrap>
+          <Btn kind="ghost" icon="key-outline" label={busy ? 'Making a key…' : latest ? 'Make a new health key' : 'Create my health key'} disabled={busy} onPress={() => void make()} />
+        </Row>
+      )}
+      {err ? <Muted style={{ color: t.ember }}>{err}</Muted> : null}
     </Section>
   );
 }

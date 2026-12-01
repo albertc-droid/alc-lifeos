@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.15.0 (2026-12-01)
+- **Apple Health in Buddy.** Your sleep, steps and resting heart rate can now flow into Buddy, sent by a small Shortcut on your iPhone (twice a day, by itself). Set it up under **Settings → Apple Health**.
+- Today shows "Slept 7h 12m · 9,120 steps…" in the check-in. **Insights** shows your sleep in hours and your steps for the week, and the patterns now tell you how sleep affects your mood ("Days after 7h+ sleep: mood 1.2 above your average").
+- **Buddy and the morning briefing** read your sleep and steps too.
+
 ## 1.14.1 (2026-12-01)
 - Fixed: Buddy's interview draft showed "\n" marks instead of line breaks (e.g. "Honesty\nDependability"). New drafts show proper lines, and any "\n" already saved in your Why is cleaned up automatically.
 

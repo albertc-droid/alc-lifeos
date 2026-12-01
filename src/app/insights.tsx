@@ -6,6 +6,7 @@ import { Glass } from '@/components/Glass';
 import { Empty, Muted, Row, Screen, Section, T } from '@/components/ui';
 import { addDays, dayInitial, fmtDay, weekStart } from '@/lib/dates';
 import { moodPatterns, weekInsights, type Pattern } from '@/lib/insights';
+import { fmtSleep, fmtSteps, weekHealth } from '@/lib/health';
 import { isHardFeeling, SLEEP } from '@/lib/journal';
 import { MOODS } from '@/lib/labels';
 import { selectAreas, selectEntries, useStore } from '@/lib/store';
@@ -23,7 +24,11 @@ export default function Insights() {
   const areas = useStore(useShallow(selectAreas));
   const checkIns = useMemo(() => Object.values(journalMap), [journalMap]);
   const w = useMemo(() => weekInsights(entries, checkIns, week), [entries, checkIns, week]);
-  const p = useMemo(() => moodPatterns(entries, checkIns, day), [entries, checkIns, day]);
+  const healthMap = useStore((s) => s.health);
+  const p = useMemo(() => moodPatterns(entries, checkIns, day, 30, 2, Object.values(healthMap ?? {})), [entries, checkIns, day, healthMap]);
+  const hw = useMemo(() => weekHealth(healthMap ?? {}, week), [healthMap, week]);
+  const hasHealthSleep = hw.sleep.some((x) => x != null);
+  const maxSteps = Math.max(1000, ...hw.steps.map((x) => x ?? 0));
   const isThisWeek = week === weekStart(day);
   const areaOf = (id: string) => areas.find((a) => a.id === id);
   const daysWritten = w.written.filter(Boolean).length;
@@ -91,8 +96,20 @@ export default function Insights() {
         }) : <Empty text="Tap what today is about at the start of the morning guide." />}
       </Section>
 
-      <Section label="Sleep" gap={10}>
-        {w.sleep.some(Boolean) ? (
+      <Section label="Sleep" gap={10} hint={hasHealthSleep ? 'Hours asleep, from Apple Health.' : undefined}>
+        {hasHealthSleep ? (
+          <Row style={{ justifyContent: 'space-between' }}>
+            {hw.days.map((d, i) => (
+              <View key={d} style={{ alignItems: 'center', gap: 6, width: 44 }} accessibilityLabel={`${d}: ${hw.sleep[i] != null ? fmtSleep(hw.sleep[i]) : 'no data'}`}>
+                <T v="meta" c="mute">{dayInitial(d)}</T>
+                <View style={{ width: 8, height: 48, borderRadius: 4, backgroundColor: t.lineSoft, justifyContent: 'flex-end', overflow: 'hidden' }}>
+                  <View style={{ height: `${Math.min(1, (hw.sleep[i] ?? 0) / 600) * 100}%`, backgroundColor: (hw.sleep[i] ?? 0) >= 420 ? t.ink : t.ember }} />
+                </View>
+                <T v="meta" c={hw.sleep[i] != null ? 'ink2' : 'faint'} numberOfLines={1}>{hw.sleep[i] != null ? `${(hw.sleep[i]! / 60).toFixed(1)}h` : '—'}</T>
+              </View>
+            ))}
+          </Row>
+        ) : w.sleep.some(Boolean) ? (
           <Row style={{ justifyContent: 'space-between' }}>
             {w.days.map((d, i) => (
               <View key={d} style={{ alignItems: 'center', gap: 6, width: 44 }}>
@@ -104,8 +121,24 @@ export default function Insights() {
               </View>
             ))}
           </Row>
-        ) : <Empty text="Tap how you slept at the start of the morning guide." />}
+        ) : <Empty text="Connect Apple Health in Settings, or tap how you slept at the start of the morning guide." />}
       </Section>
+
+      {hw.steps.some((x) => x != null) ? (
+        <Section label="Steps" gap={10} hint="From Apple Health.">
+          <Row style={{ justifyContent: 'space-between' }}>
+            {hw.days.map((d, i) => (
+              <View key={d} style={{ alignItems: 'center', gap: 6, width: 44 }} accessibilityLabel={`${d}: ${hw.steps[i] != null ? `${fmtSteps(hw.steps[i])} steps` : 'no data'}`}>
+                <T v="meta" c="mute">{dayInitial(d)}</T>
+                <View style={{ width: 8, height: 48, borderRadius: 4, backgroundColor: t.lineSoft, justifyContent: 'flex-end', overflow: 'hidden' }}>
+                  <View style={{ height: `${((hw.steps[i] ?? 0) / maxSteps) * 100}%`, backgroundColor: t.ink }} />
+                </View>
+                <T v="meta" c={hw.steps[i] != null ? 'ink2' : 'faint'} numberOfLines={1}>{hw.steps[i] != null ? `${(hw.steps[i]! / 1000).toFixed(1)}k` : '—'}</T>
+              </View>
+            ))}
+          </Row>
+        </Section>
+      ) : null}
 
       {!wide ? patterns : null}
     </Screen>
