@@ -23,3 +23,9 @@ test('telos: summary lines for Buddy and the coach', () => {
   assert.deepEqual(telosSummary(t, ['mission', 'problems', 'strategies']), ['Mission: Build a calm, healthy life.', 'Problems to solve: Stress at work Too little sleep']);
   assert.deepEqual(telosSummary(undefined, ['mission']), []);
 });
+
+test('telos: literal \\n from AI replies becomes real line breaks', async () => {
+  const { unescapeText } = await import('../src/lib/telos.ts');
+  assert.equal(unescapeText('Bad habits\\nProcrastination\\r\\nOverthinking'), 'Bad habits\nProcrastination\nOverthinking');
+  assert.equal(unescapeText('No escapes here'), 'No escapes here');
+});

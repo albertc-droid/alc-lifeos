@@ -14,6 +14,7 @@ export const BRIEFING_SYSTEM = [
 /** The three lines from the model's reply: bullets, numbers, labels and thinking tags removed. Null if unusable. */
 export function parseBriefing(text: string): string[] | null {
   const lines = text
+    .replace(/\\n/g, '\n')
     .replace(/<think>[\s\S]*?<\/think>/g, '')
     .split('\n')
     .map((l) => l.replace(/\*\*/g, '').trim()

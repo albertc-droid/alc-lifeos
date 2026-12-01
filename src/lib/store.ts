@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd } from './quickAdd.ts';
 import { parseFriction, parseSpark } from './why.ts';
-import { TELOS_ID, telosPatch } from './telos.ts';
+import { TELOS_ID, TELOS_SECTIONS, telosPatch, unescapeText } from './telos.ts';
 import type { Area, Coll, Entities, Friction, Goal, Habit, ID, Journal, Review, Spark, Task, TelosKey } from './types.ts';
 import { COLLECTIONS } from './types.ts';
 
@@ -247,3 +247,13 @@ export function filterTasks(list: Task[], f: TaskFilter, d = today()): Task[] {
 
 export type { State as LifeState };
 export type { Goal, Habit };
+
+/** Turn literal "\\n" an early interview draft (v1.13.0) saved into real line breaks. Runs at start and on the Why card. */
+export function fixTelosEscapes() {
+  const t = useStore.getState().telos[TELOS_ID];
+  if (!t || t.deleted) return;
+  for (const s of TELOS_SECTIONS) {
+    const v = t[s.key];
+    if (v && /\\[nrt]/.test(v)) useStore.getState().setTelos(s.key, unescapeText(v));
+  }
+}

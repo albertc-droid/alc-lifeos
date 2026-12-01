@@ -17,7 +17,7 @@ import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
-import { useStore } from '@/lib/store';
+import { fixTelosEscapes, useStore } from '@/lib/store';
 import { startSync } from '@/lib/sync';
 import { type, useTheme } from '@/theme';
 
@@ -37,6 +37,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!hydrated) return;
+    fixTelosEscapes();
     return startSync();
   }, [hydrated]);
 

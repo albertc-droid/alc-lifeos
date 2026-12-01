@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.14.1 (2026-12-01)
+- Fixed: Buddy's interview draft showed "\n" marks instead of line breaks (e.g. "Honesty\nDependability"). New drafts show proper lines, and any "\n" already saved in your Why is cleaned up automatically.
+
 ## 1.14.0 (2026-12-01)
 - **Buddy's morning briefing.** Each morning, the first time you open Buddy, a card at the top of Today gives you three short lines: the one thing that matters most today, a pattern Buddy noticed in your data (habits, mood, sleep, what bugged you), and an encouraging line tied to your Why.
 - It's written once a day and shows on all your devices, so it costs one Buddy message a day. **New take** writes a fresh one; **Talk it through** opens the chat.
