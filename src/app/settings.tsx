@@ -9,6 +9,7 @@ import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sy
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
+import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/lib/ota';
 import { APP_VERSION } from '@/lib/version';
 import { LOCAL_DEFAULT_URL, listLocalModels } from '@/lib/ai';
 import { useBuddy, type Provider } from '@/lib/buddyStore';
@@ -22,10 +23,11 @@ export default function Settings() {
       <Appearance />
       <Areas />
       <CheckinPopup />
-        <Reminders />
+      <Reminders />
       <SyncCard />
       <BuddySettings />
       <Backup />
+      <AppUpdates />
       <Muted>Buddy: a LifeOS v{APP_VERSION}</Muted>
     </Screen>
   );
@@ -84,6 +86,28 @@ function Areas() {
         <Btn label="Add" icon="add" onPress={add} disabled={!name.trim()} />
       </Row>
       <Muted>Tip: in quick add, “#health” or “#rel” files a task under that area.</Muted>
+    </Section>
+  );
+}
+
+/** Phone apps only: new versions arrive by themselves (Expo Update); this shows where things stand and lets you check now. */
+function AppUpdates() {
+  const { status, checkedAt } = useOta();
+  if (!otaSupported) return null;
+  const line = status === 'checking' ? 'Checking for a new version…'
+    : status === 'downloading' ? 'Downloading a new version…'
+    : status === 'ready' ? 'A new version is ready. It loads the next time you come back to Buddy, or now:'
+    : status === 'error' ? 'Couldn’t check just now. It will try again next time you open Buddy.'
+    : status === 'current' ? `Up to date${checkedAt ? ` (checked ${new Date(checkedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })})` : ''}.`
+    : 'New versions arrive by themselves.';
+  return (
+    <Section label="App updates" gap={10} hint={otaLabel() ?? undefined}>
+      <Muted>{line}</Muted>
+      <Row>
+        {status === 'ready'
+          ? <Btn small icon="refresh" label="Restart with the new version" onPress={() => void applyUpdate()} />
+          : <Btn small kind="ghost" icon="cloud-download-outline" label="Check now" disabled={status === 'checking' || status === 'downloading'} onPress={() => void checkForUpdate()} />}
+      </Row>
     </Section>
   );
 }

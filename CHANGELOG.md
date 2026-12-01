@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.11.0 (2026-12-01)
+- **The phone apps now update themselves.** New versions download quietly in the background and switch on the next time you come back to Buddy, just like the website. No more Sideloadly or APK downloads for most updates; only rare deeper changes (like a new phone feature) still need one.
+- **Settings → App updates** shows whether you're up to date, with **Check now** and, when a new version is waiting, **Restart with the new version**.
+- To start getting these, install this version once more the usual way (Sideloadly on the iPhone, the phone link on Android).
+
 ## 1.10.0 (2026-12-01)
 - **The check-in card now glows with your mood.** A soft light drifts slowly behind "How are you feeling?" and changes colour as you move the slider: cool slate when you're feeling rough, soft sand at okay, warm ember when you're feeling great. It follows your finger as smoothly as the knob does, and swells gently on the streak card.
 - If your phone has **Reduce Motion** switched on, the light stays still (it still changes colour).

@@ -1,0 +1,71 @@
+# Publishes an over-the-air update (Expo Update) for the iPhone and Android apps on every app change merged to main,
+# so most new versions reach the phones without Sideloadly or a new APK. Free Expo plan; no Expo build service used.
+#
+# The phone apps check channel "production" on launch and whenever they come back to the front (src/lib/ota.ts).
+# runtimeVersion uses the "fingerprint" policy: when native parts change (a new phone module), the update gets a new
+# runtime version, so already-installed apps ignore it and keep working until the new build is installed.
+#
+# Needs repository secrets: EXPO_TOKEN (expo.dev → Account settings → Access tokens) and the same two Supabase
+# values as the build workflows (EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_KEY).
+# Details: docs/programs/app.md → "Install on phones".
+name: Phone update (over the air)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ota-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_KEY }}
+    steps:
+      - name: Check the secrets
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Add the repository secret EXPO_TOKEN (expo.dev → Account settings → Access tokens), then press 'Run workflow' on the Actions tab."
+            exit 1
+          fi
+          if [ -z "$EXPO_PUBLIC_SUPABASE_URL" ] || [ -z "$EXPO_PUBLIC_SUPABASE_KEY" ]; then
+            echo "::error::The Supabase secrets are missing; an update without them would break sync on the phones."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Make sure the update channel exists
+        run: npx --yes eas-cli@latest channel:create production --non-interactive || echo "Channel already there."
+
+      - name: Bundle the app for the phones
+        run: npx expo export --platform ios --platform android --output-dir dist-ota --clear
+
+      - name: Check the sync settings are inside the bundle
+        run: |
+          host=$(node -p "new URL(process.env.EXPO_PUBLIC_SUPABASE_URL).host")
+          if ! grep -rqs "$host" dist-ota/_expo/static/js; then
+            echo "::error::The bundle doesn't contain the Supabase address; refusing to publish an update that can't sync."
+            exit 1
+          fi
+
+      - name: Publish the update
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          npx --yes eas-cli@latest update --channel production --environment production \
+            --skip-bundler --input-dir dist-ota \
+            --message "v${VERSION} (${GITHUB_SHA::7})" --non-interactive
