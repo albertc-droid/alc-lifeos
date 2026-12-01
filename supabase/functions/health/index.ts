@@ -102,8 +102,18 @@ Deno.serve(async (req) => {
       const tz = Number((body as Record<string, unknown>)?.tz_offset_hours ?? 7);
       const local = new Date(Date.now() + (Number.isFinite(tz) ? tz : 7) * 3_600_000).toISOString().slice(0, 10);
       const days = parsePayload(body, local);
-      if (typeof days === 'string') return fail(400, 'bad_request', days);
-      return reply({ ok: true, saved: await save(userId, days) });
+      // Fields that came but couldn't be read, echoed back (shortened) so a Shortcut can be fixed from its result.
+      const b = (body ?? {}) as Record<string, unknown>;
+      const got = typeof days === 'string' ? [] : days;
+      const unread: Record<string, string> = {};
+      const has = (k: keyof HealthDay) => got.some((d) => d[k] != null);
+      const check = (field: string, ok: boolean) => {
+        if (b[field] != null && !ok) unread[field] = JSON.stringify(b[field]).slice(0, 300);
+      };
+      check('sleep_samples', has('sleepMinutes')); check('sleep', has('sleepMinutes')); check('sleep_minutes', has('sleepMinutes'));
+      check('steps', has('steps')); check('resting_hr', has('restingHr'));
+      if (typeof days === 'string') return reply({ error: 'bad_request', message: days, unread }, 400);
+      return reply({ ok: true, saved: await save(userId, days), ...(Object.keys(unread).length ? { unread } : {}) });
     }
     const userId = await userFromLogin(req);
     if (!userId) return fail(401, 'signed_out', 'Sign in to Buddy first.');
