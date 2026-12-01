@@ -30,6 +30,7 @@ export function weekInsights(entries: Entry[], checkIns: Journal[], monday: stri
   const ci = new Map(checkIns.filter((j) => !j.deleted).map((j) => [j.date, j]));
   const feelings = new Map<string, number>();
   const focus = new Map<string, number>();
+  for (const j of ci.values()) if (days.includes(j.date)) j.feelings?.forEach((f) => bump(feelings, f));
   for (const e of inWeek) {
     e.feelings?.forEach((f) => bump(feelings, f));
     e.focus?.forEach((a) => bump(focus, a));
@@ -56,6 +57,12 @@ export function moodPatterns(entries: Entry[], checkIns: Journal[], today: strin
   const from = addDays(today, -(window - 1));
   const mood = new Map(checkIns.filter((j) => !j.deleted && j.mood && j.date >= from && j.date <= today).map((j) => [j.date, j.mood!]));
   const tagsByDay = new Map<string, Map<string, Omit<Pattern, 'delta' | 'days'>>>();
+  for (const j of checkIns) {
+    if (j.deleted || !mood.has(j.date) || !j.feelings?.length) continue;
+    const t = tagsByDay.get(j.date) ?? new Map();
+    j.feelings.forEach((f) => t.set(`feeling:${f}`, { label: f, kind: 'feeling', key: f }));
+    tagsByDay.set(j.date, t);
+  }
   for (const e of entries) {
     if (e.deleted || !mood.has(e.date)) continue;
     const t = tagsByDay.get(e.date) ?? new Map();

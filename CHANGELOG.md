@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.7.0 (2026-12-01)
+- **A daily check-in card**, like Stoic's. The first time you open Buddy each morning, and again each evening, a card asks **"How are you feeling?"**: slide (or tap a word) from Rough to Great, then pick the feelings that fit, then see your streak for the week. It takes about ten seconds, fills in the mood on Today's check-in, and the finish card can take you straight to the morning journal or the evening reflection.
+- Don't feel like it? Tap **Skip** and it won't ask again until the next morning or evening. To turn it off on a device: **Settings → Daily check-in card**.
+- Answer it on one device and the others won't ask again (once they've synced).
+- The feelings you pick now show up in **Insights** too.
+- iPhone app: install the new Buddy.ipa with Sideloadly to get it (same as last time). Android and the website update as usual.
+
 ## 1.6.0 (2026-12-01)
 - **Scoring your Wheel of life is now a set of cards**, one life area at a time, like the morning and evening journal guides. Tap a number from 1 to 10 for how it feels right now, then for where you want it, and swipe on with **Next**. The wheel above changes as you tap.
 - **Rescore** on Today now opens the cards straight away. On the weekly review, tap **Rescore, one area at a time**, or tap a single area to change just that one.

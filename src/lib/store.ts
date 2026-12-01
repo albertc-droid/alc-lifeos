@@ -25,6 +25,8 @@ export interface Settings {
   appearance?: 'system' | 'light' | 'dark';
   /** Evening mode starts at this hour (null = off). Missing on older installs = 18. */
   eveningFrom?: number | null;
+  /** Daily pop-up check-in on opening the app (morning and evening). Missing = on. */
+  checkinPopup?: boolean;
 }
 
 interface State extends Tables {
