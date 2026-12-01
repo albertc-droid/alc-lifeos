@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.5.0 (2026-12-01)
+- **A real iPhone app.** Buddy can now be installed on the iPhone as a proper app, not just the home-screen website: real Liquid Glass on the tab bar and buttons, and the **daily reminder** works on the iPhone too (**Settings → Daily check-in reminder**).
+- It's free: GitHub builds it on its Mac computers, and your Mac signs it with a free Apple ID through AltStore, which also renews it by itself every few days while the Mac and iPhone share the same Wi-Fi.
+- The new app has its own storage: sign in once under **Settings** and your data syncs back. The home-screen website keeps working as a backup in Safari.
+- Android: nothing changes. Same phone link, same app.
+
 ## 1.4.3 (2026-12-01)
 - **Home screens say just "Buddy" again** (iPhone, Android and the installed web app), because the long name got cut off under the icon. The full name "Buddy: a LifeOS" stays in Settings, the desktop sidebar and the browser tab.
 - To see it: Android updates by installing the new build over the old one. On the iPhone, remove the home-screen app and add it again from Safari (**Share → Add to Home Screen**), then sign in again; your data syncs back.
