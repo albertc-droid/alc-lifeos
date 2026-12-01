@@ -240,13 +240,13 @@ export function Chip({ label, active, onPress, color, count, accessibilityRole =
       accessibilityLabel={count !== undefined ? `${label}, ${count}` : label}
       aria-checked={accessibilityRole === 'checkbox' ? !!active : undefined}
       aria-selected={accessibilityRole === 'checkbox' ? undefined : !!active}
-      style={({ pressed }) => [s.chip, {
+      style={({ pressed }) => [s.chip, { maxWidth: '100%' }, {
         borderColor: active ? t.ink : t.field,
         backgroundColor: active ? t.ink : pressed ? t.selected : t.ground,
       }]}
     >
       {color ? <View style={[s.dot, { backgroundColor: color }]} /> : null}
-      <Text style={[type.smallMedium, { color: active ? t.onInk : t.ink }]}>{label}</Text>
+      <Text style={[type.smallMedium, { color: active ? t.onInk : t.ink, flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
       {count !== undefined ? <Text style={[type.small, { color: active ? t.onInk : t.mute, opacity: active ? 0.75 : 1 }]}>{count}</Text> : null}
     </Pressable>
   );

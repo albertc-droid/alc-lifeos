@@ -1,20 +1,22 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
 import {
-  Btn, Callout, Check, Chip, Divider, Empty, Field, GlassIconButton, Muted, Row, Scale, Screen, Section, T, TaskRow, Toggle,
+  Btn, Callout, Check, Chip, Divider, Empty, Field, GlassIconButton, Muted, RemoveX, Row, Scale, Screen, Section, T, TaskRow, Toggle,
 } from '@/components/ui';
 import { Wheel, WheelLegend } from '@/components/Wheel';
+import { big3DoneCount, big3TaskIds, matchSource, resolveBig3 } from '@/lib/bigThree';
 import { useClock } from '@/lib/clock';
 import { addDays, fmtLong, greeting } from '@/lib/dates';
 import { EVENING_ENDS, EVENING_QUESTION } from '@/lib/evening';
 import { ENERGY, MOODS } from '@/lib/labels';
 import { streak } from '@/lib/stats';
 import { filterTasks, selectAreas, selectGoals, selectHabits, selectSparks, selectTasks, today, useStore } from '@/lib/store';
-import type { Journal } from '@/lib/types';
+import type { BigThree as BigThreeSlot, Journal } from '@/lib/types';
 import { parseFriction, pickSpark } from '@/lib/why';
 import { useEvening, useTheme, useWide } from '@/theme';
 
@@ -36,7 +38,9 @@ function useDay(d: string) {
   const due = filterTasks(tasks, 'today', d);
   const doneToday = tasks.filter((x) => x.done && x.doneAt === d);
   const habitsDone = habits.filter((h) => h.log[d]).length;
-  const big3Done = j.big3.filter((b) => b.title && b.done).length;
+  const tasksMap = useStore((s) => s.tasks);
+  const habitsMap = useStore((s) => s.habits);
+  const big3Done = big3DoneCount(resolveBig3(j.big3, tasksMap, habitsMap, d));
   const sub = [
     `${doneToday.length} of ${due.length + doneToday.length} tasks`,
     habits.length ? `${habitsDone}/${habits.length} habits` : null,
@@ -80,7 +84,7 @@ function Morning({ d }: { d: string }) {
       ) : undefined}
     >
       <SparkCallout date={d} />
-      <BigThree d={d} j={j} />
+      <BigThree d={d} />
       <Divider />
       <OnDeck d={d} />
       {!wide ? <HabitPills d={d} /> : null}
@@ -117,7 +121,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
         <FrictionCapture date={d} bare />
       </Section>
 
-      <TomorrowBigThree d={tomorrow} />
+      <BigThree d={tomorrow} planning />
 
       <Toggle label="Today’s list" meta={due.length ? `${due.length} still open` : 'all clear'} open={showList} onToggle={() => setShowList((v) => !v)}>
         <View style={{ gap: 24, paddingTop: 4 }}>
@@ -154,44 +158,125 @@ function EveningQuestion({ d, j }: { d: string; j: Journal }) {
   );
 }
 
-function BigThree({ d, j }: { d: string; j: Journal }) {
+/**
+ * Big three: today's three most important things, each a link to a real task or habit (v1.8.0), so nothing is listed
+ * or ticked twice: ticking a slot ticks the task or habit, and linked tasks leave On deck. An empty slot opens a picker:
+ * type something new (it becomes a task for that day) or pick from On deck and your habits. `planning` = tomorrow's,
+ * set in the evening (no ticks).
+ */
+function BigThree({ d, planning }: { d: string; planning?: boolean }) {
   const t = useTheme();
-  const patchJournal = useStore((s) => s.patchJournal);
-  const setBig3 = (i: number, changes: Partial<{ title: string; done: boolean }>) =>
-    patchJournal(d, { big3: j.big3.map((b, k) => (k === i ? { ...b, ...changes } : b)) });
+  const journal = useStore((s) => s.journal[d]);
+  const j = journal ?? useStore.getState().journalFor(d);
+  const tasksMap = useStore((s) => s.tasks);
+  const habitsMap = useStore((s) => s.habits);
+  const areas = useStore(useShallow(selectAreas));
+  const { patchJournal, toggleTask, toggleHabit } = useStore.getState();
+  const [picking, setPicking] = useState<number | null>(null);
+  const view = resolveBig3(j.big3, tasksMap, habitsMap, d);
+  const setSlot = (i: number, slot: BigThreeSlot) =>
+    patchJournal(d, { big3: useStore.getState().journalFor(d).big3.map((b, k) => (k === i ? slot : b)) });
+  const clear = (i: number) => setSlot(i, { title: '', done: false, ref: null });
+  const link = (i: number, kind: 'task' | 'habit', id: string, title: string) => { setSlot(i, { title, done: false, ref: { kind, id } }); setPicking(null); };
+
   return (
-    <Section label="Big three" meta="If only these happen, today was a win.">
-      {j.big3.map((b, i) => (
-        <Row key={i} style={{ gap: 0 }}>
-          <Check done={b.done} onPress={() => setBig3(i, { done: !b.done })} label={`Big three item ${i + 1} done`} />
-          <View style={{ flex: 1 }}>
-            <Field look="bare" value={b.title} onChangeText={(v) => setBig3(i, { title: v })} placeholder={BIG3_HINTS[i]}
-              accessibilityLabel={`Big three item ${i + 1}`}
-              style={b.done ? { color: t.faint, textDecorationLine: 'line-through' } : undefined} />
+    <Section label={planning ? 'Tomorrow’s big three' : 'Big three'}
+      meta={planning ? 'Decide tonight, start fast tomorrow.' : 'If only these happen, today was a win.'}>
+      {view.map((v) => {
+        const i = v.i;
+        if (v.kind === 'empty') {
+          return (
+            <View key={i}>
+              <Pressable onPress={() => setPicking(picking === i ? null : i)} accessibilityRole="button"
+                accessibilityLabel={`${planning ? 'Tomorrow’s big three' : 'Big three'} item ${i + 1}: choose`} aria-expanded={picking === i}
+                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 14, paddingLeft: 13, backgroundColor: pressed ? t.selected : 'transparent', borderRadius: 8 })}>
+                <Ionicons name={picking === i ? 'close' : 'add'} size={18} color={t.faint} />
+                <T v="body" c="faint" style={{ flex: 1 }} numberOfLines={1}>{BIG3_HINTS[i]}</T>
+              </Pressable>
+              {picking === i ? <Big3Picker d={d} j={j} planning={planning} onPick={(kind, id, title) => link(i, kind, id, title)} onClose={() => setPicking(null)} /> : null}
+            </View>
+          );
+        }
+        const task = v.kind === 'task' ? tasksMap[v.id!] : undefined;
+        const habit = v.kind === 'habit' ? habitsMap[v.id!] : undefined;
+        const meta = task ? ['Task', areas.find((a) => a.id === task.areaId)?.name].filter(Boolean).join(' · ')
+          : habit ? ['Habit', streak(habit.log, d) > 1 ? `${streak(habit.log, d)}-day streak` : null].filter(Boolean).join(' · ')
+          : null;
+        const toggle = () => {
+          if (task) toggleTask(task.id);
+          else if (habit) toggleHabit(habit.id, d);
+          else setSlot(i, { ...j.big3[i], done: !v.done });
+        };
+        const suggestion = v.kind === 'text'
+          ? matchSource(v.title, Object.values(tasksMap), Object.values(habitsMap)) : null;
+        const sugName = suggestion ? (suggestion.kind === 'habit' ? habitsMap[suggestion.id]?.name : tasksMap[suggestion.id]?.title) : null;
+        return (
+          <View key={i}>
+            <Row style={{ gap: 0, minHeight: 52 }}>
+              {planning ? <View style={{ width: 44, alignItems: 'center' }}><View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: t.box }} /></View>
+                : <Check done={v.done} onPress={toggle} label={`${v.title} done`} />}
+              <View style={{ flex: 1, paddingVertical: 6 }}>
+                {v.kind === 'text' ? (
+                  <Field look="bare" value={v.title} onChangeText={(x) => setSlot(i, { ...j.big3[i], title: x })} accessibilityLabel={`Big three item ${i + 1}`}
+                    style={v.done ? { color: t.faint, textDecorationLine: 'line-through' } : undefined} />
+                ) : (
+                  <Pressable onPress={task ? () => router.push({ pathname: '/task', params: { id: task.id } }) : undefined} disabled={!task}
+                    accessibilityRole={task ? 'button' : undefined} accessibilityLabel={task ? `Open task: ${v.title}` : undefined}>
+                    <T v="body" style={v.done ? { color: t.faint, textDecorationLine: 'line-through' } : undefined}>{v.title}</T>
+                    {meta ? <T v="meta" c="mute">{meta}</T> : null}
+                  </Pressable>
+                )}
+              </View>
+              <RemoveX label={`Take “${v.title}” out of the big three`} onPress={() => clear(i)} />
+            </Row>
+            {suggestion && sugName ? (
+              <View style={{ alignItems: 'flex-start', marginLeft: 38, marginTop: -6 }}>
+                <Btn small kind="quiet" icon="link-outline" label={`Link to ${suggestion.kind} “${sugName}”`}
+                  onPress={() => link(i, suggestion.kind, suggestion.id, sugName)} />
+              </View>
+            ) : null}
           </View>
-        </Row>
-      ))}
+        );
+      })}
     </Section>
   );
 }
 
-function TomorrowBigThree({ d }: { d: string }) {
-  const t = useTheme();
-  const journal = useStore((s) => s.journal[d]);
-  const patchJournal = useStore((s) => s.patchJournal);
-  const j = journal ?? useStore.getState().journalFor(d);
+/** The picker under an empty big-three slot: type a new one (becomes a task for that day) or pick a task or habit. */
+function Big3Picker({ d, j, planning, onPick, onClose }: {
+  d: string; j: Journal; planning?: boolean; onPick: (kind: 'task' | 'habit', id: string, title: string) => void; onClose: () => void;
+}) {
+  const tasks = useStore(useShallow(selectTasks));
+  const habits = useStore(useShallow(selectHabits));
+  const [text, setText] = useState('');
+  const taken = new Set(j.big3.filter((b) => b.ref).map((b) => b.ref!.id));
+  const due = filterTasks(tasks, 'today', d).filter((x) => !taken.has(x.id));
+  const later = planning ? [] : filterTasks(tasks, 'inbox', d).filter((x) => !taken.has(x.id));
+  const pickTasks = [...due, ...later].slice(0, 8);
+  const pickHabits = habits.filter((h) => !taken.has(h.id));
+  const add = () => {
+    const task = useStore.getState().quickAdd(text, { due: d });
+    if (task) onPick('task', task.id, task.title);
+  };
   return (
-    <Section label="Tomorrow’s big three" meta="Decide tonight, start fast tomorrow.">
-      {j.big3.map((b, i) => (
-        <Row key={i} style={{ gap: 14 }}>
-          <View style={{ width: 18, height: 18, borderRadius: 4, borderWidth: 1.5, borderColor: t.box }} />
-          <View style={{ flex: 1 }}>
-            <Field look="bare" value={b.title} placeholder={BIG3_HINTS[i]} accessibilityLabel={`Tomorrow’s big three item ${i + 1}`}
-              onChangeText={(v) => patchJournal(d, { big3: j.big3.map((x, k) => (k === i ? { ...x, title: v } : x)) })} />
-          </View>
-        </Row>
-      ))}
-    </Section>
+    <View style={{ gap: 10, paddingLeft: 13, paddingBottom: 12 }}>
+      <Field autoFocus value={text} onChangeText={setText} placeholder="Type a new one, or pick below" returnKeyType="done"
+        onSubmitEditing={add} accessibilityLabel="New big three item" />
+      {text.trim() ? <View style={{ alignItems: 'flex-start' }}><Btn small icon="add" label={`Add “${text.trim()}”`} onPress={add} /></View> : null}
+      {pickTasks.length ? (
+        <View style={{ gap: 6 }}>
+          <T v="meta" c="mute">{planning ? 'Tasks due by then' : 'From your tasks'}</T>
+          <Row wrap style={{ gap: 6 }}>{pickTasks.map((x) => <Chip key={x.id} label={x.title} onPress={() => onPick('task', x.id, x.title)} />)}</Row>
+        </View>
+      ) : null}
+      {pickHabits.length ? (
+        <View style={{ gap: 6 }}>
+          <T v="meta" c="mute">Habits</T>
+          <Row wrap style={{ gap: 6 }}>{pickHabits.map((h) => <Chip key={h.id} label={h.name} onPress={() => onPick('habit', h.id, h.name)} />)}</Row>
+        </View>
+      ) : null}
+      <View style={{ alignItems: 'flex-start' }}><Btn small kind="quiet" label="Cancel" onPress={onClose} /></View>
+    </View>
   );
 }
 
@@ -200,8 +285,10 @@ function OnDeck({ d }: { d: string }) {
   const goals = useStore(useShallow(selectGoals));
   const tasks = useStore(useShallow(selectTasks));
   const { toggleTask, patch } = useStore.getState();
-  const due = filterTasks(tasks, 'today', d);
-  const doneToday = tasks.filter((x) => x.done && x.doneAt === d);
+  // Tasks in the big three are shown up there, not twice.
+  const inBig3 = big3TaskIds(useStore((s) => s.journal[d]?.big3) ?? []);
+  const due = filterTasks(tasks, 'today', d).filter((x) => !inBig3.has(x.id));
+  const doneToday = tasks.filter((x) => x.done && x.doneAt === d && !inBig3.has(x.id));
   const inbox = filterTasks(tasks, 'inbox', d).slice(0, 3);
   const areaOf = (id?: string | null) => areas.find((a) => a.id === id);
   const goalOf = (id?: string | null) => goals.find((g) => g.id === id);

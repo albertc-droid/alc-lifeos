@@ -61,8 +61,12 @@ export interface Habit extends Base {
 }
 
 export interface BigThree {
+  /** The linked item's title when it was picked (kept so history survives a deleted task), or old free text */
   title: string;
+  /** Free-text slots only; linked slots take their tick from the task or habit */
   done: boolean;
+  /** Since v1.8.0 a slot points at a real task or habit */
+  ref?: { kind: 'task' | 'habit'; id: ID } | null;
 }
 
 /** One per day; id is the date. */

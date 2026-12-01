@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { askAI } from './ai';
 import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
 import { useBuddy } from './buddyStore';
+import { matchSource } from './bigThree';
 import { addDays } from './dates';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
 
@@ -122,9 +123,16 @@ export function applyAction(a: BuddyAction, day: string): void {
       return;
     case 'set_big_three': {
       const date = a.day === 'tomorrow' ? addDays(day, 1) : day;
-      const cur = s.journalFor(date).big3;
-      // Keep the tick on an item that stays the same.
-      const big3 = [0, 1, 2].map((i) => (a.items[i] ? { title: a.items[i], done: cur.some((c) => c.title === a.items[i] && c.done) } : { title: '', done: false }));
+      // Each item links to the task or habit it names; anything new becomes a task for that day (v1.8.0).
+      const big3 = [0, 1, 2].map((i) => {
+        const title = a.items[i];
+        if (!title) return { title: '', done: false, ref: null };
+        const st = useStore.getState();
+        const ref = matchSource(title, selectTasks(st), selectHabits(st));
+        if (ref) return { title, done: false, ref };
+        const task = st.quickAdd(title, { due: date });
+        return task ? { title: task.title, done: false, ref: { kind: 'task' as const, id: task.id } } : { title, done: false, ref: null };
+      });
       s.patchJournal(date, { big3 });
       return;
     }
