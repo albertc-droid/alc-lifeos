@@ -213,6 +213,18 @@ function SyncCard() {
   );
 }
 
+/** Buddy's morning briefing on Today: on by default; this device only. */
+function BriefingSwitch() {
+  const on = useStore((s) => s.settings.briefingOn !== false);
+  const setSettings = useStore((s) => s.setSettings);
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Muted>Morning briefing on Today</Muted>
+      <Switch value={on} onValueChange={(v) => setSettings({ briefingOn: v })} accessibilityLabel="Morning briefing on Today" />
+    </Row>
+  );
+}
+
 function BuddySettings() {
   const t = useTheme();
   const provider = useBuddy((s) => s.provider);
@@ -236,6 +248,7 @@ function BuddySettings() {
     <Section label="Buddy" gap={10} hint="Which AI Buddy (and the weekly coach) use on this device.">
       <Segmented<Provider> label="Buddy's AI" value={provider} onChange={(v) => set({ provider: v })}
         options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
+      <BriefingSwitch />
       {provider === 'claude' ? (
         <Muted>Claude Sonnet 5.5, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in. Each message costs a few cents.</Muted>
       ) : (

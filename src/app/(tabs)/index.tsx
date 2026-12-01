@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { BriefingCard } from '@/components/Briefing';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
 import {
@@ -83,6 +84,7 @@ function Morning({ d }: { d: string }) {
         </>
       ) : undefined}
     >
+      <BriefingCard d={d} />
       <SparkCallout date={d} />
       <BigThree d={d} />
       <Divider />

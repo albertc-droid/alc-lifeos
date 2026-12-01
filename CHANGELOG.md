@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.14.0 (2026-12-01)
+- **Buddy's morning briefing.** Each morning, the first time you open Buddy, a card at the top of Today gives you three short lines: the one thing that matters most today, a pattern Buddy noticed in your data (habits, mood, sleep, what bugged you), and an encouraging line tied to your Why.
+- It's written once a day and shows on all your devices, so it costs one Buddy message a day. **New take** writes a fresh one; **Talk it through** opens the chat.
+- Don't want it? **Settings → Buddy → Morning briefing on Today**.
+
 ## 1.13.0 (2026-12-01)
 - **Let Buddy interview you.** On Goals, tap **Let Buddy interview you** (or **Redo with Buddy** once your Why is written). Ten questions, one card at a time, about 15 minutes. Write as much or as little as you like and skip anything; Buddy may ask a short follow-up now and then.
 - At the end, Buddy drafts **your Why, scores for your life areas, a few goals for the next 12 weeks, daily habits and sparks**. You tick what to keep; nothing is saved before that, and anything you already wrote yourself stays unless you choose to replace it.
