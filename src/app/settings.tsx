@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -28,6 +29,7 @@ export default function Settings() {
       <Reminders />
       <SyncCard />
       <AppleHealth />
+      <PeopleLink />
       <BuddySettings />
       <Backup />
       <AppUpdates />
@@ -168,6 +170,14 @@ function Reminders() {
  * Apple Health via a Shortcut (v1.15.0): make a private key for the "health" Edge Function, shown once, and see what
  * arrived last. The Shortcut itself is built on the iPhone (steps in programs/app.md → Apple Health).
  */
+function PeopleLink() {
+  return (
+    <Section label="People" gap={8} hint="The people who matter: keep-in-touch nudges, birthdays, notes and a catch-up log.">
+      <Row><Btn kind="ghost" icon="people-outline" label="Open People" onPress={() => router.push('/people')} /></Row>
+    </Section>
+  );
+}
+
 function AppleHealth() {
   const t = useTheme();
   const status = useSyncStatus((s) => s.status);

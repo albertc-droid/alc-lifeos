@@ -147,6 +147,22 @@ export interface Health extends Base {
   source?: string;
 }
 
+/** One catch-up with a person (People, v1.16.0). */
+export interface CatchUp { id: ID; date: string; kind: 'call' | 'message' | 'meet' | 'other'; note?: string }
+
+/** Someone who matters (People, v1.16.0). */
+export interface Person extends Base {
+  name: string;
+  relation?: string | null;
+  /** Keep-in-touch interval in days (7, 14, 30, 90); null = no nudge */
+  cadenceDays?: number | null;
+  /** "MM-DD" or "YYYY-MM-DD" */
+  birthday?: string | null;
+  notes?: string;
+  log: CatchUp[];
+  createdAt: number;
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -166,7 +182,8 @@ export interface Entities {
   entries: Entry;
   telos: Telos;
   health: Health;
+  people: Person;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people'];

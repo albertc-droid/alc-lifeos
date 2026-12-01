@@ -84,6 +84,14 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             <Text style={[type.small, { color: t.ink2 }]}>Quick capture</Text>
             {Platform.OS === 'web' ? <Text style={[type.meta, { color: t.faint, marginLeft: 'auto' }]}>{isMac() ? '⌘K' : 'Ctrl K'}</Text> : null}
           </Pressable>
+          <Pressable onPress={() => router.push('/people')} accessibilityRole="button" accessibilityLabel="People"
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
+              (pressed || hovered) && { backgroundColor: t.selected },
+            ]}>
+            <Ionicons name="people-outline" size={18} color={t.ink2} />
+            <Text style={[type.small, { color: t.ink2 }]}>People</Text>
+          </Pressable>
           <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Settings"
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
               { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },

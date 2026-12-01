@@ -4,7 +4,7 @@
 
 create table if not exists public.items (
   user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health')),
+  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health','people')),
   id         text        not null,
   data       jsonb       not null,
   updated_at bigint      not null,              -- client ms timestamp, used for last-writer-wins

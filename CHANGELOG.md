@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.16.0 (2026-12-02)
+- **People: the people who matter.** Add someone in one line, then set how often you want to catch up (weekly, every 2 weeks, monthly, every 3 months), their birthday (type it any way, like "14 Mar" or "14 Mar 1990"), notes to remember, and their relation.
+- **Reach out on Today:** birthdays in the next week and anyone you're overdue to catch up with, with one tap for **Called**, **Messaged** or **Met**, or **+ Today** to put it on today's list.
+- Every catch-up goes into that person's history, with an optional line about what you talked about.
+- **Buddy knows who matters too,** so it can nudge you ("You haven't spoken to Sam in a month") and mention birthdays in your morning briefing.
+- Open People from the Reach out card, from Settings, or from the sidebar on the computer.
+
 ## 1.15.0 (2026-12-01)
 - **Apple Health in Buddy.** Your sleep, steps and resting heart rate can now flow into Buddy, sent by a small Shortcut on your iPhone (twice a day, by itself). Set it up under **Settings → Apple Health**.
 - Today shows "Slept 7h 12m · 9,120 steps…" in the check-in. **Insights** shows your sleep in hours and your steps for the week, and the patterns now tell you how sleep affects your mood ("Days after 7h+ sleep: mood 1.2 above your average").
