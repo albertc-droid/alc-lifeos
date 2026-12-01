@@ -5,7 +5,8 @@ import { create } from 'zustand';
 /**
  * Over-the-air updates for the phone apps (v1.11.0): most new versions arrive by themselves, without Sideloadly or a
  * new APK. Served by our own website (Vercel builds them with scripts/build-ota.mjs; no Expo account or service). Like the website: when the app comes back to the front it checks for a new version and
- * downloads it quietly; the next time it comes back, it reloads into the new version (never under the user's fingers).
+ * downloads it quietly; it switches to it on a later return after 10+ minutes away (never under the user's fingers,
+ * never on quick app-hopping), and the "Buddy was updated" note (UpdatedNote) says what changed.
  * Only changes to native parts (a new phone module) still need a new install; the runtime version (fingerprint)
  * keeps those updates away from builds that can't run them.
  */
@@ -16,6 +17,9 @@ export const useOta = create<{ status: Status; checkedAt: number | null }>(() =>
 
 let started = false;
 let busy = false;
+/** Switch to a downloaded version only after a real break, so quick app-hopping never blinks or loses your place. */
+export const AWAY_BEFORE_SWITCH_MS = 10 * 60 * 1000;
+let leftAt: number | null = null;
 
 export async function checkForUpdate(): Promise<void> {
   if (!otaSupported || busy) return;
@@ -45,9 +49,12 @@ export function startOta() {
   started = true;
   // The library already checks once on launch; this covers the days the app stays open in the background.
   AppState.addEventListener('change', (s) => {
-    if (s !== 'active') return;
-    if (useOta.getState().status === 'ready') void applyUpdate();
-    else void checkForUpdate();
+    if (s !== 'active') { leftAt ??= Date.now(); return; }
+    const away = leftAt === null ? 0 : Date.now() - leftAt;
+    leftAt = null;
+    if (useOta.getState().status === 'ready') {
+      if (away >= AWAY_BEFORE_SWITCH_MS) void applyUpdate();
+    } else void checkForUpdate();
   });
   void checkForUpdate();
 }

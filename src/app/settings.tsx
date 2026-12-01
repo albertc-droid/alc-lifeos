@@ -96,7 +96,7 @@ function AppUpdates() {
   if (!otaSupported) return null;
   const line = status === 'checking' ? 'Checking for a new version…'
     : status === 'downloading' ? 'Downloading a new version…'
-    : status === 'ready' ? 'A new version is ready. It loads the next time you come back to Buddy, or now:'
+    : status === 'ready' ? 'A new version is ready. It switches on after your next break from Buddy (10+ minutes away), or now:'
     : status === 'error' ? 'Couldn’t check just now. It will try again next time you open Buddy.'
     : status === 'current' ? `Up to date${checkedAt ? ` (checked ${new Date(checkedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })})` : ''}.`
     : 'New versions arrive by themselves.';

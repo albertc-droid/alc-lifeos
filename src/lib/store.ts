@@ -27,6 +27,8 @@ export interface Settings {
   eveningFrom?: number | null;
   /** Daily pop-up check-in on opening the app (morning and evening). Missing = on. */
   checkinPopup?: boolean;
+  /** App version last opened on this device, for the "Buddy was updated" note */
+  lastSeenVersion?: string;
 }
 
 interface State extends Tables {
