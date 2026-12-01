@@ -1,0 +1,88 @@
+// Money hub actions (v1.17.0): every change goes through the normal store (upsert / patch), so it syncs.
+import * as Haptics from 'expo-haptics';
+import { LayoutAnimation, Platform } from 'react-native';
+import { addDays } from './dates';
+import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, payBill, settleAutoBills, worthStart } from './money';
+import { selectBills, selectWorth, uid, useStore } from './store';
+import type { Bill, MoneySettings, Pot, Spend, Want } from './types';
+
+const native = Platform.OS !== 'web';
+/** A soft re-layout and a light tick on phones, like the rest of Buddy. */
+export function smooth(tick = true) {
+  if (native) LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
+  if (tick) Haptics.selectionAsync().catch(() => {});
+}
+
+export const getMoney = () => moneyOrDefault(useStore.getState().money?.[MONEY_ID]);
+
+export function setMoney(changes: Partial<MoneySettings>) {
+  useStore.getState().upsert('money', { ...getMoney(), ...changes, id: MONEY_ID });
+}
+
+/** Log a spend from one line ("12.50 lunch #food"); `categoryId` is the picked chip, a #tag wins. Null if no amount. */
+export function logSpendText(text: string, today: string, categoryId?: string | null): Spend | null {
+  const m = getMoney();
+  const p = parseSpend(text, m.categories, today);
+  if (p.amount === null) return null;
+  const s: Spend = {
+    id: uid(), amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date,
+    createdAt: Date.now(), updatedAt: Date.now(),
+  };
+  smooth();
+  useStore.getState().upsert('spends', s);
+  return s;
+}
+
+export function payBillNow(bill: Bill, today: string) {
+  const { spend, due } = payBill(bill, today);
+  smooth();
+  useStore.getState().upsert('spends', spend);
+  useStore.getState().patch('bills', bill.id, { due });
+}
+
+/** Bills that pay themselves: log every passed due date as a spend and move them on. Safe on two devices (fixed ids). */
+export function runAutoBills(today: string) {
+  const st = useStore.getState();
+  for (const r of settleAutoBills(selectBills(st), today)) {
+    for (const s of r.spends) if (!st.spends?.[s.id]) st.upsert('spends', s);
+    st.patch('bills', r.bill.id, { due: r.due });
+  }
+}
+
+export function decideWant(w: Want, decision: 'bought' | 'skipped' | 'later', today: string) {
+  const st = useStore.getState();
+  smooth();
+  if (decision === 'later') { st.patch('wants', w.id, { until: addDays(today, 7) }); return; }
+  st.patch('wants', w.id, { decision, decidedOn: today });
+  if (decision === 'bought' && w.price) {
+    st.upsert('spends', { id: `want-${w.id}`, amount: w.price, categoryId: 'shopping', note: w.name, date: today, wantId: w.id, createdAt: Date.now(), updatedAt: Date.now() });
+  }
+}
+
+export function addToPot(p: Pot, amount: number, today: string) {
+  smooth();
+  useStore.getState().patch('pots', p.id, { log: [...(p.log ?? []), { id: uid(), date: today, amount }] });
+}
+
+/** Set one account's value for a month's net-worth check-in (starts from last month's numbers). */
+export function setWorthValue(month: string, accountId: string, value: number | null) {
+  const st = useStore.getState();
+  const cur = st.worth?.[month];
+  const values = cur && !cur.deleted ? { ...cur.values } : worthStart(selectWorth(st), month);
+  if (value === null) delete values[accountId]; else values[accountId] = value;
+  st.upsert('worth', { id: month, month, values, updatedAt: Date.now() });
+}
+
+/** Save this month's check-in as it stands (carrying last month's numbers over), e.g. "Nothing changed". */
+export function confirmWorth(today: string) {
+  const st = useStore.getState();
+  const month = monthOf(today);
+  smooth();
+  st.upsert('worth', { id: month, month, values: worthStart(selectWorth(st), month), updatedAt: Date.now() });
+}
+
+export function toggleNoSpend(date: string) {
+  const st = useStore.getState();
+  smooth();
+  st.patchJournal(date, { noSpend: !st.journalFor(date).noSpend });
+}

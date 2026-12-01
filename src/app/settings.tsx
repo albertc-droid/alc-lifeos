@@ -30,6 +30,7 @@ export default function Settings() {
       <SyncCard />
       <AppleHealth />
       <PeopleLink />
+      <MoneyLink />
       <BuddySettings />
       <Backup />
       <AppUpdates />
@@ -174,6 +175,14 @@ function PeopleLink() {
   return (
     <Section label="People" gap={8} hint="The people who matter: keep-in-touch nudges, birthdays, notes and a catch-up log.">
       <Row><Btn kind="ghost" icon="people-outline" label="Open People" onPress={() => router.push('/people')} /></Row>
+    </Section>
+  );
+}
+
+function MoneyLink() {
+  return (
+    <Section label="Money" gap={8} hint="Spending and budgets, bills, savings pots, net worth and the wait list. Currency is set on the Money page.">
+      <Row><Btn kind="ghost" icon="wallet-outline" label="Open Money" onPress={() => router.push('/money')} /></Row>
     </Section>
   );
 }

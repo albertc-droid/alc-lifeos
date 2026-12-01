@@ -13,6 +13,7 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
+import { moneySummary, type MoneyData } from './money.ts';
 import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Person, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
@@ -252,6 +253,8 @@ export interface BuddyData {
   health?: Health[];
   /** People who matter (catch-ups, birthdays, notes) */
   people?: Person[];
+  /** Money hub (only when the user lets Buddy see it; moneySummary checks the switch) */
+  money?: MoneyData;
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -285,6 +288,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   const ps = peopleSummary(d.people ?? [], today);
   if (ps.length) L.push('', 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
+
+  const ms = d.money ? moneySummary(d.money, today) : [];
+  if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);
 
   const hs = healthSummary(d.health ?? [], today);
   if (hs.length) L.push('', 'HEALTH (from Apple Health; sleep is saved on the morning they woke up):', ...hs);

@@ -4,6 +4,16 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.17.0 (2026-12-02)
+- **Money: your money in one place, typed in by you** (no bank login). Open it from the Money card on Today, from Settings, or from the sidebar on the computer. Pick your currency the first time.
+- **Spending and budgets:** log a spend in one line ("12.50 lunch #food", "taxi 8 yesterday"), set a monthly budget per category, and see what's left this month, about how much a day keeps you on track, and where the month ends at this pace.
+- **Bills & subscriptions:** rent, phone, streaming… with how often and when. Today warns you 3 days before each one; **Paid** logs it. Ones that pay themselves (direct debit) are logged by themselves on the day. You also see what they cost per month and per year.
+- **Savings pots:** an emergency fund, a trip… with a target, an optional "by" month (it tells you how much a month that takes), and Add / Take out.
+- **Net worth:** once a month, type what each account holds (and what you owe). Last month's numbers are filled in, and a small line shows the trend.
+- **Wait list (the 30-day rule):** park something you want to buy; when the wait is over, Today asks "Still want it?" Letting it go counts toward "saved by waiting".
+- **No-spend days:** tap "No spend today" and build a streak.
+- **Buddy sees your money** (totals, never notes), so it can nudge you and mention money in the morning briefing. You can switch that off in Money settings.
+
 ## 1.16.0 (2026-12-02)
 - **People: the people who matter.** Add someone in one line, then set how often you want to catch up (weekly, every 2 weeks, monthly, every 3 months), their birthday (type it any way, like "14 Mar" or "14 Mar 1990"), notes to remember, and their relation.
 - **Reach out on Today:** birthdays in the next week and anyone you're overdue to catch up with, with one tap for **Called**, **Messaged** or **Met**, or **+ Today** to put it on today's list.
