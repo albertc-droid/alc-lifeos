@@ -253,7 +253,7 @@ function HabitPills({ d }: { d: string }) {
 function WheelSection({ compact }: { compact?: boolean }) {
   const areas = useStore(useShallow(selectAreas));
   return (
-    <Section label="Wheel of life" right={<Btn small kind="quiet" label="Rescore" onPress={() => router.push('/review')} />} gap={8}>
+    <Section label="Wheel of life" right={<Btn small kind="quiet" label="Rescore" onPress={() => router.push({ pathname: '/review', params: { score: '1' } })} />} gap={8}>
       <Gaps compact={compact} />
       <Wheel areas={areas} compact={compact} height={compact ? 210 : 260} />
       {!compact ? <WheelLegend /> : null}

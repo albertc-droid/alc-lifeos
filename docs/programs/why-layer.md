@@ -15,7 +15,7 @@ Ideas borrowed from danielmiessler/LifeOS (TELOS, current → ideal state, inter
 - `Area.target` (1–10, optional; `targetOf()` defaults to 8). No migration needed (field inside JSON).
 - `Wheel.tsx` draws **now** (filled accent) and **target** (dashed outline, ink at 55%), labels read `Name now/target`, with `WheelLegend` below. Under 460 px wide, side labels go two lines (name, then numbers) so they don't clip.
 - `Gaps.tsx`: "Biggest gaps: Money 3→10 · Health & body 5→8" (top 2 by `target − score`, ties by wheel order, areas at/above target excluded). If one of those areas has no active goal, a "Set a goal for Money?" button opens Goals with `?area=<id>`, which opens the new-goal form with that area chosen and Sparks collapsed. Shown on Today (wheel card) and Review (wheel card; "No gaps" message when none).
-- Review: each area has **Now** and **Target** ± steppers (clamped 1–10).
+- Review: each area is scored on a **score card** (since v1.6.0): 1–10 tap bars for **Now** and **Target**, one area at a time (was ± steppers).
 
 ## 3. Interview (onboarding + quarterly refresh) — part 3
 - Route `/interview`: chat UI, one question at a time, about 10–15 turns: mission → what's going well → problems → strategies → per-area now/target scores → 1–3 goals → 2–3 habits → sparks.

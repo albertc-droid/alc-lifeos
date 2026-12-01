@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.6.0 (2026-12-01)
+- **Scoring your Wheel of life is now a set of cards**, one life area at a time, like the morning and evening journal guides. Tap a number from 1 to 10 for how it feels right now, then for where you want it, and swipe on with **Next**. The wheel above changes as you tap.
+- **Rescore** on Today now opens the cards straight away. On the weekly review, tap **Rescore, one area at a time**, or tap a single area to change just that one.
+- iPhone app: to get this version, download the new Buddy.ipa on the Mac and install it again with Sideloadly (no cable needed). Android and the website update as usual.
+
 ## 1.5.0 (2026-12-01)
 - **A real iPhone app.** Buddy can now be installed on the iPhone as a proper app, not just the home-screen website: real Liquid Glass on the tab bar and buttons, and the **daily reminder** works on the iPhone too (**Settings → Daily check-in reminder**).
 - It's free: GitHub builds it on its Mac computers, and your Mac signs it with a free Apple ID through AltStore, which also renews it by itself every few days while the Mac and iPhone share the same Wi-Fi.

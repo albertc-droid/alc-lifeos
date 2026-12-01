@@ -1,9 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Gaps } from '@/components/Gaps';
 import { Glass } from '@/components/Glass';
+import { ScoreCards } from '@/components/ScoreCards';
 import { Btn, Callout, Empty, Field, Muted, RemoveX, Row, Screen, Section, T, Tag } from '@/components/ui';
 import { Wheel, WheelLegend } from '@/components/Wheel';
 import { askCoach, COACH_PROMPT, weekSummary } from '@/lib/coach';
@@ -11,8 +13,7 @@ import { addDays, fmtDay, weekStart } from '@/lib/dates';
 import { MOODS } from '@/lib/labels';
 import { weekStats } from '@/lib/stats';
 import { selectAreas, selectFriction, selectGoals, selectHabits, selectTasks, today, useStore } from '@/lib/store';
-import type { Area } from '@/lib/types';
-import { clampScore, frictionInWeek, targetOf } from '@/lib/why';
+import { frictionInWeek, targetOf } from '@/lib/why';
 import { type, useTheme, useWide } from '@/theme';
 
 export default function Review() {
@@ -20,6 +21,11 @@ export default function Review() {
   const wide = useWide();
   const d = today();
   const [week, setWeek] = useState(weekStart(d));
+  // Today's "Rescore" opens this page with ?score=1: the scoring cards start straight away (and on phones the wheel comes first).
+  const { score } = useLocalSearchParams<{ score?: string }>();
+  const [scoring, setScoring] = useState<number | null>(score ? 0 : null);
+  const [fromRescore] = useState(!!score); // keeps the page order steady after the cards close
+  const closeScoring = () => { setScoring(null); if (score) router.setParams({ score: undefined }); };
   const areas = useStore(useShallow(selectAreas));
   const tasks = useStore(useShallow(selectTasks));
   const habits = useStore(useShallow(selectHabits));
@@ -61,23 +67,40 @@ export default function Review() {
 
   const wheel = (
     <Section label="Wheel of life" gap={10}
-      hint="Now: how each area feels, 1–10. Target: where you want it. Rescore weekly; watch the gap close.">
+      hint="Score each area: how it feels now and where you want it, 1–10. Rescore weekly; watch the gap close.">
       <Gaps showWhenNone />
       <Wheel areas={areas} height={wide ? 240 : 260} />
       <WheelLegend />
-      <View style={{ marginTop: 4 }}>
-        <Row style={{ paddingBottom: 4 }}>
-          <View style={{ flex: 1 }} />
-          <T v="meta" c="mute" style={{ width: 112, textAlign: 'center' }}>Now</T>
-          <T v="meta" c="mute" style={{ width: 112, textAlign: 'center' }}>Target</T>
-        </Row>
-        {areas.map((a) => <AreaScores key={a.id} area={a} />)}
-      </View>
+      {scoring !== null ? (
+        <ScoreCards areas={areas} step={scoring} onStep={setScoring} onClose={closeScoring} />
+      ) : (
+        <View style={{ gap: 6 }}>
+          <View style={{ alignItems: 'flex-start' }}>
+            <Btn label="Rescore, one area at a time" icon="albums-outline" onPress={() => setScoring(0)} />
+          </View>
+          <View style={{ marginTop: 6 }}>
+            {areas.map((a, i) => (
+              <Pressable key={a.id} onPress={() => setScoring(i)} accessibilityRole="button"
+                accessibilityLabel={`${a.name}: now ${a.score}, target ${targetOf(a)}. Rescore`}
+                style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderColor: t.lineSoft, backgroundColor: pressed ? t.selected : 'transparent' })}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: a.color }} />
+                <T v="smallMedium" style={{ flex: 1 }} numberOfLines={1}>{a.name}</T>
+                <Text style={[type.smallSemi, { color: t.ember }]}>{a.score}</Text>
+                <Ionicons name="arrow-forward" size={12} color={t.faint} />
+                <Text style={[type.smallSemi, { color: t.ink, minWidth: 18 }]}>{targetOf(a)}</Text>
+                <Ionicons name="chevron-forward" size={14} color={t.faint} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
     </Section>
   );
+  const wheelFirst = !wide && fromRescore;
 
   return (
     <Screen eyebrow="Sunday ritual · 20 minutes" title="Weekly review" back aside={wide ? wheel : undefined}>
+      {wheelFirst ? wheel : null}
       <View style={{ alignItems: wide ? 'flex-start' : 'center', marginTop: -6 }}>
         <Glass radius={22} style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 4 }}>
           <WeekBtn icon="chevron-back" label="Previous week" onPress={() => setWeek(addDays(week, -7))} />
@@ -135,7 +158,7 @@ export default function Review() {
         </Row>
       </Section>
 
-      {!wide ? wheel : null}
+      {!wide && !wheelFirst ? wheel : null}
 
     </Screen>
   );
@@ -147,38 +170,6 @@ function WeekBtn({ icon, label, onPress, disabled }: { icon: 'chevron-back' | 'c
     <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={label} aria-disabled={!!disabled}
       style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.35 : 1, backgroundColor: pressed ? t.selected : 'transparent' })}>
       <Ionicons name={icon} size={16} color={t.ink} />
-    </Pressable>
-  );
-}
-
-function AreaScores({ area: a }: { area: Area }) {
-  const t = useTheme();
-  const patch = useStore((s) => s.patch);
-  return (
-    <Row style={{ minHeight: 48, borderTopWidth: 1, borderColor: t.lineSoft, gap: 0 }}>
-      <T v="smallMedium" style={{ flex: 1 }} numberOfLines={1}>{a.name}</T>
-      <ScoreStepper label="now" name={a.name} value={a.score} onChange={(v) => patch('areas', a.id, { score: v })} />
-      <ScoreStepper label="target" name={a.name} value={targetOf(a)} onChange={(v) => patch('areas', a.id, { target: v })} />
-    </Row>
-  );
-}
-
-function ScoreStepper({ label, name, value, onChange }: { label: string; name: string; value: number; onChange: (v: number) => void }) {
-  return (
-    <Row style={{ gap: 2, width: 112, justifyContent: 'center' }}>
-      <Stepper icon="remove" label={`Lower ${name} ${label}`} onPress={() => onChange(clampScore(value - 1))} />
-      <T v="number" style={{ fontSize: 20, lineHeight: 24, width: 28, textAlign: 'center' }} accessibilityLabel={`${name} ${label} ${value}`}>{value}</T>
-      <Stepper icon="add" label={`Raise ${name} ${label}`} onPress={() => onChange(clampScore(value + 1))} />
-    </Row>
-  );
-}
-
-function Stepper({ icon, label, onPress }: { icon: 'add' | 'remove'; label: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
-      style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.selected : 'transparent' })}>
-      <Ionicons name={icon} size={16} color={t.mute} />
     </Pressable>
   );
 }
