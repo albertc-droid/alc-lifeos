@@ -262,3 +262,11 @@ test('version: app.json matches the newest CHANGELOG entry', () => {
   const top = readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').match(/^## (\d+\.\d+\.\d+)/m)?.[1];
   assert.equal(top, version, 'Bump expo.version in app.json and add a CHANGELOG.md entry with every update');
 });
+
+test('release note: matches the app version', async () => {
+  const { RELEASE } = await import('../src/lib/release.ts');
+  const fs = await import('node:fs');
+  const app = JSON.parse(fs.readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
+  assert.equal(RELEASE.version, app.expo.version, 'Update src/lib/release.ts (one-line note) with every version bump');
+  assert.ok(RELEASE.note.length > 0 && RELEASE.note.length <= 90);
+});

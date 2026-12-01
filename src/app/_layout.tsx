@@ -14,6 +14,8 @@ import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
+import { startOta } from '@/lib/ota';
+import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { useStore } from '@/lib/store';
 import { startSync } from '@/lib/sync';
@@ -22,6 +24,7 @@ import { type, useTheme } from '@/theme';
 configureNotifications();
 startClock();
 registerServiceWorker();
+startOta();
 
 export default function RootLayout() {
   const t = useTheme();
@@ -61,7 +64,9 @@ export default function RootLayout() {
           <Stack.Screen name="capture" options={sheet} />
           <Stack.Screen name="buddy" options={sheet} />
         </Stack>
-      ) : (
+      ) : null}
+      {ready ? <UpdatedNote /> : null}
+      {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>
           <ActivityIndicator color={t.mute} />
         </View>

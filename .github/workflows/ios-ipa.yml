@@ -75,6 +75,12 @@ jobs:
             fs.writeFileSync('app.json', JSON.stringify(app, null, 2));
           "
 
+      - name: Point the app at its over-the-air update address
+        # Fixes this build's runtime version (fingerprint of its native parts) and sets
+        # https://<website>/ota/ios/<runtime>/manifest.json, which every website deploy refreshes
+        # (scripts/build-ota.mjs). Must run before prebuild.
+        run: node scripts/ota-config.mjs ios
+
       - name: Generate the iPhone project
         run: npx expo prebuild --platform ios --no-install
 
@@ -121,6 +127,17 @@ jobs:
           name: Buddy-ipa
           path: Buddy.ipa
           retention-days: 7
+
+      - name: Check the website serves updates for this build
+        # The website deploy (Vercel) finishes long before this build, so on main the manifest should already be there.
+        run: |
+          echo "::notice::Runtime version ${RUNTIME_VERSION}"
+          code=$(curl -s -o /tmp/manifest.json -w '%{http_code}' "$OTA_MANIFEST" || true)
+          if [ "$code" = "200" ] && grep -q "\"runtimeVersion\":\"${RUNTIME_VERSION}\"" /tmp/manifest.json; then
+            echo "::notice::Over-the-air updates live for this build: $OTA_MANIFEST"
+          else
+            echo "::warning::No over-the-air update at $OTA_MANIFEST yet (HTTP $code). Expected on pull requests; on main it means the website build and this app disagree on the runtime version."
+          fi
 
       - name: Publish as a GitHub Release (never "latest")
         if: env.PUBLISH == 'true'

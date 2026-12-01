@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buddy",
     "slug": "lifeos",
-    "version": "1.10.0",
+    "version": "1.11.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -42,6 +42,17 @@
       ],
       "expo-font"
     ],
-    "scheme": "lifeos"
+    "scheme": "lifeos",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://alc-lifeos.vercel.app/ota/unset/manifest.json",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      },
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
