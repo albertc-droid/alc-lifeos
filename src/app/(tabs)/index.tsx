@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { BriefingCard } from '@/components/Briefing';
+import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
 import {
@@ -59,6 +60,7 @@ function Morning({ d }: { d: string }) {
 
   const checkIn = (
     <Section label="Check-in" hint="Ten seconds. Your future self reads these." gap={10}>
+      <HealthLine d={d} />
       <Muted>Mood</Muted>
       <Scale name="Mood" value={j.mood} onChange={(v) => patchJournal(d, { mood: v })} labels={MOODS} />
       <Muted>Energy</Muted>
@@ -407,5 +409,19 @@ function FrictionCapture({ date, bare }: { date: string; bare?: boolean }) {
         {saved ?? (area ? `→ ${area.name}` : count ? `${count} logged today · they show up in Sunday’s review` : 'They show up in Sunday’s review.')}
       </T>
     </View>
+  );
+}
+
+/** "Slept 7h 12m · 9,120 steps yesterday · resting heart 57", from Apple Health (v1.15.0). Nothing until data arrives. */
+function HealthLine({ d }: { d: string }) {
+  const t = useTheme();
+  const records = useStore((s) => s.health);
+  const line = healthLine(healthToday(records ?? {}, d), d);
+  if (!line) return null;
+  return (
+    <Row style={{ gap: 8, marginBottom: 2 }}>
+      <Ionicons name="heart-outline" size={15} color={t.ember} />
+      <T v="small" c="ink2" style={{ flex: 1 }}>{line}</T>
+    </Row>
   );
 }

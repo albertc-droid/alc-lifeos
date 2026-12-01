@@ -61,7 +61,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -205,8 +205,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();

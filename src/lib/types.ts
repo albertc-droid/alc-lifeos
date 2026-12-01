@@ -136,6 +136,17 @@ export interface Entry extends Base {
   feelings?: string[];
 }
 
+/** One day of health numbers from Apple Health (via a Shortcut and the "health" Edge Function). id = date. */
+export interface Health extends Base {
+  date: string;
+  /** Asleep minutes for the night that ended on this day */
+  sleepMinutes?: number;
+  steps?: number;
+  restingHr?: number;
+  activeKcal?: number;
+  source?: string;
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -154,7 +165,8 @@ export interface Entities {
   friction: Friction;
   entries: Entry;
   telos: Telos;
+  health: Health;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health'];

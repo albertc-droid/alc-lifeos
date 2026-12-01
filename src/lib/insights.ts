@@ -2,7 +2,8 @@
 // Pure, so Node can test it.
 import { addDays } from './dates.ts';
 import { checkInWritten, entryText, isEmptyEntry, isHardFeeling, SLEEP, weekDays } from './journal.ts';
-import type { Entry, Journal } from './types.ts';
+import { sleepTag } from './health.ts';
+import type { Entry, Health, Journal } from './types.ts';
 
 export interface WeekInsights {
   days: string[];
@@ -53,10 +54,17 @@ export interface Pattern { label: string; kind: 'feeling' | 'focus' | 'sleep'; k
  * What tends to come with better and worse days, over the last `window` days: for every tag seen on at least
  * `minDays` days that also have a mood, the average mood on those days minus the average over all days with a mood.
  */
-export function moodPatterns(entries: Entry[], checkIns: Journal[], today: string, window = 30, minDays = 2): { lifts: Pattern[]; drags: Pattern[]; moodDays: number } {
+export function moodPatterns(entries: Entry[], checkIns: Journal[], today: string, window = 30, minDays = 2, health: Health[] = []): { lifts: Pattern[]; drags: Pattern[]; moodDays: number } {
   const from = addDays(today, -(window - 1));
   const mood = new Map(checkIns.filter((j) => !j.deleted && j.mood && j.date >= from && j.date <= today).map((j) => [j.date, j.mood!]));
   const tagsByDay = new Map<string, Map<string, Omit<Pattern, 'delta' | 'days'>>>();
+  for (const h of health) {
+    const tag = h.deleted || !mood.has(h.date) ? null : sleepTag(h.sleepMinutes);
+    if (!tag) continue;
+    const t = tagsByDay.get(h.date) ?? new Map();
+    t.set(`sleep:${tag.key}`, { label: tag.label, kind: 'sleep', key: tag.key });
+    tagsByDay.set(h.date, t);
+  }
   for (const j of checkIns) {
     if (j.deleted || !mood.has(j.date) || !j.feelings?.length) continue;
     const t = tagsByDay.get(j.date) ?? new Map();

@@ -4,7 +4,7 @@
 
 create table if not exists public.items (
   user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries')),
+  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health')),
   id         text        not null,
   data       jsonb       not null,
   updated_at bigint      not null,              -- client ms timestamp, used for last-writer-wins
@@ -43,3 +43,14 @@ create policy "own rows" on public.items
   for all to authenticated
   using (user_id = (select auth.uid()))
   with check (user_id = (select auth.uid()));
+
+-- Private keys for the Apple Health Shortcut (see migrations/2026-12-01_health.sql). Edge Function only.
+create table if not exists public.health_tokens (
+  user_id    uuid        primary key references auth.users (id) on delete cascade,
+  token_hash text        not null unique,
+  created_at timestamptz not null default now()
+);
+alter table public.health_tokens enable row level security;
+revoke all on table public.health_tokens from anon, authenticated;
+grant select, insert, update, delete on table public.health_tokens to service_role;
+grant select, insert, update on table public.items to service_role;
