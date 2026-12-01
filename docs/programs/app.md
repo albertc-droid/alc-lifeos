@@ -38,6 +38,7 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - `habits`: name, areaId, log {date: 1}, order.
 - `journal`: id = date; mood, energy (1–5), big3[3] (`{title, done, ref?: {kind: task|habit, id}}`; linked slots read title and tick from the source, `title` is kept as a fallback), win, grateful, notes, **feelings?** (FEELINGS words from the pop-up check-in, counted in Insights and patterns), **popups?** (`{morning?, evening?}` = `done` | `skipped`, synced so the card pops up once per part of the day across devices). JSON fields only: no migration needed.
 - `reviews`: id = Monday date; wins, friction, focus, coach.
+- **`telos`** (v1.12.0): one record, id `main`: `mission`, `goals`, `problems`, `strategies`, `challenges`, `beliefs`, `wisdom` (free text) + `sectionUpdated` (YYYY-MM-DD per section). See `programs/why-layer.md` §1.
 - **`entries`** (Journal tab): date, createdAt, kind (`free` / `morning` / `evening` / `quote`), prompt?, body?, answers? (`[{q, a}]`, question stored with the answer), quote? (`{text, by}`), **sleep?** (1–4, morning), **focus?** (area ids, morning), **feelings?** (words from `FEELINGS`, evening), **title?** (card title for weekly-theme entries). An entry with only taps counts as written. Several a day; the daily check-in stays in `journal`. Not sent to the coach.
 - `sparks`: text, category (from a trailing `#word`), createdAt.
 - `friction`: text, date (YYYY-MM-DD), areaId (from a `#tag` matching an area), createdAt.

@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { WhyCard } from '@/components/WhyCard';
 import {
   Btn, Check, Chip, ConfirmBtn, Divider, Empty, Field, Muted, Progress, RemoveX, Row, Screen, Section, T, Tag, Toggle,
 } from '@/components/ui';
@@ -41,7 +42,7 @@ export default function Goals() {
       sub={active.length ? `${active.length} active · ${avg}% average progress` : 'Pick a season and aim at something.'}
       right={<Btn small label="New" icon="add" onPress={() => { setPrefillArea(null); setAdding((v) => !v); }} />}
     >
-      <Sparks />
+      <WhyCard><Sparks /></WhyCard>
 
       {adding || !goals.length ? <NewGoal key={prefillArea ?? 'new'} initialAreaId={prefillArea} onDone={() => { setAdding(false); setPrefillArea(null); }} /> : null}
 

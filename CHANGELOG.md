@@ -4,6 +4,14 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.12.0 (2026-12-01)
+- **Your Why, at the top of Goals.** Write what your life is about in one or two sentences, then fill in, whenever you like: long-term goals, problems you want to solve, strategies, challenges, beliefs and values, and lessons you live by. Everything saves as you type and syncs to your other devices.
+- Your Sparks now live inside the Why card.
+- A section you haven't touched in 3 months gets a gentle "worth a fresh look".
+- **Buddy and the weekly coach now read your Why**, so their suggestions fit what you care about.
+- **Share my Why** sends it as a tidy text file (TELOS.md), handy for other AI tools.
+- Coming next: Buddy interviews you and drafts all of this for you.
+
 ## 1.11.0 (2026-12-01)
 - **The phone apps now update themselves.** New versions download quietly in the background and switch on the next time you come back to Buddy, just like the website. No more Sideloadly or APK downloads for most updates; only rare deeper changes (like a new phone feature) still need one.
 - New versions switch on only after you've been away from Buddy for 10 minutes or more, so hopping to another app and back never interrupts you. Afterwards a small note at the top says **"Buddy was updated"** and what's new, then slides away (on the website too).

@@ -2,9 +2,12 @@
 
 Ideas borrowed from danielmiessler/LifeOS (TELOS, current → ideal state, interview, Sparks, Errata), adapted to the app. Goal: the app knows *why* you're doing things, and the coach's advice is about your life rather than generic.
 
-**Progress:** Part 1 (§2, §4, §5) done 2026-11-30, commit `a4c4221`. Part 2 (§1) is next.
+**Progress:** Part 1 (§2, §4, §5) done 2026-11-30, commit `a4c4221`. **Part 2 (§1) done 2026-12-01, v1.12.0.** Part 3 (§3 interview, as cards) is next.
 
-## 1. Why screen (TELOS) — part 2, next
+## 1. Why screen (TELOS) — DONE (v1.12.0, 2026-12-01)
+**As built:** `src/components/WhyCard.tsx` at the top of the Goals tab (user's choice, 2026-12-01): `block` card "WHY" + "n of 7 written"; the mission is a serif bare text box you type straight into; the other six sections (`TELOS_SECTIONS` in `src/lib/telos.ts`: long-term goals, problems to solve, strategies, challenges, beliefs and values, lessons I live by) are rows with a one-line preview (lines joined with " · ") that open to a text box (chevron turns, `LayoutAnimation` on phones), saved as you type via `store.setTelos(key, text)` (dates `sectionUpdated[key]`); "worth a fresh look" in ember after 90 days (`isStale`); the Sparks toggle lives inside the card; "Share my Why" shares `telosMarkdown()` (TELOS.md with `##` sections + Sparks). `telos` added to `COLLECTIONS`, `Entities`, `emptyTables` and the persisted tables (server constraint already allowed it). Buddy's snapshot gets "THEIR WHY" (mission, goals, problems, strategies, challenges, beliefs; ≤300 chars each); the weekly coach's `weekSummary()` starts with mission, problems, strategies. Tests: `tests/telos.test.ts` (3). Not done: `telosRef` on goals (not needed yet).
+
+**Original plan:**
 - One record: collection `telos`, id `main`. Fields are short text sections: `mission`, `goals` (narrative, separate from goal cards), `problems`, `strategies`, `challenges`, `beliefs`, `wisdom`, plus `updatedAt` per section (`sectionUpdated: {mission: "2026-11-30", …}`) so the review can flag stale sections (> 90 days).
 - Placement (to confirm with the user): a "Why" section at the top of the Goals tab, collapsible, with an edit mode. Keeps the tab bar at 5. **Fold the existing Sparks card (`Sparks` in `goals.tsx`) into it.**
 - The coach's `weekSummary()` includes mission + problems + strategies. Each goal card can link to the problem/strategy it serves (optional `telosRef`).
