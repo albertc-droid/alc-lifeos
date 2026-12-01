@@ -14,7 +14,7 @@ See `programs/design.md` (tokens in `src/tokens.ts`, hooks in `src/theme.ts`, `<
 ## Screens
 | Route | File | What it does |
 |---|---|---|
-| Today | `src/app/(tabs)/index.tsx` | **Morning:** spark callout (+ "Another"), big three, On deck (+ inline add, inbox suggestions, done today), habit pills with streaks, check-in (mood, energy, win, grateful, "Something bugged me"), wheel + biggest gaps + set-a-goal nudge. **Evening** (Settings hour → 04:00): tonight's question (→ win) + grateful, mood, friction, **tomorrow's big three** (tomorrow's journal), "Today's list" toggle |
+| Today | `src/app/(tabs)/index.tsx` | **Morning:** spark callout (+ "Another"), big three, On deck (+ inline add, inbox suggestions, done today), habit pills with streaks, check-in (mood, energy, win, grateful, "Something bugged me"), wheel + biggest gaps + set-a-goal nudge; **Rescore** is an outlined pill with a pencil and the wheel itself is tappable (both open `/review?score=1`), with a faint "Tap the wheel to rescore" hint (v1.7.1). **Evening** (Settings hour → 04:00): tonight's question (→ win) + grateful, mood, friction, **tomorrow's big three** (tomorrow's journal), "Today's list" toggle |
 | Tasks | `(tabs)/tasks.tsx` | Quick add, filters (Today / Next 14 days / Inbox / All open / Done), area chips, search |
 | Goals | `(tabs)/goals.tsx` | Sparks toggle (add, edit on blur, remove), goal pages: why, target date, days left, steps, progress, linked open tasks, "+ Task", achieved/reopen, delete. `?area=<id>` opens the new-goal form with that area |
 | Habits | `(tabs)/habits.tsx` | Add habit, 14-day editable grid (scrolled to today), streak, 30-day rate |
