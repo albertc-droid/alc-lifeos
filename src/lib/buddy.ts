@@ -4,6 +4,7 @@
 // - buddyContext(): the plain-text snapshot of LifeOS sent with each message.
 // - toApiMessages(): the chat history as user/assistant text, with what happened to each suggestion.
 // - parseAction(): checks a suggested change against the user's data before it is shown.
+import { resolveBig3 } from './bigThree.ts';
 import { addDays, daysBetween, fmtDay, isValidYmd, weekStart } from './dates.ts';
 import { moodPatterns, weekInsights } from './insights.ts';
 import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLEEP } from './journal.ts';
@@ -274,8 +275,11 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const gaps = biggestGaps(areas);
   if (gaps.length) L.push(`Biggest gaps: ${gaps.map(fmtGap).join('; ')}`);
 
-  const big3 = (date: string) => (ci.get(date)?.big3 ?? []).filter((b) => b.title.trim());
-  const fmtBig3 = (date: string) => big3(date).map((b, i) => `${i + 1}. ${one(b.title, 100)}${b.done ? ' (done)' : ''}`).join('  ') || 'not set';
+  const taskMap = Object.fromEntries(tasks.map((t) => [t.id, t]));
+  const habitMap = Object.fromEntries(habits.map((h) => [h.id, h]));
+  // Big-three slots link to tasks and habits (v1.8.0): read title and tick from the source.
+  const big3 = (date: string) => resolveBig3(ci.get(date)?.big3 ?? [], taskMap, habitMap, date).filter((v) => v.kind !== 'empty');
+  const fmtBig3 = (date: string) => big3(date).map((v, i) => `${i + 1}. ${one(v.title, 100)}${v.kind === 'habit' ? ' (habit)' : ''}${v.done ? ' (done)' : ''}`).join('  ') || 'not set';
   L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
 
   const open = tasks.filter((t) => !t.done);

@@ -4,6 +4,14 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.8.0 (2026-12-01)
+- **Big three now links to your real tasks and habits**, so nothing is listed or ticked twice. Tap an empty slot, then either type something new (it becomes a task for today, and **#money** or **!1** work like in quick add) or pick one of today's tasks or habits.
+- Tick a big-three item and the task or habit gets ticked too. Tasks in your big three no longer appear again under On deck.
+- Already have a big three line that matches a habit (like "Do 20 push-ups")? Tap **Link to habit** under it.
+- The × next to an item only takes it out of the big three; the task itself stays.
+- Tomorrow's big three in the evening works the same way, and Buddy's "set my big three" now links to (or creates) real tasks.
+- Small fix: long names in tap-chips now end with "…" instead of running off the screen.
+
 ## 1.7.1 (2026-12-01)
 - **Rescore is easier to spot** on Today: it's now an outlined button with a pencil, and you can simply **tap the wheel** to rescore (a small hint under it says so).
 
