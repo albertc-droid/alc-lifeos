@@ -230,6 +230,8 @@ export interface ChatMsg {
   actions?: ActionItem[];
   /** Shown in the chat, never sent to the model. */
   error?: string;
+  /** A quiet note under Buddy's reply, e.g. that Claude answered because the local model didn't (never sent to the model). */
+  note?: string;
 }
 export interface ApiMessage { role: 'user' | 'assistant'; content: string }
 
@@ -462,6 +464,17 @@ export function parseOpenAiReply(json: unknown): { text: string; calls: RawCall[
   }
   return { text, calls };
 }
+
+/**
+ * Which Claude answers (v1.20.0): everyday chat goes to the everyday brain (Haiku unless Settings says Sonnet); planning a
+ * day or week goes to Sonnet, which fits time blocks around the calendar more reliably.
+ */
+export const brainFor = (text: string): 'everyday' | 'deep' =>
+  /\b(plan|planning|schedule|reschedule|time ?blocks?|block (out|off|time))\b/i.test(text) ? 'deep' : 'everyday';
+
+/** Phones can't open plain-http addresses on other machines (iOS and Android block them); they need https (Tailscale Serve). */
+export const needsHttps = (url: string) =>
+  /^http:\/\//i.test(url.trim()) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(url.trim());
 
 /** Suggestions for an empty chat, by time of day. */
 export function starters(hour: number): string[] {

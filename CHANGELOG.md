@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.20.0 (2026-12-02)
+- **Buddy is much cheaper to run.** Everyday chats and the morning briefing now use **Claude Haiku 5.5**, about 20 times cheaper than Sonnet. Planning your day or week, the Why interview and the weekly coach still use **Sonnet 5.5**, for the care they need. If Haiku ever stumbles, Sonnet answers instead, without you noticing.
+- Prefer Sonnet for everything? **Settings → Buddy → Everyday chats → Sonnet**.
+- **Your own AI on your phones.** A model running on your computer (LM Studio, Ollama) now works from the iPhone and Android app too, over **Tailscale**: put your computer's Tailscale https address in **Settings → Buddy → Local model**.
+- **No dead ends:** when your computer is asleep or Tailscale is off, Buddy asks Claude instead and says so under the reply (you can switch that off).
+
 ## 1.19.0 (2026-12-02)
 - **Time & focus, a new part of Buddy.** A **Time & focus** card on Today, right under your big three, and a **Time** page (desktop: Time in the sidebar).
 - **Your day as a timeline.** Add a block in one line ("Deep work 9-11 #work", "Gym 18:00 1h"), or tap an empty hour. Hold a block and drag it to move it; drag its bottom edge to make it longer. **Fill my day** gives your big three a time in your free stretches.
