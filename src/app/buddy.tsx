@@ -48,7 +48,8 @@ export default function BuddyChat() {
   };
 
   const needsSignIn = provider === 'claude' && (!syncConfigured || signedOut);
-  const sub = provider === 'local' ? `Local model${localModel ? ` · ${localModel}` : ''}` : 'Claude · knows your LifeOS';
+  const everyday = useBuddy((x) => x.everyday ?? 'haiku');
+  const sub = provider === 'local' ? `Local model${localModel ? ` · ${localModel}` : ''}` : `Claude ${everyday === 'haiku' ? 'Haiku' : 'Sonnet'} · knows your LifeOS`;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
@@ -203,6 +204,7 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
           <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} />
         </View>
       ))}
+      {m.note ? <T v="meta" c="faint" style={{ marginLeft: 36 }}>{m.note}</T> : null}
     </View>
   );
 }

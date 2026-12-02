@@ -173,3 +173,17 @@ test('buddy: time blocks card and the TIME snapshot', () => {
   assert.match(c, /Focus time this week: 25m in 1 sessions \(today 25m\); by area: Health & body 25m/);
   assert.doesNotMatch(buddyContext(data(), { now, day: today, today, includeEntries: false }), /TIME & FOCUS/);
 });
+
+test('buddy: which Claude answers, and which local addresses a phone can open', async () => {
+  const { brainFor, needsHttps } = await import('../src/lib/buddy.ts');
+  assert.equal(brainFor('How did today go, honestly?'), 'everyday');
+  assert.equal(brainFor('Help me plan tomorrow'), 'deep');
+  assert.equal(brainFor('Can you schedule my afternoon?'), 'deep');
+  assert.equal(brainFor('time block the report'), 'deep');
+  assert.equal(brainFor('My plant died'), 'everyday'); // whole words only
+  assert.equal(needsHttps('http://localhost:1234/v1'), false);
+  assert.equal(needsHttps('http://127.0.0.1:11434/v1'), false);
+  assert.equal(needsHttps('http://100.101.102.103:1234/v1'), true);
+  assert.equal(needsHttps('http://my-pc.tail1234.ts.net/v1'), true);
+  assert.equal(needsHttps('https://my-pc.tail1234.ts.net/v1'), false);
+});

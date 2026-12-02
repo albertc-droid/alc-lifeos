@@ -17,8 +17,8 @@ import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/l
 import { APP_VERSION } from '@/lib/version';
 import { calendarAccess, calendarSupported, listCalendars, type PhoneCalendar } from '@/lib/phoneCalendar';
 import { refreshEvents } from '@/lib/phoneEvents';
-import { LOCAL_DEFAULT_URL, listLocalModels } from '@/lib/ai';
-import { useBuddy, type Provider } from '@/lib/buddyStore';
+import { LOCAL_DEFAULT_URL, listLocalModels, needsHttps } from '@/lib/ai';
+import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
@@ -358,6 +358,7 @@ function BuddySettings() {
   const provider = useBuddy((s) => s.provider);
   const localUrl = useBuddy((s) => s.localUrl);
   const localModel = useBuddy((s) => s.localModel);
+  const localFallback = useBuddy((s) => s.localFallback !== false);
   const set = useBuddy((s) => s.set);
   const [models, setModels] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -378,13 +379,19 @@ function BuddySettings() {
         options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
       <BriefingSwitch />
       {provider === 'claude' ? (
-        <Muted>Claude Sonnet 5.5, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in. Each message costs a few cents.</Muted>
+        <>
+          <Muted>Claude, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in.</Muted>
+          <ClaudeModel />
+        </>
       ) : (
         <>
-          <Muted>A model running on this computer (Ollama or LM Studio). Free and private: nothing leaves the computer. Works in the browser on the same computer; phones can’t reach it.</Muted>
+          <Muted>A model on your computer (LM Studio or Ollama). Free and private: your words go only to your own computer. On this computer use its localhost address. On a phone, use the computer’s Tailscale https address (Tailscale switched on, on both).</Muted>
           <Field label="Server address" value={localUrl} onChangeText={(v) => set({ localUrl: v })} autoCapitalize="none" autoCorrect={false}
             placeholder={LOCAL_DEFAULT_URL} />
-          <Muted style={{ fontSize: 13 }}>Ollama: {LOCAL_DEFAULT_URL} · LM Studio: http://localhost:1234/v1</Muted>
+          <Muted style={{ fontSize: 13 }}>LM Studio: http://localhost:1234/v1 · Ollama: {LOCAL_DEFAULT_URL} · Phone over Tailscale: https://your-pc.your-tailnet.ts.net/v1</Muted>
+          {Platform.OS !== 'web' && needsHttps(localUrl) ? (
+            <Text style={{ color: t.ember }}>Phones only open https addresses on other computers. Use the Tailscale https address of your computer (tailscale serve), not http.</Text>
+          ) : null}
           <Field label="Model" value={localModel} onChangeText={(v) => set({ localModel: v })} autoCapitalize="none" autoCorrect={false}
             placeholder="e.g. llama3.1:8b" />
           <Row wrap>
@@ -399,9 +406,31 @@ function BuddySettings() {
             ) : <Muted>Connected, but no models are installed yet.</Muted>
           ) : null}
           {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Muted style={{ flex: 1 }}>When it doesn’t answer, use Claude</Muted>
+            <Switch value={localFallback} onValueChange={(v) => set({ localFallback: v })} accessibilityLabel="When the local model doesn’t answer, use Claude" />
+          </Row>
+          <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks Claude instead (and says so under the reply).</Muted>
         </>
       )}
     </Section>
+  );
+}
+
+/** Which Claude answers everyday chats and the morning briefing; the heavy jobs always use Sonnet (v1.20.0). */
+function ClaudeModel() {
+  const everyday = useBuddy((s) => s.everyday ?? 'haiku');
+  const set = useBuddy((s) => s.set);
+  return (
+    <View style={{ gap: 8 }}>
+      <Segmented<Everyday> label="Everyday chats" value={everyday} onChange={(v) => set({ everyday: v })}
+        options={[{ value: 'haiku', label: 'Haiku (cheapest)' }, { value: 'sonnet', label: 'Sonnet (sharpest)' }]} />
+      <Muted>
+        {everyday === 'haiku'
+          ? 'Everyday chats and the morning briefing use Claude Haiku 5.5: well under a cent per chat. Planning your day or week, the Why interview and the weekly coach use Sonnet 5.5, for the care those need.'
+          : 'Everything uses Claude Sonnet 5.5: the sharpest replies, about 10 cents per chat.'}
+      </Muted>
+    </View>
   );
 }
 

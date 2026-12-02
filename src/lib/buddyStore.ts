@@ -6,19 +6,25 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ChatMsg } from './buddy';
 
 export type Provider = 'claude' | 'local';
+/** Which Claude answers everyday chats and the morning briefing (v1.20.0). The heavy jobs always use Sonnet. */
+export type Everyday = 'haiku' | 'sonnet';
 
 interface BuddyState {
   provider: Provider;
   /** OpenAI-compatible base URL of the local model server, e.g. http://localhost:11434/v1 (Ollama). */
   localUrl: string;
   localModel: string;
+  /** Claude model for everyday chats and the briefing. Missing on older installs = haiku. */
+  everyday: Everyday;
+  /** With a local model: answer with Claude when the local server doesn't answer (PC asleep, off Tailscale). */
+  localFallback: boolean;
   chat: ChatMsg[];
   /** "Let Buddy read my journal" for this chat: off by default, reset by New chat. */
   readJournal: boolean;
   /** Waiting for a reply (not saved). */
   busy: boolean;
 
-  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'readJournal' | 'busy'>>): void;
+  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'readJournal' | 'busy'>>): void;
   push(m: ChatMsg): void;
   update(id: string, fn: (m: ChatMsg) => ChatMsg): void;
   drop(id: string): void;
@@ -33,6 +39,8 @@ export const useBuddy = create<BuddyState>()(
       provider: 'claude',
       localUrl: 'http://localhost:11434/v1',
       localModel: '',
+      everyday: 'haiku',
+      localFallback: true,
       chat: [],
       readJournal: false,
       busy: false,
@@ -45,7 +53,7 @@ export const useBuddy = create<BuddyState>()(
     {
       name: 'lifeos-buddy-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ provider, localUrl, localModel, chat, readJournal }) => ({ provider, localUrl, localModel, chat, readJournal }),
+      partialize: ({ provider, localUrl, localModel, everyday, localFallback, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, chat, readJournal }),
     },
   ),
 );
