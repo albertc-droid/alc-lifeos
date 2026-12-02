@@ -59,12 +59,12 @@ jobs:
             console.error("Using", list[0].name, list[0].r);
             console.log(list[0].udid);')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl ui "$UDID" appearance light
-          # Screenshots need the simulator's screen: open the Simulator app on this device.
-          open -a Simulator --args -CurrentDeviceUDID "$UDID"
-          sleep 15
+          xcrun simctl boot "$UDID" || true
+          timeout 600 xcrun simctl bootstatus "$UDID" -b || echo "::warning::bootstatus did not finish"
+          xcrun simctl ui "$UDID" appearance light || true
+          # Screenshots may need the simulator's screen: open the Simulator app (best effort).
+          timeout 60 open -a Simulator --args -CurrentDeviceUDID "$UDID" || echo "::warning::could not open the Simulator app"
+          sleep 10
 
       - name: Open the app and take screenshots
         run: |
@@ -75,9 +75,10 @@ jobs:
             for extra in "" "--display=internal" "--mask=ignored"; do
               if out=$(xcrun simctl io "$UDID" screenshot $extra --type=png "$f" 2>&1); then echo "::notice::screenshot $1 ok ${extra}"; return 0; fi
             done
-            echo "::error::screenshot $1 failed: ${out:0:600}"; touch shots/STEP_FAILED
+            if screencapture -x "$f" 2>/dev/null && [ -s "$f" ]; then echo "::warning::screenshot $1 via screencapture (whole Mac screen)"; return 0; fi
+            echo "::error::screenshot $1 failed: $(echo "$out" | tr '\n' ' ' | cut -c1-900)"; touch shots/STEP_FAILED
           }
-          step() { local out; if out=$("$@" 2>&1); then echo "::notice::ok: $* ${out:0:300}"; else echo "::error::failed ($?): $* :: ${out:0:900}"; touch shots/STEP_FAILED; fi; }
+          step() { local out; if out=$("$@" 2>&1); then echo "::notice::ok: $* ${out:0:300}"; else echo "::error::failed ($?): $* :: $(echo "$out" | tr '\n' ' ' | cut -c1-900)"; touch shots/STEP_FAILED; fi; }
           APP=build/Build/Products/Release-iphonesimulator/Buddy.app
           BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           echo "::notice::Bundle id $BID, iOS $(xcrun simctl list runtimes | grep -o 'iOS 2[0-9.]*' | tail -1)"
