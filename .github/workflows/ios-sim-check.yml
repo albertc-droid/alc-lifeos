@@ -66,20 +66,28 @@ jobs:
       - name: Open the app and take screenshots
         run: |
           mkdir -p shots
-          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/Buddy.app
-          xcrun simctl launch "$UDID" com.albertcdroid.lifeos
+          # Each step's output goes into an annotation, so it can be read without the full log.
+          step() { local out; if out=$("$@" 2>&1); then echo "::notice::ok: $* ${out:0:300}"; else echo "::error::failed ($?): $* :: ${out:0:900}"; touch shots/STEP_FAILED; fi; }
+          APP=build/Build/Products/Release-iphonesimulator/Buddy.app
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "::notice::Bundle id $BID, iOS $(xcrun simctl list runtimes | grep -o 'iOS 2[0-9.]*' | tail -1)"
+          step xcrun simctl install "$UDID" "$APP"
+          step xcrun simctl launch "$UDID" "$BID"
           sleep 25
-          xcrun simctl io "$UDID" screenshot shots/1-today-light.png
-          xcrun simctl openurl "$UDID" "lifeos://goals"; sleep 4
-          xcrun simctl io "$UDID" screenshot shots/2-goals-light.png
-          xcrun simctl ui "$UDID" appearance dark; sleep 4
-          xcrun simctl io "$UDID" screenshot shots/3-goals-dark.png
-          xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
-          xcrun simctl io "$UDID" screenshot shots/4-today-dark.png
+          step xcrun simctl io "$UDID" screenshot shots/1-today-light.png
+          step xcrun simctl openurl "$UDID" "lifeos://goals"; sleep 4
+          step xcrun simctl io "$UDID" screenshot shots/2-goals-light.png
+          step xcrun simctl ui "$UDID" appearance dark; sleep 4
+          step xcrun simctl io "$UDID" screenshot shots/3-goals-dark.png
+          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          step xcrun simctl io "$UDID" screenshot shots/4-today-dark.png
           # Still running? (a crash would end the process)
-          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "com.albertcdroid.lifeos"; then
+          if ! xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
             echo "::error::Buddy is not running in the simulator any more (crashed?)"
-            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+            for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do
+              echo "::error::Crash report: $(grep -E 'Exception Type|Termination Reason|Triggered by Thread' "$f" | head -5 | tr '\n' ' ')"
+              grep -A12 -E '"exception"|Last Exception Backtrace|Thread [0-9]+ Crashed' "$f" | head -40 | tr '\n' ' ' | cut -c1-3000 | sed 's/^/::error::/'
+            done
             touch shots/CRASHED
           fi
           ls -la shots
@@ -98,9 +106,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls shots/*.png >/dev/null 2>&1 || exit 0
+          gh release delete "sim-check-${GITHUB_RUN_NUMBER}" --yes --cleanup-tag 2>/dev/null || true
           gh release create "sim-check-${GITHUB_RUN_NUMBER}" shots/* --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "Simulator check ${GITHUB_RUN_NUMBER}" --notes "Screenshots from the iPhone simulator for ${GITHUB_SHA::7}. Safe to delete."
           echo "::notice::Screenshots: release sim-check-${GITHUB_RUN_NUMBER}"
 
-      - name: Fail if the app crashed
-        run: test ! -f shots/CRASHED
+      - name: Fail if the app crashed or a step failed
+        run: test ! -f shots/CRASHED && test ! -f shots/STEP_FAILED
