@@ -5,6 +5,7 @@
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/newsreader": "^0.4.1",
+    "@expo/ui": "~58.0.30",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.119.2",
@@ -26,6 +27,7 @@
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
     "expo-updates": "~58.0.23",
+    "expo-widgets": "~58.0.30",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.1",
@@ -38,6 +40,7 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "patch-package": "^8.0.1",
     "typescript": "~6.0.3",
     "workbox-cli": "^7.4.1"
   },
@@ -49,7 +52,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "build:web": "expo export --platform web --clear && workbox generateSW workbox-config.js",
-    "build:vercel": "npm run build:web && node scripts/build-ota.mjs"
+    "build:vercel": "npm run build:web && node scripts/build-ota.mjs",
+    "postinstall": "patch-package"
   },
   "private": true
 }

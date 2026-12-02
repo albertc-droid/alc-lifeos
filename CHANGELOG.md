@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.22.0 (2026-12-02)
+- **Buddy on your home screen.** Four widgets for the iPhone and Android home screens (touch and hold the home screen, then **Widgets** / **+** → Buddy). How to add them is also in **Settings → Home-screen widgets**.
+- **Today:** your big three and habits with "2 of 5 done". **Tap a row to tick it off right on the widget**, no need to open Buddy; the app picks it up and syncs next time it opens. Rolls over to tomorrow's list at midnight (tomorrow's big three if you set them the evening before).
+- **Now & next:** what's on now and next from your day plan (and your phone calendar), and a running focus session with its time left.
+- **Daily highlight:** today's highlight from your reading or one of your pinned ideas, otherwise the day's Stoic quote.
+- **Quick capture:** one tap opens Buddy straight into a new task, note, journal entry or a chat with Buddy.
+- **iPhone Lock Screen:** a ring with today's ticks, a "Big three 1/3 · habits 2/4" line, and Now & next. A **running focus timer counts down on the Lock Screen and in the Dynamic Island**.
+- Needs one reinstall of the app on both phones (new phone parts). The website has no widgets.
+
 ## 1.21.1 (2026-12-02)
 - **The Capture card got some love.** The four kinds (Task, Note, Bugged, Spark) now sit on one line with small icons, at any text size, and the picked one is clearly lit.
 - **Calmer box:** a plain question ("What needs doing?") instead of example text that looked already typed, with one short example under it.

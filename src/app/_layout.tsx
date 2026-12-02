@@ -19,7 +19,11 @@ import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { fixTelosEscapes, useStore } from '@/lib/store';
 import { startSync } from '@/lib/sync';
+import { startWidgets } from '@/lib/widgets';
 import { type, useTheme } from '@/theme';
+
+/** A deep link (e.g. from a home-screen widget) to a sheet or page still has the tabs underneath to go back to. */
+export const unstable_settings = { anchor: '(tabs)' };
 
 configureNotifications();
 startClock();
@@ -38,6 +42,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!hydrated) return;
     fixTelosEscapes();
+    startWidgets();
     return startSync();
   }, [hydrated]);
 

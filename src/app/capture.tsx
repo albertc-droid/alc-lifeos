@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -64,7 +64,9 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
 /** Quick capture from anywhere: the glass + button, or ⌘K on the web. */
 export default function Capture() {
   const t = useTheme();
-  const [kind, setKind] = useState<Kind>('task');
+  // `kind` comes from the Quick capture widget (lifeos://capture?kind=note).
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Kind>(KINDS.some((x) => x.value === params.kind) ? (params.kind as Kind) : 'task');
   const [text, setText] = useState('');
   const areas = useStore(useShallow(selectAreas));
   const k = KINDS.find((x) => x.value === kind)!;

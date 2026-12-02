@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buddy",
     "slug": "lifeos",
-    "version": "1.21.1",
+    "version": "1.22.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -60,6 +60,97 @@
         {
           "microphonePermission": "Buddy records voice notes when you tap Voice.",
           "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "enablePushNotifications": false,
+          "widgets": [
+            {
+              "name": "Today",
+              "displayName": "Today",
+              "description": "Your big three and habits. Tick them off right here.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryCircular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "src/widgets/today.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "minWidth": 250,
+                "minHeight": 110,
+                "initialLayout": "src/widgets/today.android.tsx"
+              }
+            },
+            {
+              "name": "NowNext",
+              "displayName": "Now & next",
+              "description": "What's on now and next from your day plan, and your focus timer.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
+                "initialLayout": "src/widgets/nownext.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 3,
+                "targetCellHeight": 2,
+                "minWidth": 180,
+                "minHeight": 110,
+                "initialLayout": "src/widgets/nownext.android.tsx"
+              }
+            },
+            {
+              "name": "Highlight",
+              "displayName": "Daily highlight",
+              "description": "Today's highlight from your reading, or a Stoic quote.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ],
+                "initialLayout": "src/widgets/highlight.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "minWidth": 250,
+                "minHeight": 110,
+                "initialLayout": "src/widgets/highlight.android.tsx"
+              }
+            },
+            {
+              "name": "Capture",
+              "displayName": "Quick capture",
+              "description": "Jump straight to a new task, note, journal entry or Buddy.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium"
+                ],
+                "initialLayout": "src/widgets/capture.ios.tsx"
+              },
+              "android": {
+                "targetCellWidth": 4,
+                "targetCellHeight": 1,
+                "minWidth": 250,
+                "minHeight": 60,
+                "resizeMode": "horizontal",
+                "initialLayout": "src/widgets/capture.android.tsx"
+              }
+            }
+          ]
         }
       ]
     ],
