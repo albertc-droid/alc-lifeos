@@ -1,5 +1,5 @@
 import { tap } from '@/lib/haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -22,7 +22,9 @@ const COPY: Record<Kind, { placeholder: string; hint: string; done: string }> = 
 
 /** Quick capture from anywhere: the glass + button, or ⌘K on the web. */
 export default function Capture() {
-  const [kind, setKind] = useState<Kind>('task');
+  // `kind` comes from the Quick capture widget (lifeos://capture?kind=note).
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Kind>(params.kind && params.kind in COPY ? (params.kind as Kind) : 'task');
   const [text, setText] = useState('');
   const areas = useStore(useShallow(selectAreas));
   const preview = useQuickPreview(kind === 'task' ? text : '');

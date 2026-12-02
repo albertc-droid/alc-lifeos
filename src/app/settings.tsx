@@ -20,6 +20,7 @@ import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, listLocalModels, needsHttps } from '@/lib/ai';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
+import { refreshWidgets, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
 
@@ -33,6 +34,7 @@ export default function Settings() {
       <SyncCard />
       <AppleHealth />
       <TimeSettings />
+      <WidgetsHelp />
       <PeopleLink />
       <MoneyLink />
       <NotesLink />
@@ -223,6 +225,29 @@ function TimeSettings() {
           {msg ? <Muted>{msg}</Muted> : null}
         </>
       ) : <Muted>Your phone’s calendar shows on the day plan in the iPhone and Android apps.</Muted>}
+    </Section>
+  );
+}
+
+/** Home-screen widgets (v1.22.0): how to add them, and a refresh. Phones only; the website says where they are. */
+function WidgetsHelp() {
+  const [at, setAt] = useState<number | null>(() => widgetsUpdatedAt());
+  const ios = Platform.OS === 'ios';
+  const steps = ios
+    ? 'Touch and hold an empty spot on the Home Screen → Edit → Add Widget → Buddy. For the Lock Screen: hold the Lock Screen → Customize → Lock Screen → tap the widget row → Buddy.'
+    : 'Touch and hold an empty spot on the home screen → Widgets → Buddy, then drag one onto the screen.';
+  return (
+    <Section label="Home-screen widgets" gap={10}
+      hint="Today (tick your big three and habits right there), Now & next, Daily highlight and Quick capture. A running focus timer shows on the Lock Screen too.">
+      {widgetsSupported ? (
+        <>
+          <Muted>{steps}</Muted>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Muted style={{ flex: 1 }}>{at ? `Last updated ${new Date(at).toTimeString().slice(0, 5)}` : 'They update whenever something changes here.'}</Muted>
+            <Btn kind="ghost" small icon="refresh" label="Refresh widgets" onPress={() => { refreshWidgets(true); setTimeout(() => setAt(widgetsUpdatedAt()), 1200); }} />
+          </Row>
+        </>
+      ) : <Muted>Widgets live on your phones: add them from the iPhone or Android home screen once the Buddy app is installed.</Muted>}
     </Section>
   );
 }

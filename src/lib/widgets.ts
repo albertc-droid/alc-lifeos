@@ -1,0 +1,5 @@
+// The website has no home-screen widgets; the phones use widgets.native.ts.
+export const widgetsSupported = false;
+export function startWidgets(): void {}
+export function refreshWidgets(_force = false): void {}
+export function widgetsUpdatedAt(): number | null { return null; }
