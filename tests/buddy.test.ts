@@ -155,3 +155,21 @@ test('buddy text: snapshot ids are taken out, ordinary colons stay; prompt asks 
   assert.equal(stripIds('First line.\n\nSecond (t:rent) line.', ids), 'First line.\n\nSecond line.');
   assert.match(BUDDY_SYSTEM, /never as YYYY-MM-DD, and never show the ids/);
 });
+
+test('buddy: time blocks card and the TIME snapshot', () => {
+  assert.deepEqual(parseAction('plan_blocks', { date: '2026-12-01', blocks: [{ title: 'Deep work', start: '09:00', minutes: 90, area: 'Money', focus: true }, { title: 'Nope', start: 'later', minutes: 30 }] }, ad),
+    { kind: 'plan_blocks', date: '2026-12-01', blocks: [{ title: 'Deep work', start: 540, mins: 90, areaId: 'area-money', focus: true }] });
+  assert.equal(parseAction('plan_blocks', { date: '2026-12-01', blocks: [] }, ad), null);
+  assert.equal(parseAction('plan_blocks', { date: 'tomorrow', blocks: [{ title: 'X', start: '9:00', minutes: 30 }] }, ad), null);
+  assert.ok(BUDDY_TOOLS.some((t) => t.name === 'plan_blocks'));
+  assert.ok(BUDDY_TOOLS.length <= 12); // the Edge Function accepts up to 12 tools
+  const c = buddyContext(data({ time: {
+    blocks: [{ id: 'b1', date: today, start: 21 * 60, mins: 30, title: 'Read', createdAt: 1, updatedAt: 1 }],
+    focus: [{ id: 'f', date: today, startedAt: 1, planMins: 25, endedAt: 2, mins: 25, areaId: 'area-health', createdAt: 1, updatedAt: 1 }],
+    plans: [], events: [{ id: 'e', start: 22 * 60, mins: 60, title: 'Call with Sam', kind: 'event' }],
+  } }), { now, day: today, today, includeEntries: false });
+  assert.match(c, /TIME & FOCUS/);
+  assert.match(c, /21:00–21:30 Read; 22:00–23:00 Call with Sam \(phone calendar\)/);
+  assert.match(c, /Focus time this week: 25m in 1 sessions \(today 25m\); by area: Health & body 25m/);
+  assert.doesNotMatch(buddyContext(data(), { now, day: today, today, includeEntries: false }), /TIME & FOCUS/);
+});

@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.19.0 (2026-12-02)
+- **Time & focus, a new part of Buddy.** A **Time & focus** card on Today, right under your big three, and a **Time** page (desktop: Time in the sidebar).
+- **Your day as a timeline.** Add a block in one line ("Deep work 9-11 #work", "Gym 18:00 1h"), or tap an empty hour. Hold a block and drag it to move it; drag its bottom edge to make it longer. **Fill my day** gives your big three a time in your free stretches.
+- **Your phone's calendar on the day plan** (iPhone and Android app): switch it on under **Settings → Time & focus**. Events are only read, and stay on your phone.
+- **Focus timer.** Pick what and how long (25, 50, 90 minutes or your own), and a calm ring counts down. Leave the screen and it keeps going; your phone tells you when it's done. The minutes are logged to the life area, so the Time page, Insights and Buddy show where your hours go.
+- **Sunday planning.** From Saturday, Today invites you to plan the week: look back at last week, pick three outcomes, give your tasks a day, and block focus time for each outcome.
+- **Buddy plans with you.** Ask "plan my day" and Buddy suggests time blocks around your calendar as a card; nothing changes until you tap **Block them**.
+- **One reinstall needed on the phones** for this version (it adds the calendar). After that, updates come over the air again.
+
 ## 1.18.2 (2026-12-02)
 - **Haptics everywhere you'd expect them (phones).** A light tap when you tick off a task, a habit, a big three item or a goal step, when you save a quick capture, and when you say **Do it** to Buddy. A soft tick when you pick a score, a mood or an option.
 - **A little celebration buzz** when all three of your big three are done, when you mark a goal achieved, and when you finish the daily check-in.

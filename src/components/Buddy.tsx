@@ -5,6 +5,7 @@ import type { ActionItem, BuddyAction } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
 import { dueLabel, fmtDay } from '@/lib/dates';
 import { today, useStore } from '@/lib/store';
+import { fmtRange } from '@/lib/time';
 import { font, radius, type, useTheme } from '@/theme';
 import { Btn, Row, T, Tag, type IconName } from './ui';
 
@@ -56,6 +57,9 @@ function useLook(a: BuddyAction): Look {
       return { icon: 'repeat-outline', label: 'Add habit', doneLabel: 'Habit added', yes: 'Add habit', title: a.name, editable: true, details: [area(a.areaId)].filter(Boolean) as string[] };
     case 'set_big_three':
       return { icon: 'list-outline', label: `Big three for ${a.day}`, doneLabel: 'Big three set', yes: 'Set them', title: '', editable: false, details: [], list: a.items };
+    case 'plan_blocks':
+      return { icon: 'time-outline', label: `Time blocks · ${a.date === d ? 'today' : dueLabel(a.date, d).text === 'Tomorrow' ? 'tomorrow' : fmtDay(a.date)}`, doneLabel: 'Blocked on your day plan', yes: 'Block them', title: '', editable: false,
+        details: [], list: a.blocks.map((b) => `${fmtRange(b.start, b.mins)}  ${b.title}${b.focus ? ' ⚡' : ''}${area(b.areaId) ? ` · ${area(b.areaId)}` : ''}`) };
     case 'start_journal':
       return { icon: 'book-outline', label: 'Journal prompt', doneLabel: 'Opened in your journal', yes: 'Write it out', title: a.prompt, editable: true, details: [] };
   }
@@ -86,7 +90,7 @@ export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (ye
       ) : null}
       {look.list?.length ? (
         <View style={{ gap: 2 }}>
-          {look.list.map((x, i) => <T key={i} v="small" c="ink2">{item.action.kind === 'set_big_three' ? `${i + 1}. ${x}` : `☐ ${x}`}</T>)}
+          {look.list.map((x, i) => <T key={i} v="small" c="ink2">{item.action.kind === 'set_big_three' ? `${i + 1}. ${x}` : item.action.kind === 'plan_blocks' ? x : `☐ ${x}`}</T>)}
         </View>
       ) : null}
       {look.details.length ? (

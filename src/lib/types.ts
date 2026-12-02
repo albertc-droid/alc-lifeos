@@ -238,6 +238,56 @@ export interface Worth extends Base {
   values: Record<ID, number>;
 }
 
+/** A time block on a day (Time & focus, v1.19.0): "Deep work 9:00–11:00". Linked to a task or habit when it is one. */
+export interface Block extends Base {
+  /** YYYY-MM-DD, local */
+  date: string;
+  /** Minutes after midnight */
+  start: number;
+  /** Length in minutes */
+  mins: number;
+  title: string;
+  ref?: { kind: 'task' | 'habit'; id: ID } | null;
+  areaId?: ID | null;
+  /** A focus block: "Start focus" is offered on it */
+  focus?: boolean;
+  createdAt: number;
+}
+
+/** One focus session (Time & focus, v1.19.0). Running while `endedAt` is empty, so every device sees the timer. */
+export interface FocusSession extends Base {
+  /** YYYY-MM-DD the session started on */
+  date: string;
+  /** ms */
+  startedAt: number;
+  /** Planned length in minutes */
+  planMins: number;
+  /** ms; empty while running */
+  endedAt?: number | null;
+  /** Minutes actually focused (set when it ends) */
+  mins?: number | null;
+  title?: string | null;
+  areaId?: ID | null;
+  taskId?: ID | null;
+  blockId?: ID | null;
+  createdAt: number;
+}
+
+/** One outcome for the week (Sunday plan). */
+export interface Outcome { id: ID; title: string; areaId?: ID | null; done?: boolean }
+
+/** The weekly plan (Sunday planning, v1.19.0); id = the Monday of the week planned. */
+export interface WeekPlan extends Base {
+  week: string;
+  outcomes: Outcome[];
+  /** "What worked, what will you change?" from the look back */
+  lookback?: string;
+  /** Focus hours aimed for this week */
+  focusTarget?: number | null;
+  /** ms, set when the plan was finished */
+  plannedAt?: number | null;
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -264,7 +314,10 @@ export interface Entities {
   pots: Pot;
   wants: Want;
   worth: Worth;
+  blocks: Block;
+  focus: FocusSession;
+  plans: WeekPlan;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans'];

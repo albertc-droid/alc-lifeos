@@ -37,3 +37,30 @@ export async function cancelDailyCheckin() {
   if (!remindersSupported) return;
   await Notifications.cancelScheduledNotificationAsync(ID).catch(() => {});
 }
+
+const FOCUS_ID = 'focus-end';
+
+/** Focus timer (v1.19.0): a notification when the session ends, in case the phone is locked. Asks permission once. */
+export async function scheduleFocusEnd(endAt: number, title: string): Promise<void> {
+  if (!remindersSupported) return;
+  try {
+    const perm = await Notifications.getPermissionsAsync();
+    const granted = perm.granted || (perm.canAskAgain && (await Notifications.requestPermissionsAsync()).granted);
+    if (!granted) return;
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('focus', { name: 'Focus timer', importance: Notifications.AndroidImportance.HIGH });
+    }
+    await Notifications.cancelScheduledNotificationAsync(FOCUS_ID).catch(() => {});
+    if (endAt <= Date.now() + 5000) return;
+    await Notifications.scheduleNotificationAsync({
+      identifier: FOCUS_ID,
+      content: { title: 'Focus done', body: `${title}: time for a short break.`, sound: true },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: endAt, channelId: 'focus' },
+    });
+  } catch { /* the timer still works on screen */ }
+}
+
+export async function cancelFocusEnd() {
+  if (!remindersSupported) return;
+  await Notifications.cancelScheduledNotificationAsync(FOCUS_ID).catch(() => {});
+}

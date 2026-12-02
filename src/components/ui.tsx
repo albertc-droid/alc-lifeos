@@ -6,6 +6,7 @@ import {
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { create } from 'zustand';
 import { dueLabel } from '@/lib/dates';
 import { tick } from '@/lib/haptics';
 import type { Area, Goal, Task } from '@/lib/types';
@@ -25,6 +26,9 @@ export function T({ v = 'body', c = 'ink', style, children, ...rest }: {
   return <Text {...rest} style={[type[v], { color: t[c] }, style]}>{children}</Text>;
 }
 
+/** While something on the page is being dragged (a time block), the page itself stops scrolling. */
+export const useScrollLock = create<{ locked: boolean }>(() => ({ locked: false }));
+
 /**
  * A page: eyebrow, serif title, sub line, then sections on a white ground.
  * On wide screens `aside` becomes a side column; on phones it follows the main column.
@@ -36,6 +40,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
   const wide = useWide();
   const insets = useSafeAreaInsets();
   const max = aside && wide ? PAGE + 48 + 300 : PAGE;
+  const locked = useScrollLock((x) => x.locked);
   return (
     // Keyboard: iOS insets the scroll view itself; Android (edge-to-edge, window doesn't resize) shrinks it
     // with padding so the focused field scrolls into view above the keyboard.
@@ -43,6 +48,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
     <ScrollView
       style={{ backgroundColor: t.ground }}
       automaticallyAdjustKeyboardInsets
+      scrollEnabled={!locked}
       contentContainerStyle={{
         paddingTop: insets.top + (wide ? 48 : 22),
         // Room for the floating bar, + and Buddy buttons on phones.

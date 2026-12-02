@@ -6,7 +6,7 @@ import { type, useTheme, useWide } from '@/theme';
 import { Glass } from './Glass';
 import { RemoveX, T } from './ui';
 
-export const closeSheet = (fallback: '/' | '/tasks' = '/') => (router.canGoBack() ? router.back() : router.replace(fallback));
+export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.canGoBack() ? router.back() : router.replace(fallback));
 
 /**
  * Glass sheet over a dimmed page (route presented as a transparent modal).

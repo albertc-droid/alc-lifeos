@@ -33,6 +33,11 @@ export interface Settings {
   briefingOn?: boolean;
   /** iPhone tab bar (v1.18.1): Apple's own Liquid Glass bar, or Buddy's drawn one. Missing = Apple's where available. */
   tabBar?: 'apple' | 'buddy';
+  /** Phone calendar on the day plan (v1.19.0, phones only): on, and which calendars (missing = all) */
+  calendarOn?: boolean;
+  calendarIds?: string[] | null;
+  /** Last focus length picked, in minutes */
+  focusMins?: number;
   /** App version last opened on this device, for the "Buddy was updated" note */
   lastSeenVersion?: string;
 }
@@ -64,7 +69,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -212,8 +217,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -236,6 +241,8 @@ export const selectBills = (s: State) => live(s.bills ?? {}).sort((a, b) => a.du
 export const selectPots = (s: State) => live(s.pots ?? {}).sort((a, b) => a.createdAt - b.createdAt);
 export const selectWants = (s: State) => live(s.wants ?? {}).sort((a, b) => a.until.localeCompare(b.until));
 export const selectWorth = (s: State) => live(s.worth ?? {}).sort((a, b) => a.month.localeCompare(b.month));
+export const selectBlocks = (s: State) => live(s.blocks ?? {}).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
+export const selectFocus = (s: State) => live(s.focus ?? {}).sort((a, b) => b.startedAt - a.startedAt);
 export const selectSparks = (s: State) => live(s.sparks).sort((a, b) => a.createdAt - b.createdAt);
 export const selectEntries = (s: State) => live(s.entries).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 export const selectFriction = (s: State) => live(s.friction).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);

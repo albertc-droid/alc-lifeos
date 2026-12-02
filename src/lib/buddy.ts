@@ -14,6 +14,7 @@ import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { moneySummary, type MoneyData } from './money.ts';
+import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
 import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Person, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
@@ -29,7 +30,7 @@ How you answer:
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 
-Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, and open a journal prompt. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
+Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
 Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
 
@@ -95,6 +96,24 @@ export const BUDDY_TOOLS: ToolDef[] = [
     }, ['day', 'items']),
   },
   {
+    name: 'plan_blocks',
+    description: 'Suggest time blocks for one day (a day plan, or time for a task or outcome). Shows them as a card; they are added only if the user taps "Block them". Fit them around the phone-calendar events and blocks already in the snapshot.',
+    input_schema: obj({
+      date: str('The day, YYYY-MM-DD.'),
+      blocks: {
+        type: 'array',
+        description: '1 to 6 blocks, in time order.',
+        items: obj({
+          title: str('What, e.g. "Deep work: report" or the task\'s title.'),
+          start: str('Start time, 24-hour HH:MM, e.g. "09:30".'),
+          minutes: { type: 'integer', description: 'Length in minutes, 15 to 240.' },
+          area: str('Optional: one of the user\'s life area names.'),
+          focus: { type: 'boolean', description: 'Optional: true for a focus block (deep work).' },
+        }, ['title', 'start', 'minutes']),
+      },
+    }, ['date', 'blocks']),
+  },
+  {
     name: 'start_journal',
     description: 'Suggest a journal prompt. If they tap "Write it out", the journal opens with this prompt at the top.',
     input_schema: obj({ prompt: str('One open question, e.g. "What would make tomorrow feel lighter?"') }, ['prompt']),
@@ -113,6 +132,7 @@ export type BuddyAction =
   | { kind: 'add_goal'; title: string; why: string | null; areaId: string | null; target: string | null; steps: string[] }
   | { kind: 'add_habit'; name: string; areaId: string | null }
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
+  | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
   | { kind: 'start_journal'; prompt: string };
 
 export interface ActionData {
@@ -185,6 +205,11 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       if (!items.length) return null;
       return { kind: 'set_big_three', day: i.day === 'tomorrow' ? 'tomorrow' : 'today', items };
     }
+    case 'plan_blocks': {
+      const date = cleanDate(i.date);
+      const blocks = parseBlockIdeas(i.blocks, data.areas, areaIdFor).slice(0, 6);
+      return date && blocks.length ? { kind: 'plan_blocks', date, blocks } : null;
+    }
     case 'start_journal': {
       const prompt = clean(i.prompt, 300);
       return prompt ? { kind: 'start_journal', prompt } : null;
@@ -255,6 +280,8 @@ export interface BuddyData {
   people?: Person[];
   /** Money hub (only when the user lets Buddy see it; moneySummary checks the switch) */
   money?: MoneyData;
+  /** Time & focus: blocks, focus sessions, week plans, and today's phone-calendar events (this device only) */
+  time?: Omit<TimeData, 'areas'>;
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -305,6 +332,8 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const big3 = (date: string) => resolveBig3(ci.get(date)?.big3 ?? [], taskMap, habitMap, date).filter((v) => v.kind !== 'empty');
   const fmtBig3 = (date: string) => big3(date).map((v, i) => `${i + 1}. ${one(v.title, 100)}${v.kind === 'habit' ? ' (habit)' : ''}${v.done ? ' (done)' : ''}`).join('  ') || 'not set';
   L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
+
+  if (d.time) L.push('', 'TIME & FOCUS (their day plan as time blocks, phone-calendar events, focus sessions, the week\'s plan; times are 24-hour):', ...timeSummary({ ...d.time, areas }, today, minuteOf(now)).map((l) => `- ${l}`));
 
   const open = tasks.filter((t) => !t.done);
   const taskLine = (t: Task) => {

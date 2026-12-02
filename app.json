@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buddy",
     "slug": "lifeos",
-    "version": "1.18.2",
+    "version": "1.19.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -40,7 +40,13 @@
           "enableRemoteNotifications": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Buddy shows your calendar events next to your day plan, so you can plan around them. It only reads them, and they stay on this phone."
+        }
+      ]
     ],
     "scheme": "lifeos",
     "runtimeVersion": {
