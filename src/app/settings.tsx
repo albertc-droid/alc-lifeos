@@ -20,7 +20,7 @@ import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, listLocalModels, needsHttps } from '@/lib/ai';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
-import { refreshWidgets, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
+import { refreshWidgets, widgetsError, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
 
@@ -242,6 +242,7 @@ function WidgetsHelp() {
       {widgetsSupported ? (
         <>
           <Muted>{steps}</Muted>
+          {widgetsError() ? <Muted>{`Widgets couldn’t start on this phone: ${widgetsError()!.slice(0, 160)}`}</Muted> : null}
           <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Muted style={{ flex: 1 }}>{at ? `Last updated ${new Date(at).toTimeString().slice(0, 5)}` : 'They update whenever something changes here.'}</Muted>
             <Btn kind="ghost" small icon="refresh" label="Refresh widgets" onPress={() => { refreshWidgets(true); setTimeout(() => setAt(widgetsUpdatedAt()), 1200); }} />

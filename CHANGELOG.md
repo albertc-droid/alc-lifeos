@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.23.1 (2026-12-02)
+- **Fix: Buddy crashed as soon as it opened on iPhone** after the widgets update (1.22.0 and 1.23.0). The widget part now starts separately, so even if it fails, Buddy itself always opens; Settings → Home-screen widgets says if the widgets couldn't start.
+
 ## 1.23.0 (2026-12-02)
 - **The Hub: every part of Buddy in one place.** A new **Hub** tab in the middle of the tab bar shows each part of Buddy as a live tile: Time & focus, Habits, Notes, Reading, Money, People, your weekly plan or review, Insights, Health, Buddy and Settings.
 - **Each tile tells you what's going on** ("Next 14:00 · Deep work", "2 of 4 done today", "3 to sort", "$380 left this month", "Dad's birthday in 3 days"), with an ember dot when something wants your attention.

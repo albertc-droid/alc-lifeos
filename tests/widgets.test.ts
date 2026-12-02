@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyTicks, focusActivityPlan, highlightProps, nowNextMoments, nowNextProps, ticksIn, todayProps } from '../src/lib/widgetData.ts';
+import { applyTicks, focusActivityPlan, highlightProps, nowNextMoments, nowNextProps, storable, ticksIn, todayProps } from '../src/lib/widgetData.ts';
 import type { Block, FocusSession, Habit, Journal, Read, Task } from '../src/lib/types.ts';
 
 const day = '2026-12-02';
@@ -66,11 +66,12 @@ test('widgets: Now & next carries blocks and timed phone events, a running focus
   assert.deepEqual(p.days[day], [{ s: 540, m: 120, t: 'Deep work', f: 1 }, { s: 780, m: 60, t: 'Lunch with Sam', e: 1 }]);
   assert.deepEqual(p.days[tomorrow], [{ s: 480, m: 30, t: 'Walk' }]);
   assert.deepEqual(p.focus, { t: 'Report', s: 1000, e: 1000 + 25 * 60000 });
-  assert.equal(nowNextProps(day, { blocks, events, focus: { ...focus, endedAt: 5 } }).focus, null);
+  assert.ok(!('focus' in nowNextProps(day, { blocks, events, focus: { ...focus, endedAt: 5 } })), 'no focus key at all (never null)');
 
   const start = 0; // midnight of today
   const now = 10 * 3600000; // 10:00, inside Deep work
-  const m = nowNextMoments({ ...p, focus: null }, day, now, start);
+  const { focus: _f, ...noFocus } = p;
+  const m = nowNextMoments(noFocus, day, now, start);
   assert.deepEqual(m, [now, 11 * 3600000, 13 * 3600000, 14 * 3600000, 24 * 3600000 + 1000]);
 });
 
@@ -92,4 +93,12 @@ test('widgets: the focus Live Activity starts, updates on +5 and ends with the s
   assert.deepEqual(focusActivityPlan({ ...f, endedAt: 5 }, props, 1000), { op: 'end' });
   assert.deepEqual(focusActivityPlan(null, null, 1000), { op: 'none' });
   assert.deepEqual(focusActivityPlan(f, props, 26 * 60000), { op: 'end' });
+});
+
+test('widgets: props never carry null (iPhone keeps them in UserDefaults, which throws on null: the v1.22.0 launch crash)', () => {
+  const hasNull = (v: unknown): boolean => v === null || v === undefined || (typeof v === 'object' && Object.values(v as object).some(hasNull));
+  assert.deepEqual(storable({ a: null, b: [1, null, { c: undefined, d: 'x' }], e: { f: null } }), { b: [1, { d: 'x' }], e: {} });
+  const p = nowNextProps(day, { blocks: [], events: {}, focus: null });
+  assert.equal(hasNull(storable(p)), false);
+  assert.equal(hasNull(storable(todayProps(day, { journal: {}, tasks: {}, habits: [habit('h1', 'Walk')] }))), false);
 });

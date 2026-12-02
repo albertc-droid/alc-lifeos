@@ -43,4 +43,9 @@ const CaptureWidget = (props: { u: number }, env: WidgetEnvironment) => {
   );
 };
 
-export default createWidget('Capture', CaptureWidget, { u: 0 });
+// Registered inside a try: an error here must never stop Buddy itself from opening (v1.23.1). No null values
+// in the props: the iPhone stores them in UserDefaults, which can't hold null (that crashed v1.22.0 at launch).
+function register() {
+  try { return createWidget('Capture', CaptureWidget, { u: 0 }); } catch { return null; }
+}
+export default register();

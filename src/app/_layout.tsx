@@ -22,9 +22,6 @@ import { startSync } from '@/lib/sync';
 import { startWidgets } from '@/lib/widgets';
 import { type, useTheme } from '@/theme';
 
-/** A deep link (e.g. from a home-screen widget) to a sheet or page still has the tabs underneath to go back to. */
-export const unstable_settings = { anchor: '(tabs)' };
-
 configureNotifications();
 startClock();
 registerServiceWorker();

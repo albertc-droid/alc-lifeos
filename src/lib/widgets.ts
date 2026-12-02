@@ -3,3 +3,4 @@ export const widgetsSupported = false;
 export function startWidgets(): void {}
 export function refreshWidgets(_force = false): void {}
 export function widgetsUpdatedAt(): number | null { return null; }
+export function widgetsError(): string | null { return null; }
