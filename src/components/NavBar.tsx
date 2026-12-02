@@ -1,9 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Platform, Pressable, Text, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { useKeyboardOpen } from '@/lib/keyboard';
+import { nearestTab, TAB_STEP, TAB_W, tabUnits } from '@/lib/tabPill';
 import { APP_VERSION } from '@/lib/version';
 import { BuddyButton, BuddyFace } from './Buddy';
 import { Glass } from './Glass';
@@ -122,23 +125,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       {/* Soft fade so content doesn't collide with the floating bar. */}
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 130, ...fade(`linear-gradient(to bottom, ${t.ground}00, ${t.ground}${t.dark ? 'D9' : 'B3'})`) }} />
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
-        <Glass radius={31} style={{ height: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 2, flexShrink: 1 }}>
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 2 }}>
-            {state.routes.map((r, i) => {
-              const focused = i === state.index;
-              const tab = TABS.find((x) => x.name === r.name);
-              if (!tab) return null;
-              return (
-                <Pressable key={r.key} onPress={() => press(r.key, focused)} accessibilityRole="tab" aria-selected={focused}
-                  accessibilityLabel={tab.title}
-                  style={{ width: 56, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: focused ? t.selected : 'transparent' }}>
-                  <Ionicons name={iconFor(r.name, focused)} size={20} color={focused ? t.ink : t.ink2} />
-                  <Text style={[focused ? type.navActive : type.nav, { color: focused ? t.ink : t.ink2 }]}>{tab.title}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Glass>
+        <TabPill routes={state.routes} index={state.index} onPick={(i) => press(state.routes[i].key, i === state.index)} iconFor={iconFor} />
         {/* Buddy floats above the + (a column, so both stay inside the bar's touch area on Android). */}
         <View pointerEvents="box-none" style={{ alignItems: 'center', gap: 12 }}>
           <BuddyButton onPress={openBuddy} />
@@ -151,6 +138,156 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       </View>
     </View>
   );
+}
+
+const native = Platform.OS !== 'web';
+
+/**
+ * The phone tab bar (v1.18.0, after WhatsApp's): the selection pill slides between tabs on a soft spring. Press and it
+ * lifts into a clear glass lens that follows the finger, magnifies the icon under it and ticks on each tab; let go and
+ * it springs into the nearest tab and opens it. A quick tap does the same in one smooth move. Reduce Motion: no lens.
+ */
+function TabPill({ routes, index, onPick, iconFor }: {
+  routes: BottomTabBarProps['state']['routes']; index: number; onPick: (i: number) => void; iconFor: (name: string, focused: boolean) => IconName;
+}) {
+  const t = useTheme();
+  const n = routes.length;
+  const x = useRef(new Animated.Value(index)).current; // pill position in tab units
+  const lift = useRef(new Animated.Value(0)).current; // 0 = resting pill, 1 = glass lens
+  const [hover, setHover] = useState<number | null>(null);
+  const [row, setRow] = useState({ x: 0, y: 0 }); // tab row inside the glass bar
+  const rowRef = useRef<ViewInstance>(null);
+  const winX = useRef(0); // tab row's left edge on screen
+  const dragging = useRef(false);
+  const lastTab = useRef(index);
+  const still = useReduceMotion();
+
+  const measure = () => rowRef.current?.measureInWindow((wx) => { winX.current = wx; });
+  const spring = (v: Animated.Value, toValue: number, o: { speed?: number; bounciness?: number; delay?: number } = {}) =>
+    Animated.spring(v, { toValue, useNativeDriver: native, speed: o.speed ?? 14, bounciness: o.bounciness ?? 6, delay: o.delay });
+
+  // Follow tab changes made elsewhere (a link, the sidebar, a deep link).
+  useEffect(() => {
+    if (dragging.current) return;
+    lastTab.current = index;
+    if (still) x.setValue(index); else spring(x, index).start();
+  }, [index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const over = (u: number) => {
+    const i = nearestTab(u, n);
+    if (i !== lastTab.current) { lastTab.current = i; setHover(i); Haptics.selectionAsync().catch(() => {}); }
+  };
+
+  const pan = useMemo(() => {
+    const at = (pageX: number) => tabUnits(pageX - winX.current, n);
+    return {
+      onStartShouldSetResponderCapture: () => true,
+      onMoveShouldSetResponderCapture: () => true,
+      onResponderTerminationRequest: () => false,
+      onResponderGrant: (e: { nativeEvent: { pageX: number } }) => {
+        dragging.current = true;
+        measure();
+        const u = at(e.nativeEvent.pageX);
+        lastTab.current = index;
+        setHover(nearestTab(u, n));
+        if (!still) {
+          spring(lift, 1, { speed: 22, bounciness: 4 }).start();
+          spring(x, u, { speed: 24, bounciness: 2 }).start(); // glide to the finger instead of jumping
+        }
+      },
+      onResponderMove: (e: { nativeEvent: { pageX: number } }) => {
+        const u = at(e.nativeEvent.pageX);
+        if (!still) x.setValue(u);
+        over(u);
+      },
+      onResponderRelease: (e: { nativeEvent: { pageX: number } }) => {
+        dragging.current = false;
+        const i = nearestTab(at(e.nativeEvent.pageX), n);
+        setHover(null);
+        lastTab.current = i;
+        if (still) x.setValue(i);
+        else {
+          spring(x, i, { speed: 14, bounciness: 8 }).start(); // settles with a little wobble, like a drop
+          spring(lift, 0, { speed: 12, bounciness: 2, delay: 90 }).start();
+        }
+        if (i !== index) Haptics.selectionAsync().catch(() => {});
+        onPick(i);
+      },
+      onResponderTerminate: () => {
+        dragging.current = false;
+        setHover(null);
+        spring(x, index).start();
+        spring(lift, 0).start();
+      },
+    };
+  }, [index, n, still]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Built once: animated nodes rebuilt on every render lose their running springs.
+  const anim = useMemo(() => ({
+    slide: Animated.multiply(x, TAB_STEP),
+    restOpacity: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+    lensScaleX: lift.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.32] }),
+    lensScaleY: lift.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.24] }),
+    // How much each icon grows: 20 % right under the lens, fading out one tab away (lensProximity in lib/tabPill).
+    grow: Array.from({ length: n }, (_, i) => Animated.add(1, Animated.multiply(Animated.multiply(
+      x.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' }), lift), 0.2))),
+  }), [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { slide, restOpacity, lensScaleX, lensScaleY } = anim;
+  const rim = t.dark ? 'rgba(255,255,255,0.30)' : 'rgba(255,255,255,0.95)';
+  const lensLook = (native
+    ? { backgroundColor: t.dark ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.30)' }
+    : {
+      backgroundColor: t.dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.28)',
+      backdropFilter: 'saturate(1.8) brightness(1.08)', WebkitBackdropFilter: 'saturate(1.8) brightness(1.08)',
+      boxShadow: `0 8px 24px ${t.glass.shadow}, inset 0 1px 0 ${rim}, inset 1.5px 0 0 rgba(255,110,140,0.22), inset -1.5px 0 0 rgba(90,170,255,0.24), inset 0 -1px 0 rgba(255,255,255,${t.dark ? 0.10 : 0.5})`,
+    }) as object;
+
+  return (
+    <View style={{ flexShrink: 1 }}>
+      <Glass radius={31} style={{ height: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 2, flexShrink: 1 }}>
+        <View ref={rowRef} accessibilityRole="tablist" {...pan}
+          onLayout={(e) => { setRow({ x: e.nativeEvent.layout.x, y: e.nativeEvent.layout.y }); measure(); }}
+          style={[{ flexDirection: 'row', gap: 2 }, Platform.OS === 'web' ? ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as object) : null]}>
+          {/* The resting pill: slides under the tabs, fades as it lifts into the lens. */}
+          <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: TAB_W, height: 50, borderRadius: 25,
+            backgroundColor: t.selected, opacity: restOpacity, transform: [{ translateX: slide }] }} />
+          {routes.map((r, i) => {
+            const focused = i === index;
+            const lit = hover !== null ? i === hover : focused;
+            const tab = TABS.find((x2) => x2.name === r.name);
+            if (!tab) return null;
+            const grow = anim.grow[i];
+            return (
+              <Pressable key={r.key} onPress={() => onPick(i)} accessibilityRole="tab" aria-selected={focused} accessibilityLabel={tab.title}
+                style={{ width: TAB_W, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }}>
+                <Animated.View style={{ alignItems: 'center', gap: 2, transform: [{ scale: grow }] }}>
+                  <Ionicons name={iconFor(r.name, lit)} size={20} color={lit ? t.ink : t.ink2} />
+                  <Text style={[lit ? type.navActive : type.nav, { color: lit ? t.ink : t.ink2 }]}>{tab.title}</Text>
+                </Animated.View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Glass>
+      {/* The glass lens: a clear, slightly bigger bubble with a bright rim, riding the same spring as the pill. */}
+      <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: row.x, top: row.y, width: TAB_W, height: 50, borderRadius: 25,
+        borderWidth: 1, borderColor: rim, opacity: lift, shadowColor: '#000', shadowOpacity: t.dark ? 0.5 : 0.16, shadowRadius: 12, shadowOffset: { width: 0, height: 6 },
+        transform: [{ translateX: slide }, { scaleX: lensScaleX }, { scaleY: lensScaleY }] }, lensLook]}>
+        <View style={{ position: 'absolute', top: 3, left: 10, right: 10, height: 1, borderRadius: 1, backgroundColor: rim, opacity: 0.8 }} />
+      </Animated.View>
+    </View>
+  );
+}
+
+function useReduceMotion() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => live && setOn(v)).catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
+    return () => { live = false; sub.remove(); };
+  }, []);
+  return on;
 }
 
 /** Gradient fill: backgroundImage on web, experimental_backgroundImage on native (RN 0.76+). */

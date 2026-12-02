@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.18.0 (2026-12-02)
+- **The tab bar feels like WhatsApp's now.** The highlight glides to the tab you pick instead of jumping. Press and hold the bar and it lifts into a clear glass bubble that follows your finger, makes the icon under it a little bigger and gives a small tick on each tab. Let go and it springs into place and opens that tab.
+- If your phone has **Reduce Motion** on, the bar keeps it simple (no bubble).
+
 ## 1.17.0 (2026-12-02)
 - **Money: your money in one place, typed in by you** (no bank login). Open it from the Money card on Today, from Settings, or from the sidebar on the computer. Pick your currency the first time.
 - **Spending and budgets:** log a spend in one line ("12.50 lunch #food", "taxi 8 yesterday"), set a monthly budget per category, and see what's left this month, about how much a day keeps you on track, and where the month ends at this pace.
