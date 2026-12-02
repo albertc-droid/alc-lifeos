@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.18.1 (2026-12-02)
+- **iPhone: the tab bar is now Apple's own Liquid Glass**, the same one WhatsApp uses. Press and slide along it and the glass bubble really bends the icons under it. Buddy and the + now float just above the bar on the right.
+- Prefer the old look? **Settings → Appearance → Tab bar → Buddy's**.
+- Android and the website keep Buddy's gliding bar from 1.18.0.
+
 ## 1.18.0 (2026-12-02)
 - **The tab bar feels like WhatsApp's now.** The highlight glides to the tab you pick instead of jumping. Press and hold the bar and it lifts into a clear glass bubble that follows your finger, makes the icon under it a little bigger and gives a small tick on each tab. Let go and it springs into place and opens that tab.
 - If your phone has **Reduce Motion** on, the bar keeps it simple (no bubble).

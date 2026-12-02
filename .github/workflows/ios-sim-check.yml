@@ -1,0 +1,106 @@
+# Opens the iPhone app in Apple's iPhone simulator on GitHub's Mac machines and takes screenshots, so a change that
+# reaches the phones over the air (no reinstall) is seen running on iOS first. Nothing is signed or installed anywhere.
+#
+# - Pull requests that touch the app, and the "Run workflow" button: build for the simulator, launch on the newest
+#   iPhone simulator, screenshot Today and Goals in light and dark, fail if the app crashed.
+# - Screenshots go into a pre-release "sim-check-<run>" (never "latest", so the Android phone link is untouched),
+#   which Claude downloads to look at and then deletes. Also kept on the run for 7 days.
+# - EXPO_PUBLIC_SIM_CHECK=1 skips the daily check-in pop-up so the screenshots show the screens.
+name: iPhone simulator check
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # to publish the screenshots as a pre-release
+
+jobs:
+  sim:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_SIM_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Generate the iPhone project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install the iPhone libraries (CocoaPods)
+        working-directory: ios
+        run: pod install
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Buddy.xcworkspace -scheme Buddy -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+          test -d build/Build/Products/Release-iphonesimulator/Buddy.app
+
+      - name: Start an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const list = Object.entries(d).filter(([r]) => /iOS-(2[6-9])/.test(r)).sort(([a], [b]) => b.localeCompare(a))
+              .flatMap(([r, ds]) => ds.map((x) => ({ ...x, r }))).filter((x) => /^iPhone \d+ Pro$/.test(x.name) || /^iPhone/.test(x.name));
+            if (!list.length) { console.error("no iOS 26+ iPhone simulator"); process.exit(1); }
+            console.error("Using", list[0].name, list[0].r);
+            console.log(list[0].udid);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance light
+
+      - name: Open the app and take screenshots
+        run: |
+          mkdir -p shots
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/Buddy.app
+          xcrun simctl launch "$UDID" com.albertcdroid.lifeos
+          sleep 25
+          xcrun simctl io "$UDID" screenshot shots/1-today-light.png
+          xcrun simctl openurl "$UDID" "lifeos://goals"; sleep 4
+          xcrun simctl io "$UDID" screenshot shots/2-goals-light.png
+          xcrun simctl ui "$UDID" appearance dark; sleep 4
+          xcrun simctl io "$UDID" screenshot shots/3-goals-dark.png
+          xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          xcrun simctl io "$UDID" screenshot shots/4-today-dark.png
+          # Still running? (a crash would end the process)
+          if ! xcrun simctl spawn "$UDID" launchctl list | grep -q "com.albertcdroid.lifeos"; then
+            echo "::error::Buddy is not running in the simulator any more (crashed?)"
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -5
+            touch shots/CRASHED
+          fi
+          ls -la shots
+
+      - name: Keep the screenshots on this run (7 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-screenshots
+          path: shots
+          retention-days: 7
+
+      - name: Publish the screenshots as a pre-release (never "latest")
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls shots/*.png >/dev/null 2>&1 || exit 0
+          gh release create "sim-check-${GITHUB_RUN_NUMBER}" shots/* --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "Simulator check ${GITHUB_RUN_NUMBER}" --notes "Screenshots from the iPhone simulator for ${GITHUB_SHA::7}. Safe to delete."
+          echo "::notice::Screenshots: release sim-check-${GITHUB_RUN_NUMBER}"
+
+      - name: Fail if the app crashed
+        run: test ! -f shots/CRASHED

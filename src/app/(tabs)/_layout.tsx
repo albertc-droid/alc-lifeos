@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
+import { nativeGlass } from '@/components/Glass';
+import { AppleTabs } from '@/components/AppleTabs';
 import { NavBar, openCapture, TABS } from '@/components/NavBar';
 import { dayPart, needsPopup } from '@/lib/checkin';
 import { today, useStore } from '@/lib/store';
@@ -11,6 +13,8 @@ export default function TabsLayout() {
   const t = useTheme();
   const wide = useWide();
   useCheckinPopup();
+  // iPhone on iOS 26+: Apple's own tab bar (real Liquid Glass, like WhatsApp), unless switched off in Settings.
+  const apple = useStore((st) => nativeGlass && !wide && (st.settings.tabBar ?? 'apple') === 'apple');
 
   // ⌘K / Ctrl+K opens quick capture on the web.
   useEffect(() => {
@@ -21,6 +25,8 @@ export default function TabsLayout() {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
+
+  if (apple) return <View style={{ flex: 1, backgroundColor: t.ground }}><AppleTabs /></View>;
 
   return (
     <Tabs
@@ -46,6 +52,7 @@ const shown = new Set<string>();
 function useCheckinPopup() {
   // Only on start and on coming back to the front: never mid-use, e.g. when the evening starts while typing.
   useEffect(() => {
+    if (process.env.EXPO_PUBLIC_SIM_CHECK === '1') return; // simulator screenshots (.github/workflows/ios-sim-check.yml)
     const check = () => {
       const st = useStore.getState();
       const d = today();
