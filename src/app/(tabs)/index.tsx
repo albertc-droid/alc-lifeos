@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { BriefingCard } from '@/components/Briefing';
 import { MoneyCard } from '@/components/Money';
 import { ReachOutCard } from '@/components/People';
+import { TimeCard } from '@/components/Time';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -92,6 +93,7 @@ function Morning({ d }: { d: string }) {
       <BriefingCard d={d} />
       <SparkCallout date={d} />
       <BigThree d={d} />
+      <TimeCard d={d} />
       <Divider />
       <OnDeck d={d} />
       <ReachOutCard d={d} />
@@ -131,6 +133,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
       </Section>
 
       <MoneyCard d={d} compact />
+      <TimeCard d={d} compact />
 
       <BigThree d={tomorrow} planning />
 

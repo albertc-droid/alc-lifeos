@@ -7,6 +7,7 @@ import { matchSource } from './bigThree';
 import { addDays } from './dates';
 import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
+import { usePhoneCache } from './phoneEvents';
 
 export { useBuddy } from './buddyStore';
 
@@ -21,6 +22,10 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       money: {
         money: s.money?.main, spends: Object.values(s.spends ?? {}), bills: Object.values(s.bills ?? {}), pots: Object.values(s.pots ?? {}),
         wants: Object.values(s.wants ?? {}), worth: Object.values(s.worth ?? {}), journal: s.journal,
+      },
+      time: {
+        blocks: Object.values(s.blocks ?? {}), focus: Object.values(s.focus ?? {}), plans: Object.values(s.plans ?? {}),
+        events: (usePhoneCache.getState().byDate[today()] ?? []).filter((e) => e.mins > 0),
       },
     },
     { now: new Date(), day, today: today(), includeEntries },
@@ -146,6 +151,14 @@ export function applyAction(a: BuddyAction, day: string): void {
       s.patchJournal(date, { big3 });
       return;
     }
+    case 'plan_blocks':
+      for (const b of a.blocks) {
+        s.upsert('blocks', {
+          id: uid(), date: a.date, start: b.start, mins: b.mins, title: b.title, areaId: b.areaId, focus: b.focus,
+          ref: matchSource(b.title, selectTasks(useStore.getState()), selectHabits(useStore.getState())), createdAt: now, updatedAt: now,
+        });
+      }
+      return;
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });
       return;

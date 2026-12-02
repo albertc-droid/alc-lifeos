@@ -9,7 +9,8 @@ import { moodPatterns, weekInsights, type Pattern } from '@/lib/insights';
 import { fmtSleep, fmtSteps, weekHealth } from '@/lib/health';
 import { isHardFeeling, SLEEP } from '@/lib/journal';
 import { MOODS } from '@/lib/labels';
-import { selectAreas, selectEntries, useStore } from '@/lib/store';
+import { selectAreas, selectEntries, selectFocus, useStore } from '@/lib/store';
+import { fmtMins, focusTotals } from '@/lib/time';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { type, useTheme, useWide } from '@/theme';
 
@@ -27,6 +28,8 @@ export default function Insights() {
   const healthMap = useStore((s) => s.health);
   const p = useMemo(() => moodPatterns(entries, checkIns, day, 30, 2, Object.values(healthMap ?? {})), [entries, checkIns, day, healthMap]);
   const hw = useMemo(() => weekHealth(healthMap ?? {}, week), [healthMap, week]);
+  const focusRecs = useStore(useShallow(selectFocus));
+  const ft = useMemo(() => focusTotals(focusRecs, week), [focusRecs, week]);
   const hasHealthSleep = hw.sleep.some((x) => x != null);
   const maxSteps = Math.max(1000, ...hw.steps.map((x) => x ?? 0));
   const isThisWeek = week === weekStart(day);
@@ -96,6 +99,13 @@ export default function Insights() {
         }) : <Empty text="Tap what today is about at the start of the morning guide." />}
       </Section>
 
+      <Section label="Focus time" gap={8} meta={ft.total ? `${fmtMins(ft.total)} · ${ft.sessions} ${ft.sessions === 1 ? 'session' : 'sessions'}` : undefined}>
+        {ft.byArea.length ? ft.byArea.map(([id, m]) => {
+          const a = areaOf(id);
+          return <Bar key={id} label={a?.name ?? 'No area'} n={m} max={ft.byArea[0][1]} color={a?.color ?? t.mute} text={fmtMins(m)} />;
+        }) : <Empty text="Focus sessions (Today → Focus) show here by life area." />}
+      </Section>
+
       <Section label="Sleep" gap={10} hint={hasHealthSleep ? 'Hours asleep, from Apple Health.' : undefined}>
         {hasHealthSleep ? (
           <Row style={{ justifyContent: 'space-between' }}>
@@ -145,15 +155,15 @@ export default function Insights() {
   );
 }
 
-function Bar({ label, n, max, color }: { label: string; n: number; max: number; color: string }) {
+function Bar({ label, n, max, color, text }: { label: string; n: number; max: number; color: string; text?: string }) {
   const t = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel={`${label}: ${n}`}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} accessibilityLabel={`${label}: ${text ?? n}`}>
       <T v="small" style={{ width: 120 }} numberOfLines={1}>{label}</T>
       <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: t.lineSoft, overflow: 'hidden' }}>
         <View style={{ width: `${(n / max) * 100}%`, height: '100%', backgroundColor: color, borderRadius: 4 }} />
       </View>
-      <T v="meta" c="mute" style={{ width: 20, textAlign: 'right' }}>{n}</T>
+      <T v="meta" c="mute" style={{ width: text ? 52 : 20, textAlign: 'right' }}>{text ?? n}</T>
     </View>
   );
 }

@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { nativeGlass } from '@/components/Glass';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
-import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
+import { AREA_COLORS, selectAreas, today, uid, useStore } from '@/lib/store';
 import { supabase, syncConfigured } from '@/lib/supabase';
 import { fmtSleep, fmtSteps } from '@/lib/health';
 import { fmtDay } from '@/lib/dates';
@@ -15,6 +15,8 @@ import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
 import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/lib/ota';
 import { APP_VERSION } from '@/lib/version';
+import { calendarAccess, calendarSupported, listCalendars, type PhoneCalendar } from '@/lib/phoneCalendar';
+import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, listLocalModels } from '@/lib/ai';
 import { useBuddy, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
@@ -30,6 +32,7 @@ export default function Settings() {
       <Reminders />
       <SyncCard />
       <AppleHealth />
+      <TimeSettings />
       <PeopleLink />
       <MoneyLink />
       <BuddySettings />
@@ -180,6 +183,49 @@ function Reminders() {
  * Apple Health via a Shortcut (v1.15.0): make a private key for the "health" Edge Function, shown once, and see what
  * arrived last. The Shortcut itself is built on the iPhone (steps in programs/app.md → Apple Health).
  */
+/** Time & focus (v1.19.0): open the page; on phones, show the phone's calendar on the day plan (read-only, stays on the phone). */
+function TimeSettings() {
+  const on = useStore((s) => !!s.settings.calendarOn);
+  const ids = useStore((s) => s.settings.calendarIds ?? null);
+  const setSettings = useStore((s) => s.setSettings);
+  const [cals, setCals] = useState<PhoneCalendar[]>([]);
+  const [msg, setMsg] = useState('');
+  useEffect(() => { if (on) void listCalendars().then(setCals); }, [on]);
+  const toggle = async (v: boolean) => {
+    if (!v) { setSettings({ calendarOn: false }); return; }
+    const ok = await calendarAccess(true);
+    setSettings({ calendarOn: ok });
+    setMsg(ok ? '' : 'Buddy isn’t allowed to read your calendar. Turn it on in the phone’s Settings → Buddy → Calendars, then try again.');
+  };
+  const pick = (id: string) => {
+    const all = cals.map((c) => c.id);
+    const cur = ids ?? all;
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    setSettings({ calendarIds: next.length === all.length ? null : next });
+    void refreshEvents(today(), true);
+  };
+  return (
+    <Section label="Time & focus" gap={10} hint="Your day as a timeline, the focus timer, and Sunday planning.">
+      <Row><Btn kind="ghost" icon="time-outline" label="Open Time" onPress={() => router.push('/time')} /></Row>
+      {calendarSupported ? (
+        <>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Muted style={{ flex: 1 }}>Show my phone’s calendar on the day plan</Muted>
+            <Switch value={on} onValueChange={(v) => void toggle(v)} accessibilityLabel="Show my phone’s calendar on the day plan" />
+          </Row>
+          <Muted>Events are only read on this phone: they’re never uploaded. Buddy sees today’s on this phone, to plan around them.</Muted>
+          {on && cals.length > 1 ? (
+            <Row wrap style={{ gap: 6 }}>
+              {cals.map((c) => <Chip key={c.id} label={c.title} color={c.color} accessibilityRole="checkbox" active={!ids || ids.includes(c.id)} onPress={() => pick(c.id)} />)}
+            </Row>
+          ) : null}
+          {msg ? <Muted>{msg}</Muted> : null}
+        </>
+      ) : <Muted>Your phone’s calendar shows on the day plan in the iPhone and Android apps.</Muted>}
+    </Section>
+  );
+}
+
 function PeopleLink() {
   return (
     <Section label="People" gap={8} hint="The people who matter: keep-in-touch nudges, birthdays, notes and a catch-up log.">
