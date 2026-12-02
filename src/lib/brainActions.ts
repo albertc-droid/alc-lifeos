@@ -1,4 +1,4 @@
-// Second brain (v1.20.0): writes through the normal store, so everything syncs.
+// Second brain (v1.21.0): writes through the normal store, so everything syncs.
 import { LayoutAnimation, Platform } from 'react-native';
 import { candKey, lastShown, noteRest, noteTitle, parseNoteLine, parseReadLine, pickResurface, resurfaceCandidates } from './brain';
 import { tap, tick } from './haptics';

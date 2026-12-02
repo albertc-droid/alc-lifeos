@@ -13,7 +13,7 @@ import type { ReadStatus } from '@/lib/types';
 import { useTheme } from '@/theme';
 
 /**
- * One book, article, video or podcast (v1.20.0): status, rating, the one takeaway, highlights (♥ comes back more
+ * One book, article, video or podcast (v1.21.0): status, rating, the one takeaway, highlights (♥ comes back more
  * often, "Not again" never), kind, link, life area. `?add=1` puts the cursor in the highlight box.
  */
 export default function ReadPage() {

@@ -55,4 +55,4 @@ revoke all on table public.health_tokens from anon, authenticated;
 grant select, insert, update, delete on table public.health_tokens to service_role;
 grant select, insert, update on table public.items to service_role;
 
--- Photos and voice notes (v1.20.0): private Storage bucket `media`, one folder per account. See migrations/2026-12-02d_second_brain.sql.
+-- Photos and voice notes (v1.21.0): private Storage bucket `media`, one folder per account. See migrations/2026-12-02d_second_brain.sql.

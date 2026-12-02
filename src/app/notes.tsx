@@ -18,7 +18,7 @@ import { useTheme } from '@/theme';
 type Tab = 'inbox' | 'notes' | 'reading' | 'highlights';
 
 /**
- * Second brain (v1.20.0): the Inbox (jot, sort by hand or with Buddy), all notes by area and tag, the reading list,
+ * Second brain (v1.21.0): the Inbox (jot, sort by hand or with Buddy), all notes by area and tag, the reading list,
  * and every highlight. Search covers all of it.
  */
 export default function Notes() {

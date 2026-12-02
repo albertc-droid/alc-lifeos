@@ -330,7 +330,7 @@ export function Resurfaced({ d }: { d: string }) {
 }
 
 /**
- * Today's "Second brain" card (v1.20.0): the day's resurfaced highlight, a jot line (with photo and voice), how many
+ * Today's "Second brain" card (v1.21.0): the day's resurfaced highlight, a jot line (with photo and voice), how many
  * notes wait in the Inbox, and what you're reading now. `compact` (evening): only the highlight.
  */
 export function BrainCard({ d, compact }: { d: string; compact?: boolean }) {

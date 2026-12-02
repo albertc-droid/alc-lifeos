@@ -190,3 +190,17 @@ test('buddy actions: second brain (save a note, sort an inbox note, add to the r
   assert.match(c, /SECOND BRAIN/);
   assert.match(c, /n:n1 "Call the plumber" \(today\)/);
 });
+
+test('buddy: which Claude answers, and which local addresses a phone can open', async () => {
+  const { brainFor, needsHttps } = await import('../src/lib/buddy.ts');
+  assert.equal(brainFor('How did today go, honestly?'), 'everyday');
+  assert.equal(brainFor('Help me plan tomorrow'), 'deep');
+  assert.equal(brainFor('Can you schedule my afternoon?'), 'deep');
+  assert.equal(brainFor('time block the report'), 'deep');
+  assert.equal(brainFor('My plant died'), 'everyday'); // whole words only
+  assert.equal(needsHttps('http://localhost:1234/v1'), false);
+  assert.equal(needsHttps('http://127.0.0.1:11434/v1'), false);
+  assert.equal(needsHttps('http://100.101.102.103:1234/v1'), true);
+  assert.equal(needsHttps('http://my-pc.tail1234.ts.net/v1'), true);
+  assert.equal(needsHttps('https://my-pc.tail1234.ts.net/v1'), false);
+});

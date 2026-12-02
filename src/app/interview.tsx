@@ -62,6 +62,7 @@ export default function Interview() {
         messages: [{ role: 'user', content: answersText(iv.answers) }],
         tools: [DRAFT_TOOL],
         effort: 'medium',
+        brain: 'deep',
       });
       const call = r.calls.find((c) => c.name === DRAFT_TOOL.name);
       const d = parseDraft(call?.input ?? jsonFromText(r.text), areas);

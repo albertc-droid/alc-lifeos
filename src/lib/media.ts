@@ -1,4 +1,4 @@
-// Photos and voice notes (v1.20.0). The record (a note or journal entry) carries a small `Media` item; the file
+// Photos and voice notes (v1.21.0). The record (a note or journal entry) carries a small `Media` item; the file
 // itself goes to Supabase Storage (private bucket `media`, `<user id>/<id>.<ext>`). Until it's uploaded the device
 // keeps its own copy and a queue, so adding works offline and signed out; the queue empties on the next sync.
 // Other devices show the file through a short-lived signed address.

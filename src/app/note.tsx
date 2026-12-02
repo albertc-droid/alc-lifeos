@@ -15,7 +15,7 @@ const TURN: { as: TurnInto; label: string }[] = [
   { as: 'reading', label: 'Reading list' }, { as: 'spark', label: 'Spark' },
 ];
 
-/** One note (v1.20.0): write, photos and voice notes, area, tags, pin, turn it into something, file or delete. Saves as you type. */
+/** One note (v1.21.0): write, photos and voice notes, area, tags, pin, turn it into something, file or delete. Saves as you type. */
 export default function NotePage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const n = useStore((s) => (id ? s.notes?.[id] : undefined));

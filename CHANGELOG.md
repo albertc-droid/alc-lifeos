@@ -4,7 +4,7 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.20.0 (2026-12-02)
+## 1.21.0 (2026-12-02)
 - **Second brain, a new part of Buddy.** A **Second brain** card on Today and a **Notes** page (desktop: Notes in the sidebar; phones: the card, or **Notes** in Settings).
 - **Notes & ideas inbox.** Jot anything in one line, from Today, the Notes page or the **+** button (pick **Note**). "#work" files it under a life area, other #words become tags. Paste a link and it goes on your reading list instead.
 - **Sort the inbox in seconds.** Each note has one-tap buttons: Keep, → Task, → Journal, → Reading, → Spark, or file it under an area. Or tap **Sort with Buddy**: Buddy suggests a home for every note as a card, and nothing moves until you tap **Do it**.
@@ -13,6 +13,12 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **Photos and voice notes** on notes and journal entries: pick from your photos, take one with the camera (phones), or tap **Voice** to record. They're stored privately in your own Supabase and show on all your devices.
 - **Buddy knows your second brain:** ask it to save an idea, put a book on your list, or sort your inbox, and it suggests a card for each.
 - **One reinstall needed on the phones** for this version (it adds photos and the microphone). After that, updates come over the air again.
+
+## 1.20.0 (2026-12-02)
+- **Buddy is much cheaper to run.** Everyday chats and the morning briefing now use **Claude Haiku 5.5**, about 20 times cheaper than Sonnet. Planning your day or week, the Why interview and the weekly coach still use **Sonnet 5.5**, for the care they need. If Haiku ever stumbles, Sonnet answers instead, without you noticing.
+- Prefer Sonnet for everything? **Settings → Buddy → Everyday chats → Sonnet**.
+- **Your own AI on your phones.** A model running on your computer (LM Studio, Ollama) now works from the iPhone and Android app too, over **Tailscale**: put your computer's Tailscale https address in **Settings → Buddy → Local model**.
+- **No dead ends:** when your computer is asleep or Tailscale is off, Buddy asks Claude instead and says so under the reply (you can switch that off).
 
 ## 1.19.0 (2026-12-02)
 - **Time & focus, a new part of Buddy.** A **Time & focus** card on Today, right under your big three, and a **Time** page (desktop: Time in the sidebar).

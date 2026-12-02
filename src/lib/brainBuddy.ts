@@ -1,4 +1,4 @@
-// "Sort with Buddy" (v1.20.0): Buddy suggests a home for each note in the Inbox. Every suggestion is a card on its
+// "Sort with Buddy" (v1.21.0): Buddy suggests a home for each note in the Inbox. Every suggestion is a card on its
 // note; nothing moves until "Do it" (the user's pick: suggest, I confirm). Suggestions live on this device only.
 import { create } from 'zustand';
 import { askAI } from './ai';

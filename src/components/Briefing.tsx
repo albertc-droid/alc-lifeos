@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, View } from 'react-native';
-import { askAI } from '@/lib/ai';
+import { askAI, localReachable } from '@/lib/ai';
 import { BRIEFING_SYSTEM, briefingDue, parseBriefing } from '@/lib/briefing';
 import { lifeSnapshot } from '@/lib/buddyChat';
 import { useBuddy } from '@/lib/buddyStore';
@@ -19,10 +19,10 @@ const inflight = new Set<string>();
 /** Whether this device can reach Buddy's AI without bothering the user (signed in for Claude, or a local model here). */
 async function aiReady(): Promise<boolean> {
   const b = useBuddy.getState();
-  if (b.provider === 'local') return Platform.OS === 'web' && !!b.localModel.trim();
-  if (!supabase) return false;
-  const { data } = await supabase.auth.getSession();
-  return !!data.session;
+  const signedIn = async () => (supabase ? !!(await supabase.auth.getSession()).data.session : false);
+  // A local model now works on phones too (over Tailscale, v1.20.0); if it doesn't answer, Claude can (when allowed).
+  if (b.provider === 'local') return (!!b.localModel.trim() && (await localReachable(b.localUrl))) || (b.localFallback !== false && (await signedIn()));
+  return signedIn();
 }
 
 /** Ask Buddy for today's three lines and save them on the day's check-in (synced, so other devices reuse them). */
@@ -35,6 +35,7 @@ export async function writeBriefing(d: string): Promise<void> {
       system: `${BRIEFING_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW:\n\n${lifeSnapshot(d, false)}`,
       messages: [{ role: 'user', content: 'Write my briefing for today.' }],
       effort: 'low',
+      brain: 'everyday',
     });
     const lines = parseBriefing(r.text);
     if (!lines) throw new Error('Buddy’s briefing came back empty. Try again.');

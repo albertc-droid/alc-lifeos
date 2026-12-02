@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI } from './ai';
-import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
+import { BUDDY_SYSTEM, BUDDY_TOOLS, brainFor, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
 import { useBuddy } from './buddyStore';
 import { matchSource } from './bigThree';
 import { addRead, addNote, fileNote, patchNote, turnNote } from './brainActions';
@@ -60,7 +60,9 @@ async function runBuddy(day: string): Promise<void> {
   const b = useBuddy.getState();
   b.set({ busy: true });
   try {
-    const reply = await askAI({ system: buddySystem(day), messages: toApiMessages(useBuddy.getState().chat), tools: BUDDY_TOOLS, effort: 'low' });
+    const chat = useBuddy.getState().chat;
+    const last = [...chat].reverse().find((m) => m.role === 'user')?.text ?? '';
+    const reply = await askAI({ system: buddySystem(day), messages: toApiMessages(chat), tools: BUDDY_TOOLS, effort: 'low', brain: brainFor(last) });
     const s = useStore.getState();
     const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}) };
     const actions: ActionItem[] = [];
@@ -72,7 +74,10 @@ async function runBuddy(day: string): Promise<void> {
     let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
-    useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined });
+    useBuddy.getState().push({
+      id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
+      note: reply.fellBack ? 'Your local model didn’t answer, so Claude did.' : undefined,
+    });
   } catch (e) {
     useBuddy.getState().push({ id: uid(), role: 'buddy', text: '', at: Date.now(), error: e instanceof Error ? e.message : String(e) });
   } finally {

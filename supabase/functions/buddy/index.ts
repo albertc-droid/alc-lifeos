@@ -9,11 +9,17 @@
 // Deployed with "Verify JWT" off: the gateway check fails with Supabase's new signing keys, so the caller's
 // login is checked here instead, by asking Supabase Auth who the token belongs to.
 //
-// Optional secrets: BUDDY_MODEL (default claude-sonnet-5-5, the user's pick: about half Opus's price, quick for chat).
+// Two brains (v1.20.0): the app asks for "haiku" (Claude Haiku 5.5, about 20x cheaper: everyday chat and the briefing)
+// or "sonnet" (Claude Sonnet 5.5: the interview draft, the weekly coach, planning a day). No model given = sonnet, so
+// older app versions keep working. If Haiku errors or declines, the same request is answered by Sonnet instead.
+//
+// Optional secrets: BUDDY_MODEL (overrides the Sonnet model id), BUDDY_HAIKU_MODEL (overrides the Haiku model id).
 
 import Anthropic from 'npm:@anthropic-ai/sdk@1.10.0';
 
-const MODEL = Deno.env.get('BUDDY_MODEL') || 'claude-sonnet-5-5';
+const SONNET = Deno.env.get('BUDDY_MODEL') || 'claude-sonnet-5-5';
+const HAIKU = Deno.env.get('BUDDY_HAIKU_MODEL') || 'claude-haiku-5-5';
+type Brain = 'haiku' | 'sonnet';
 const EFFORTS = ['low', 'medium', 'high'] as const;
 type Effort = (typeof EFFORTS)[number];
 
@@ -41,6 +47,7 @@ interface Body {
   messages: { role: 'user' | 'assistant'; content: string }[];
   tools: { name: string; description: string; input_schema: Record<string, unknown> }[];
   effort: Effort;
+  model: Brain;
 }
 
 /** Shape and size checks, so a bad request can't run up a bill. */
@@ -62,7 +69,7 @@ function parse(raw: unknown): Body | string {
     }
   }
   const effort = EFFORTS.includes(b.effort as Effort) ? (b.effort as Effort) : 'low';
-  return { system: b.system, messages: b.messages, tools, effort };
+  return { system: b.system, messages: b.messages, tools, effort, model: b.model === 'haiku' ? 'haiku' : 'sonnet' };
 }
 
 Deno.serve(async (req) => {
@@ -79,20 +86,37 @@ Deno.serve(async (req) => {
     if (typeof body === 'string') return fail(400, 'bad_request', body);
 
     const client = new Anthropic({ apiKey: key, maxRetries: 2, timeout: 120_000 });
-    const res = await client.beta.messages.create({
-      model: MODEL,
+    const ask = (brain: Brain) => client.beta.messages.create({
+      model: brain === 'haiku' ? HAIKU : SONNET,
       max_tokens: 16000,
       // Adaptive thinking (the default); effort keeps it short for chat (low) and a bit deeper for the weekly coach (medium).
       output_config: { effort: body.effort },
-      // If the model declines for policy reasons, the API retries on its default fallback model in the same call.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      // Sonnet: if it declines for policy reasons, the API retries on its default fallback model in the same call.
+      // Haiku has no server-side fallback; a decline is answered by Sonnet below instead.
+      ...(brain === 'sonnet' ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       // Caches the stable start (tools, Buddy's personality + snapshot, earlier turns) for follow-up messages.
       cache_control: { type: 'ephemeral' },
       system: body.system,
       messages: body.messages,
       ...(body.tools.length ? { tools: body.tools as Anthropic.Beta.BetaTool[], tool_choice: { type: 'auto' as const } } : {}),
     });
+
+    let res: Anthropic.Beta.BetaMessage;
+    if (body.model === 'haiku') {
+      try {
+        res = await ask('haiku');
+        if (res.stop_reason === 'refusal') res = await ask('sonnet');
+      } catch (e) {
+        // Out of credit, a bad key or a rate limit would fail on Sonnet too: report those as they are.
+        const keep = e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError || e instanceof Anthropic.RateLimitError
+          || (e instanceof Anthropic.APIError && /credit balance/i.test(String(e.message ?? '')));
+        if (keep || !(e instanceof Anthropic.APIError)) throw e;
+        console.warn('haiku failed, answering with sonnet:', e.status, String(e.message ?? '').slice(0, 200));
+        res = await ask('sonnet');
+      }
+    } else {
+      res = await ask('sonnet');
+    }
 
     if (res.stop_reason === 'refusal') {
       return reply({ text: '', actions: [], refused: true, model: res.model });

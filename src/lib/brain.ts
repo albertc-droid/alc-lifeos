@@ -1,4 +1,4 @@
-// Second brain (v1.20.0): notes & ideas, the reading list with highlights, and the daily resurfaced highlight.
+// Second brain (v1.21.0): notes & ideas, the reading list with highlights, and the daily resurfaced highlight.
 // Pure (no React, no network), so Node can test it.
 import { daysBetween } from './dates.ts';
 import { matchArea } from './quickAdd.ts';

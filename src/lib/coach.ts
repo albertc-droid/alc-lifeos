@@ -53,7 +53,7 @@ export const COACH_PROMPT =
 
 /** The weekly coach: Claude through the "buddy" Edge Function, or the local model, whichever Buddy uses (Settings → Buddy). */
 export async function askCoach(summary: string): Promise<string> {
-  const { text } = await askAI({ system: COACH_PROMPT, messages: [{ role: 'user', content: summary }], effort: 'medium' });
+  const { text } = await askAI({ system: COACH_PROMPT, messages: [{ role: 'user', content: summary }], effort: 'medium', brain: 'deep' });
   if (!text.trim()) throw new Error('The coach returned nothing. Try again.');
   return text.trim();
 }

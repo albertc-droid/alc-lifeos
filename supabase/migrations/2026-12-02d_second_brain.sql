@@ -1,4 +1,4 @@
--- Second brain (v1.20.0): notes and the reading list sync like everything else; photos and voice notes go to a
+-- Second brain (v1.21.0): notes and the reading list sync like everything else; photos and voice notes go to a
 -- private Storage bucket, one folder per account (`<user id>/<file>`), readable and writable only by its owner.
 -- Safe to run more than once.
 alter table public.items drop constraint if exists items_collection_check;
