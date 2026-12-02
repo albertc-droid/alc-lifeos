@@ -1,41 +1,83 @@
-import { tap } from '@/lib/haptics';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { useQuickPreview } from '@/components/QuickAdd';
 import { closeSheet, Sheet } from '@/components/Sheet';
-import { Btn, Field, Muted, Row, Segmented } from '@/components/ui';
-import { selectAreas, today, useStore } from '@/lib/store';
+import { Btn, Field, Row, Tag, type IconName } from '@/components/ui';
 import { isUrl, parseNoteLine, parseReadLine } from '@/lib/brain';
 import { addNote, addRead } from '@/lib/brainActions';
-import { parseFriction } from '@/lib/why';
+import { dueLabel } from '@/lib/dates';
+import { tap, tick } from '@/lib/haptics';
+import { parseQuickAdd } from '@/lib/quickAdd';
+import { selectAreas, today, useStore } from '@/lib/store';
+import type { Area } from '@/lib/types';
+import { parseFriction, parseSpark } from '@/lib/why';
+import { radius, type, useTheme } from '@/theme';
 
 type Kind = 'task' | 'note' | 'friction' | 'spark';
 
-const COPY: Record<Kind, { placeholder: string; hint: string; done: string }> = {
-  task: { placeholder: 'Pay rent tomorrow #money !1', hint: '#area, !1 for high priority, and a day like “fri” or “next week”.', done: 'Add task' },
-  note: { placeholder: 'Idea for the blog #work, or paste a link', hint: 'Lands in your notes inbox. A link goes on your reading list.', done: 'Save note' },
-  friction: { placeholder: 'Meetings ran over again #work', hint: 'One line. It shows up in this week’s review.', done: 'Log it' },
-  spark: { placeholder: 'Live music on a weeknight #fun', hint: 'Something that lights you up. One shows on Today each day.', done: 'Save spark' },
-};
+const KINDS: { value: Kind; label: string; icon: IconName; iconOn: IconName; placeholder: string; example: string; done: string; a11y: string }[] = [
+  { value: 'task', label: 'Task', icon: 'checkbox-outline', iconOn: 'checkbox', placeholder: 'What needs doing?', example: 'Try “Pay rent fri #money !1”', done: 'Add', a11y: 'New task' },
+  { value: 'note', label: 'Note', icon: 'bulb-outline', iconOn: 'bulb', placeholder: 'What’s on your mind?', example: 'Ideas land in your inbox. Paste a link to save it for later.', done: 'Save', a11y: 'New note' },
+  { value: 'friction', label: 'Bugged', icon: 'flash-outline', iconOn: 'flash', placeholder: 'What bugged you?', example: 'One line. It shows up in Sunday’s review.', done: 'Log', a11y: 'Something bugged me' },
+  { value: 'spark', label: 'Spark', icon: 'sparkles-outline', iconOn: 'sparkles', placeholder: 'What lights you up?', example: 'One spark comes back on Today each day.', done: 'Save', a11y: 'New spark' },
+];
+
+const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity')); };
+
+/** What capture understood from the line so far, as chips (area in its colour, day, priority, where it goes). */
+function useChips(kind: Kind, text: string, areas: Area[]): { label: string; color?: string }[] {
+  const d = today();
+  return useMemo(() => {
+    if (!text.trim()) return [];
+    const area = (id?: string | null) => areas.find((a) => a.id === id);
+    const out: { label: string; color?: string }[] = [];
+    const withArea = (id?: string | null) => { const a = area(id); if (a) out.push({ label: a.name, color: a.color }); };
+    if (kind === 'task') {
+      const p = parseQuickAdd(text, areas, d);
+      withArea(p.areaId);
+      if (p.due) out.push({ label: dueLabel(p.due, d).text });
+      if (p.priority === 1) out.push({ label: 'High priority' });
+      else if (p.priority === 3) out.push({ label: 'Low priority' });
+      if (!p.due) out.push({ label: 'Inbox' });
+    } else if (kind === 'note') {
+      const link = isUrl(text.trim().split(/\s+/).pop() ?? '') ? parseReadLine(text, areas) : null;
+      if (link) { out.push({ label: `Reading list · ${link.title}` }); withArea(link.areaId); }
+      else {
+        const p = parseNoteLine(text, areas);
+        out.push({ label: 'Notes inbox' });
+        withArea(p.areaId);
+        p.tags.forEach((x) => out.push({ label: `#${x}` }));
+      }
+    } else if (kind === 'friction') {
+      withArea(parseFriction(text, areas).areaId);
+      out.push({ label: 'This week’s review' });
+    } else {
+      const c = parseSpark(text).category;
+      if (c) out.push({ label: `#${c}` });
+    }
+    return out;
+  }, [kind, text, areas, d]);
+}
 
 /** Quick capture from anywhere: the glass + button, or ⌘K on the web. */
 export default function Capture() {
+  const t = useTheme();
   // `kind` comes from the Quick capture widget (lifeos://capture?kind=note).
   const params = useLocalSearchParams<{ kind?: string }>();
-  const [kind, setKind] = useState<Kind>(params.kind && params.kind in COPY ? (params.kind as Kind) : 'task');
+  const [kind, setKind] = useState<Kind>(KINDS.some((x) => x.value === params.kind) ? (params.kind as Kind) : 'task');
   const [text, setText] = useState('');
   const areas = useStore(useShallow(selectAreas));
-  const preview = useQuickPreview(kind === 'task' ? text : '');
-  const frictionArea = kind === 'friction' && text.trim() ? areas.find((a) => a.id === parseFriction(text, areas).areaId) : undefined;
-  const c = COPY[kind];
-  const link = kind === 'note' && isUrl(text.trim().split(/\s+/).pop() ?? '') ? parseReadLine(text, areas) : null;
-  const noteArea = kind === 'note' && !link && text.trim() ? areas.find((a) => a.id === parseNoteLine(text, areas).areaId) : undefined;
-  const notePreview = link ? `→ Reading list: ${link.title}` : noteArea ? `→ Inbox · ${noteArea.name}` : null;
+  const k = KINDS.find((x) => x.value === kind)!;
+  const chips = useChips(kind, text, areas);
+  const ready = !!text.trim();
+  // Narrow screens or big text: drop the little icons before any word gets cut.
+  const [pickerW, setPickerW] = useState(0);
+  const icons = pickerW === 0 || pickerW >= 318;
 
   const submit = () => {
-    if (!text.trim()) return;
+    if (!ready) return;
     const s = useStore.getState();
     const ok = kind === 'task' ? s.quickAdd(text) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(text) : addNote(text))
       : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
@@ -51,13 +93,30 @@ export default function Capture() {
             <Btn kind="quiet" small label="More details" icon="open-outline"
               onPress={() => router.replace({ pathname: '/task', params: { title: text } })} />
           ) : <View />}
-          <Btn label={c.done} icon="arrow-up" onPress={submit} disabled={!text.trim()} />
+          {/* Quiet outline until there's something to save, then the full ink button. */}
+          <Btn kind={ready ? 'primary' : 'ghost'} label={k.done} icon="arrow-up" onPress={submit} disabled={!ready} a11y={`${k.done} ${k.label.toLowerCase()}`} />
         </Row>
       }
     >
-      <Segmented<Kind> label="What are you capturing?" value={kind} onChange={setKind}
-        options={[{ value: 'task', label: 'Task' }, { value: 'note', label: 'Note' }, { value: 'friction', label: 'Bugged me' }, { value: 'spark', label: 'Spark' }]} />
-      <View style={{ gap: 6 }}>
+      <View accessibilityRole="radiogroup" accessibilityLabel="What are you capturing?" onLayout={(e) => setPickerW(e.nativeEvent.layout.width)}
+        style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.l + 2, backgroundColor: t.block }}>
+        {KINDS.map((x) => {
+          const on = x.value === kind;
+          return (
+            <Pressable key={x.value} accessibilityRole="radio" aria-checked={on} accessibilityLabel={x.label}
+              onPress={() => { if (on) return; tick(); smooth(); setKind(x.value); }}
+              style={({ pressed }) => ({
+                flexGrow: 1, flexBasis: 'auto', minHeight: 40, borderRadius: radius.l - 2, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 8,
+                backgroundColor: on ? t.ink : pressed ? t.selected : 'transparent',
+              })}>
+              {icons ? <Ionicons name={on ? x.iconOn : x.icon} size={15} color={on ? t.onInk : t.mute} /> : null}
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.25} adjustsFontSizeToFit minimumFontScale={0.8}
+                style={[on ? type.smallSemi : type.smallMedium, { color: on ? t.onInk : t.mute, flexShrink: 1 }]}>{x.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ gap: 10 }}>
         <Field
           key={kind}
           autoFocus
@@ -66,10 +125,17 @@ export default function Capture() {
           onSubmitEditing={submit}
           returnKeyType="done"
           submitBehavior="submit"
-          placeholder={c.placeholder}
-          accessibilityLabel={kind === 'task' ? 'New task' : kind === 'note' ? 'New note' : kind === 'friction' ? 'Something bugged me' : 'New spark'}
+          placeholder={k.placeholder}
+          accessibilityLabel={k.a11y}
         />
-        <Muted style={{ fontSize: 13 }}>{preview ?? (frictionArea ? `→ ${frictionArea.name}` : notePreview ?? c.hint)}</Muted>
+        {chips.length ? (
+          <View accessibilityLabel={`Will be saved as: ${chips.map((c) => c.label).join(', ')}`}
+            style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 22 }}>
+            {chips.map((c) => <Tag key={c.label} label={c.label} color={c.color} />)}
+          </View>
+        ) : (
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={[type.meta, { color: t.faint, minHeight: 22, paddingTop: 3 }]}>{k.example}</Text>
+        )}
       </View>
     </Sheet>
   );

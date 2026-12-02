@@ -13,6 +13,12 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **iPhone Lock Screen:** a ring with today's ticks, a "Big three 1/3 · habits 2/4" line, and Now & next. A **running focus timer counts down on the Lock Screen and in the Dynamic Island**.
 - Needs one reinstall of the app on both phones (new phone parts). The website has no widgets.
 
+## 1.21.1 (2026-12-02)
+- **The Capture card got some love.** The four kinds (Task, Note, Bugged, Spark) now sit on one line with small icons, at any text size, and the picked one is clearly lit.
+- **Calmer box:** a plain question ("What needs doing?") instead of example text that looked already typed, with one short example under it.
+- **See what Buddy understood as you type:** little chips show the area (in its colour), the day, the priority, or where a note goes ("Notes inbox", "Reading list").
+- The save button stays a quiet outline until there's something to save.
+
 ## 1.21.0 (2026-12-02)
 - **Second brain, a new part of Buddy.** A **Second brain** card on Today and a **Notes** page (desktop: Notes in the sidebar; phones: the card, or **Notes** in Settings).
 - **Notes & ideas inbox.** Jot anything in one line, from Today, the Notes page or the **+** button (pick **Note**). "#work" files it under a life area, other #words become tags. Paste a link and it goes on your reading list instead.
