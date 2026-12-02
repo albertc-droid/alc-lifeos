@@ -1,10 +1,11 @@
-# Opens the iPhone app in Apple's iPhone simulator on GitHub's Mac machines and takes screenshots, so a change that
-# reaches the phones over the air (no reinstall) is seen running on iOS first. Nothing is signed or installed anywhere.
+# Opens the iPhone app in Apple's iPhone simulator on GitHub's Mac machines, so a change that reaches the phones over
+# the air (no reinstall) is seen running on iOS first. Nothing is signed or installed anywhere.
 #
 # - Pull requests that touch the app, and the "Run workflow" button: build for the simulator, launch on the newest
-#   iPhone simulator, screenshot Today and Goals in light and dark, fail if the app crashed.
-# - Screenshots go into a pre-release "sim-check-<run>" (never "latest", so the Android phone link is untouched),
-#   which Claude downloads to look at and then deletes. Also kept on the run for 7 days.
+#   iPhone simulator, open Goals and Today in light and dark (deep links), and FAIL IF THE APP CRASHED.
+#   Each step reports in the run's annotations (readable with the GitHub API, unlike the full log).
+# - Screenshots are best effort: on GitHub's runners `simctl io screenshot` fails (error 22, no display) and the
+#   Simulator app can't open, so usually there are none. Any that work are kept on the run for 7 days.
 # - EXPO_PUBLIC_SIM_CHECK=1 skips the daily check-in pop-up so the screenshots show the screens.
 name: iPhone simulator check
 
@@ -18,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write # to publish the screenshots as a pre-release
+  contents: read
 
 jobs:
   sim:
@@ -62,9 +63,6 @@ jobs:
           xcrun simctl boot "$UDID" || true
           timeout 600 xcrun simctl bootstatus "$UDID" -b || echo "::warning::bootstatus did not finish"
           xcrun simctl ui "$UDID" appearance light || true
-          # Screenshots may need the simulator's screen: open the Simulator app (best effort).
-          timeout 60 open -a Simulator --args -CurrentDeviceUDID "$UDID" || echo "::warning::could not open the Simulator app"
-          sleep 10
 
       - name: Open the app and take screenshots
         run: |
@@ -75,8 +73,7 @@ jobs:
             for extra in "" "--display=internal" "--mask=ignored"; do
               if out=$(xcrun simctl io "$UDID" screenshot $extra --type=png "$f" 2>&1); then echo "::notice::screenshot $1 ok ${extra}"; return 0; fi
             done
-            if screencapture -x "$f" 2>/dev/null && [ -s "$f" ]; then echo "::warning::screenshot $1 via screencapture (whole Mac screen)"; return 0; fi
-            echo "::error::screenshot $1 failed: $(echo "$out" | tr '\n' ' ' | cut -c1-900)"; touch shots/STEP_FAILED
+            echo "::warning::no screenshot $1 (no display on this runner): $(echo "$out" | tr '\n' ' ' | cut -c1-300)"
           }
           step() { local out; if out=$("$@" 2>&1); then echo "::notice::ok: $* ${out:0:300}"; else echo "::error::failed ($?): $* :: $(echo "$out" | tr '\n' ' ' | cut -c1-900)"; touch shots/STEP_FAILED; fi; }
           APP=build/Build/Products/Release-iphonesimulator/Buddy.app
@@ -93,7 +90,9 @@ jobs:
           step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
           shot 4-today-dark.png
           # Still running? (a crash would end the process)
-          if ! xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
+          if xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
+            echo "::notice::Buddy is still running after opening Goals, Today and dark mode: no crash."
+          else
             echo "::error::Buddy is not running in the simulator any more (crashed?)"
             for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do
               echo "::error::Crash report: $(grep -E 'Exception Type|Termination Reason|Triggered by Thread' "$f" | head -5 | tr '\n' ' ')"
@@ -110,17 +109,6 @@ jobs:
           name: sim-screenshots
           path: shots
           retention-days: 7
-
-      - name: Publish the screenshots as a pre-release (never "latest")
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          ls shots/*.png >/dev/null 2>&1 || exit 0
-          gh release delete "sim-check-${GITHUB_RUN_NUMBER}" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "sim-check-${GITHUB_RUN_NUMBER}" shots/* --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "Simulator check ${GITHUB_RUN_NUMBER}" --notes "Screenshots from the iPhone simulator for ${GITHUB_SHA::7}. Safe to delete."
-          echo "::notice::Screenshots: release sim-check-${GITHUB_RUN_NUMBER}"
 
       - name: Fail if the app crashed or a step failed
         run: test ! -f shots/CRASHED && test ! -f shots/STEP_FAILED
