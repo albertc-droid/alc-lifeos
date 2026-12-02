@@ -104,6 +104,10 @@ jobs:
             xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
               | grep -iE 'error|exception|invariant|unhandled|fatal|js' | grep -viE 'nw_|tcp_|quic|boringssl' | tail -25 \
               | cut -c1-900 | sed 's/^/::error::log: /'
+            # A fatal JavaScript error with the lines after it (its stack, when the log has one).
+            xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
+              | grep -A8 -E 'Unhandled JS Exception|Exception in HostFunction|non-property list' | head -40 \
+              | cut -c1-600 | sed 's/^/::error::js: /'
             touch shots/CRASHED
           fi
           ls -la shots

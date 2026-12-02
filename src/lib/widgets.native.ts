@@ -14,7 +14,7 @@ import { refreshEvents, usePhoneCache } from './phoneEvents';
 import { selectBlocks, selectFocus, selectHabits, today, useStore } from './store';
 import { runningFocus } from './time';
 import {
-  applyTicks, focusActivityPlan, highlightProps, nowNextMoments, nowNextProps, ticksIn, todayProps,
+  applyTicks, focusActivityPlan, highlightProps, nowNextMoments, nowNextProps, storable, ticksIn, todayProps,
   type FocusActivityProps, type TodayProps,
 } from './widgetData';
 
@@ -90,7 +90,7 @@ async function push(force = false) {
   const d = today();
   const midnight = midnightAfter(now);
 
-  const tp: TodayProps = todayProps(d, { journal: st.journal, tasks: st.tasks, habits: selectHabits(st) }, now.getTime());
+  const tp: TodayProps = storable(todayProps(d, { journal: st.journal, tasks: st.tasks, habits: selectHabits(st) }, now.getTime()));
   if (Today && changed('Today', tp, force || ticks > 0)) {
     await safe('today', () => (Platform.OS === 'ios'
       ? Today!.updateTimeline([{ date: now, props: tp }, { date: midnight, props: tp }])
@@ -99,14 +99,14 @@ async function push(force = false) {
 
   const running = runningFocus(selectFocus(st));
   const cache = usePhoneCache.getState().byDate;
-  const np = nowNextProps(d, { blocks: selectBlocks(st), events: { [d]: cache[d] ?? [], [addDays(d, 1)]: cache[addDays(d, 1)] ?? [] }, focus: running }, now.getTime());
+  const np = storable(nowNextProps(d, { blocks: selectBlocks(st), events: { [d]: cache[d] ?? [], [addDays(d, 1)]: cache[addDays(d, 1)] ?? [] }, focus: running }, now.getTime()));
   if (NowNext && changed('NowNext', np, force)) {
     await safe('nownext', () => (Platform.OS === 'ios'
       ? NowNext!.updateTimeline(nowNextMoments(np, d, now.getTime(), startOf(now)).map((t) => ({ date: new Date(t), props: np })))
       : NowNext!.updateSnapshot(np)));
   }
 
-  const hp = highlightProps(d, { journal: st.journal, reads: st.reads, notes: st.notes }, now.getTime());
+  const hp = storable(highlightProps(d, { journal: st.journal, reads: st.reads, notes: st.notes }, now.getTime()));
   if (Highlight && changed('Highlight', hp, force)) {
     await safe('highlight', () => (Platform.OS === 'ios'
       ? Highlight!.updateTimeline([{ date: now, props: hp }, { date: midnight, props: hp }])

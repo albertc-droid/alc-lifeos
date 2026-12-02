@@ -109,7 +109,7 @@ export function ticksIn(stored: unknown[]): WidgetTick[] {
 
 /** A row of the day plan: start and length in minutes, title, `e` for a phone-calendar event, `f` for a focus block. */
 export interface NowItem { s: number; m: number; t: string; e?: 1; f?: 1 }
-export interface NowNextProps { days: Record<string, NowItem[]>; focus: { t: string; s: number; e: number } | null; u: number }
+export interface NowNextProps { days: Record<string, NowItem[]>; focus?: { t: string; s: number; e: number }; u: number }
 
 const toNowItem = (x: Pick<DayItem, 'start' | 'mins' | 'title' | 'kind' | 'focus'>): NowItem => {
   const it: NowItem = { s: x.start, m: x.mins, t: x.title || 'Block' };
@@ -127,7 +127,9 @@ export function nowNextProps(today: string, d: { blocks: Block[]; events: Record
     days[date] = [...blocks, ...events].sort((a, b) => a.start - b.start || a.mins - b.mins).slice(0, 30).map(toNowItem);
   }
   const f = d.focus && !d.focus.endedAt ? d.focus : null;
-  return { days, focus: f ? { t: f.title || 'Focus', s: f.startedAt, e: f.startedAt + f.planMins * 60000 } : null, u: now };
+  const out: NowNextProps = { days, u: now };
+  if (f) out.focus = { t: f.title || 'Focus', s: f.startedAt, e: f.startedAt + f.planMins * 60000 };
+  return out;
 }
 
 /** When the iPhone should redraw Now & next: now, every start and end still to come today, the focus end, midnight. */
@@ -194,4 +196,18 @@ export function focusActivityPlan(running: FocusSession | null, current: FocusAc
   if (!current) return { op: 'start', props: want };
   if (current.t !== want.t || current.s !== want.s || current.e !== want.e) return { op: 'update', props: want };
   return { op: 'none' };
+}
+
+/**
+ * Props as the phones can store them: no null or undefined anywhere (iPhone keeps widget props in UserDefaults,
+ * which throws on null; that crashed v1.22.0 at launch). Arrays keep their order; null items are dropped.
+ */
+export function storable<T>(v: T): T {
+  if (Array.isArray(v)) return v.filter((x) => x != null).map(storable) as T;
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (x != null) out[k] = storable(x);
+    return out as T;
+  }
+  return v;
 }
