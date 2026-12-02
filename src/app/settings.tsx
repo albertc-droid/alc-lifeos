@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { nativeGlass } from '@/components/Glass';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { AREA_COLORS, selectAreas, uid, useStore } from '@/lib/store';
@@ -45,6 +46,7 @@ function Appearance() {
   const appearance = useStore((s) => s.settings.appearance ?? 'system');
   const from = useStore((s) => (s.settings.eveningFrom === undefined ? EVENING_DEFAULT : s.settings.eveningFrom));
   const setSettings = useStore((s) => s.setSettings);
+  const tabBar = useStore((s) => s.settings.tabBar ?? 'apple');
   return (
     <Section label="Appearance" gap={10}>
       <Segmented label="Appearance" value={appearance} onChange={(v) => setSettings({ appearance: v })}
@@ -54,6 +56,13 @@ function Appearance() {
         <Chip label="Off" active={from === null} onPress={() => setSettings({ eveningFrom: null })} />
         {EVENING_HOURS.map((h) => <Chip key={h} label={`${pad(h)}:00`} active={from === h} onPress={() => setSettings({ eveningFrom: h })} />)}
       </Row>
+      {nativeGlass ? (
+        <>
+          <Muted style={{ marginTop: 8 }}>Tab bar: Apple's is the real Liquid Glass (like WhatsApp). Buddy's is our own design.</Muted>
+          <Segmented label="Tab bar" value={tabBar} onChange={(v) => setSettings({ tabBar: v })}
+            options={[{ value: 'apple', label: "Apple's" }, { value: 'buddy', label: "Buddy's" }]} />
+        </>
+      ) : null}
     </Section>
   );
 }

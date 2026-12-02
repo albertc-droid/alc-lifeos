@@ -30,6 +30,8 @@ export interface Settings {
   checkinPopup?: boolean;
   /** Buddy's daily briefing on Today (morning). Missing = on. */
   briefingOn?: boolean;
+  /** iPhone tab bar (v1.18.1): Apple's own Liquid Glass bar, or Buddy's drawn one. Missing = Apple's where available. */
+  tabBar?: 'apple' | 'buddy';
   /** App version last opened on this device, for the "Buddy was updated" note */
   lastSeenVersion?: string;
 }

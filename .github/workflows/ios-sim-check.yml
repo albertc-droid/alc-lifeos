@@ -1,0 +1,114 @@
+# Opens the iPhone app in Apple's iPhone simulator on GitHub's Mac machines, so a change that reaches the phones over
+# the air (no reinstall) is seen running on iOS first. Nothing is signed or installed anywhere.
+#
+# - Pull requests that touch the app, and the "Run workflow" button: build for the simulator, launch on the newest
+#   iPhone simulator, open Goals and Today in light and dark (deep links), and FAIL IF THE APP CRASHED.
+#   Each step reports in the run's annotations (readable with the GitHub API, unlike the full log).
+# - Screenshots are best effort: on GitHub's runners `simctl io screenshot` fails (error 22, no display) and the
+#   Simulator app can't open, so usually there are none. Any that work are kept on the run for 7 days.
+# - EXPO_PUBLIC_SIM_CHECK=1 skips the daily check-in pop-up so the screenshots show the screens.
+name: iPhone simulator check
+
+on:
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-sim-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_SIM_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Generate the iPhone project
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Install the iPhone libraries (CocoaPods)
+        working-directory: ios
+        run: pod install
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Buddy.xcworkspace -scheme Buddy -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tail -n 80
+          test -d build/Build/Products/Release-iphonesimulator/Buddy.app
+
+      - name: Start an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | node -e '
+            const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices;
+            const list = Object.entries(d).filter(([r]) => /iOS-(2[6-9])/.test(r)).sort(([a], [b]) => b.localeCompare(a))
+              .flatMap(([r, ds]) => ds.map((x) => ({ ...x, r }))).filter((x) => /^iPhone \d+ Pro$/.test(x.name) || /^iPhone/.test(x.name));
+            if (!list.length) { console.error("no iOS 26+ iPhone simulator"); process.exit(1); }
+            console.error("Using", list[0].name, list[0].r);
+            console.log(list[0].udid);')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          timeout 600 xcrun simctl bootstatus "$UDID" -b || echo "::warning::bootstatus did not finish"
+          xcrun simctl ui "$UDID" appearance light || true
+
+      - name: Open the app and take screenshots
+        run: |
+          mkdir -p shots
+          # Each step's output goes into an annotation, so it can be read without the full log.
+          shot() { # tries the plain form, then naming the display, then with a mask setting
+            local f="$PWD/shots/$1" out
+            for extra in "" "--display=internal" "--mask=ignored"; do
+              if out=$(xcrun simctl io "$UDID" screenshot $extra --type=png "$f" 2>&1); then echo "::notice::screenshot $1 ok ${extra}"; return 0; fi
+            done
+            echo "::warning::no screenshot $1 (no display on this runner): $(echo "$out" | tr '\n' ' ' | cut -c1-300)"
+          }
+          step() { local out; if out=$("$@" 2>&1); then echo "::notice::ok: $* ${out:0:300}"; else echo "::error::failed ($?): $* :: $(echo "$out" | tr '\n' ' ' | cut -c1-900)"; touch shots/STEP_FAILED; fi; }
+          APP=build/Build/Products/Release-iphonesimulator/Buddy.app
+          BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          echo "::notice::Bundle id $BID, iOS $(xcrun simctl list runtimes | grep -o 'iOS 2[0-9.]*' | tail -1)"
+          step xcrun simctl install "$UDID" "$APP"
+          step xcrun simctl launch "$UDID" "$BID"
+          sleep 25
+          shot 1-today-light.png
+          step xcrun simctl openurl "$UDID" "lifeos://goals"; sleep 4
+          shot 2-goals-light.png
+          step xcrun simctl ui "$UDID" appearance dark; sleep 4
+          shot 3-goals-dark.png
+          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          shot 4-today-dark.png
+          # Still running? (a crash would end the process)
+          if xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
+            echo "::notice::Buddy is still running after opening Goals, Today and dark mode: no crash."
+          else
+            echo "::error::Buddy is not running in the simulator any more (crashed?)"
+            for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do
+              echo "::error::Crash report: $(grep -E 'Exception Type|Termination Reason|Triggered by Thread' "$f" | head -5 | tr '\n' ' ')"
+              grep -A12 -E '"exception"|Last Exception Backtrace|Thread [0-9]+ Crashed' "$f" | head -40 | tr '\n' ' ' | cut -c1-3000 | sed 's/^/::error::/'
+            done
+            touch shots/CRASHED
+          fi
+          ls -la shots
+
+      - name: Keep the screenshots on this run (7 days)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-screenshots
+          path: shots
+          retention-days: 7
+
+      - name: Fail if the app crashed or a step failed
+        run: test ! -f shots/CRASHED && test ! -f shots/STEP_FAILED

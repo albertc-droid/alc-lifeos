@@ -54,7 +54,8 @@ export function Glass({ children, style, radius = 22, strong, interactive }: {
   );
 }
 
-const nativeGlass = Platform.OS === 'ios' && safeGlassCheck();
+/** iOS 26+ with Liquid Glass (false on Android, web and older iPhones). */
+export const nativeGlass = Platform.OS === 'ios' && safeGlassCheck();
 
 function safeGlassCheck() {
   try { return isGlassEffectAPIAvailable(); } catch { return false; }
