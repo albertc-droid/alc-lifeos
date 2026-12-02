@@ -97,7 +97,13 @@ jobs:
             for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do
               echo "::error::Crash report: $(grep -E 'Exception Type|Termination Reason|Triggered by Thread' "$f" | head -5 | tr '\n' ' ')"
               grep -A12 -E '"exception"|Last Exception Backtrace|Thread [0-9]+ Crashed' "$f" | head -40 | tr '\n' ' ' | cut -c1-3000 | sed 's/^/::error::/'
+              # The reason line (for a JavaScript error at launch, expo-updates puts the JS message here).
+              grep -o '"asi"[^]]*]' "$f" | head -3 | cut -c1-2500 | sed 's/^/::error::Reason: /'
             done
+            # The app's own log around the crash: JavaScript errors and warnings, one annotation per line.
+            xcrun simctl spawn "$UDID" log show --last 5m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
+              | grep -iE 'error|exception|invariant|unhandled|fatal|js' | grep -viE 'nw_|tcp_|quic|boringssl' | tail -25 \
+              | cut -c1-900 | sed 's/^/::error::log: /'
             touch shots/CRASHED
           fi
           ls -la shots

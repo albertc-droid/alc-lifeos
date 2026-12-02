@@ -8,9 +8,7 @@
 //   front, on a widget tap while the app is open, and before every Today update, the app reads them, applies the
 //   ones newer than the record (applyTicks), then writes fresh props, which clears them.
 // - Focus: a running focus session shows on the Lock Screen and in the Dynamic Island (iPhone).
-import { addUserInteractionListener } from 'expo-widgets';
 import { AppState, Platform } from 'react-native';
-import { Capture, Focus, Highlight, NowNext, Today } from '@/widgets';
 import { addDays, ymd } from './dates';
 import { refreshEvents, usePhoneCache } from './phoneEvents';
 import { selectBlocks, selectFocus, selectHabits, today, useStore } from './store';
@@ -21,6 +19,15 @@ import {
 } from './widgetData';
 
 export const widgetsSupported = Platform.OS === 'ios' || Platform.OS === 'android';
+
+// The widget code (expo-widgets, Expo UI, the layouts) is loaded only inside startWidgets, inside a try:
+// whatever goes wrong there, Buddy itself still opens (v1.22.0 crashed on launch on iPhone; fixed in v1.23.1).
+type WidgetsModule = typeof import('@/widgets');
+let Today: WidgetsModule['Today'] = null;
+let NowNext: WidgetsModule['NowNext'] = null;
+let Highlight: WidgetsModule['Highlight'] = null;
+let Capture: WidgetsModule['Capture'] = null;
+let Focus: WidgetsModule['Focus'] = null;
 
 let started = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -156,8 +163,32 @@ const soon = () => {
 
 /** Start keeping the widgets in step. Call once, after the store has loaded. */
 export function startWidgets() {
-  if (started || !widgetsSupported || !Today) return;
+  if (started || !widgetsSupported) return;
   started = true;
+  let listen: ((f: (e: { source: string }) => void) => unknown) | null = null;
+  try {
+    const w = require('../widgets') as WidgetsModule;
+    ({ Today, NowNext, Highlight, Capture, Focus } = w);
+    listen = (require('expo-widgets') as typeof import('expo-widgets')).addUserInteractionListener as never;
+  } catch (e) {
+    loadError = String(e);
+    if (__DEV__) console.warn('[widgets] could not load', e);
+    return;
+  }
+  if (!Today) return;
+  try {
+    run(listen);
+  } catch (e) {
+    loadError = String(e);
+    if (__DEV__) console.warn('[widgets] could not start', e);
+  }
+}
+
+let loadError: string | null = null;
+/** Why the widgets aren't running on this phone, if they aren't (Settings shows it). */
+export const widgetsError = () => loadError;
+
+function run(listen: ((f: (e: { source: string }) => void) => unknown) | null) {
   const d = today();
   void refreshEvents(d);
   void refreshEvents(addDays(d, 1));
@@ -172,5 +203,5 @@ export function startWidgets() {
     refreshWidgets(true);
   });
   // A tick on the widget while the app is open: bring it in now (the widget has already saved it).
-  addUserInteractionListener((e) => { if (e.source === 'Today') setTimeout(() => refreshWidgets(), 300); });
+  listen?.((e) => { if (e.source === 'Today') setTimeout(() => refreshWidgets(), 300); });
 }
