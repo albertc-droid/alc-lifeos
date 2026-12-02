@@ -173,3 +173,20 @@ test('buddy: time blocks card and the TIME snapshot', () => {
   assert.match(c, /Focus time this week: 25m in 1 sessions \(today 25m\); by area: Health & body 25m/);
   assert.doesNotMatch(buddyContext(data(), { now, day: today, today, includeEntries: false }), /TIME & FOCUS/);
 });
+
+test('buddy actions: second brain (save a note, sort an inbox note, add to the reading list)', () => {
+  const withNotes = { ...ad, notes: [{ id: 'n1', filed: false }, { id: 'n2', filed: true }] };
+  assert.deepEqual(parseAction('save_note', { text: ' Podcast idea: cities ', area: 'money' }, withNotes), { kind: 'save_note', text: 'Podcast idea: cities', areaId: 'area-money' });
+  assert.deepEqual(parseAction('file_note', { note_id: 'n:n1', as: 'task', title: 'Email Sam', due: '2026-12-03', area: 'money' }, withNotes),
+    { kind: 'file_note', noteId: 'n1', as: 'task', title: 'Email Sam', areaId: 'area-money', due: '2026-12-03' });
+  assert.equal(parseAction('file_note', { note_id: 'n2', as: 'task' }, withNotes), null); // already filed
+  assert.equal(parseAction('file_note', { note_id: 'n1', as: 'trash' }, withNotes), null);
+  assert.equal((parseAction('file_note', { note_id: 'n1', as: 'note', due: '2026-12-03' }, withNotes) as { due: string | null }).due, null);
+  assert.deepEqual(parseAction('add_reading', { title: 'Talk', url: 'https://youtu.be/x' }, withNotes),
+    { kind: 'add_reading', title: 'Talk', by: null, readKind: 'video', url: 'https://youtu.be/x', areaId: null });
+  assert.equal((parseAction('add_reading', { title: 'Meditations', by: 'Marcus Aurelius', url: 'javascript:alert(1)' }, withNotes) as { url: string | null }).url, null);
+  const c = buddyContext({ ...data(), brain: { notes: [{ id: 'n1', text: 'Call the plumber', createdAt: Date.parse('2026-12-01T09:00:00'), updatedAt: 1 }], reads: [] } },
+    { now: new Date('2026-12-01T10:00:00'), day: '2026-12-01', today: '2026-12-01', includeEntries: false });
+  assert.match(c, /SECOND BRAIN/);
+  assert.match(c, /n:n1 "Call the plumber" \(today\)/);
+});

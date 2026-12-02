@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { PhotoThumb } from '@/components/Brain';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -272,6 +273,12 @@ function EntryCard({ e, areas }: { e: Entry; areas: Area[] }) {
       ) : null}
       {words.trim() ? <T v="body" numberOfLines={3}>{words}</T> : null}
       {more > 0 ? <T v="meta" c="faint">+{more} more {more === 1 ? 'answer' : 'answers'}</T> : null}
+      {e.media?.length ? (
+        <Row wrap style={{ gap: 6, marginTop: 2 }}>
+          {e.media.filter((m) => m.kind === 'photo').slice(0, 4).map((m) => <PhotoThumb key={m.id} m={m} size={54} />)}
+          {e.media.some((m) => m.kind === 'voice') ? <Tag label={`🎙 ${e.media.filter((m) => m.kind === 'voice').length} voice note${e.media.filter((m) => m.kind === 'voice').length === 1 ? '' : 's'}`} /> : null}
+        </Row>
+      ) : null}
       {tags ? (
         <Row wrap style={{ gap: 6, marginTop: 4 }}>
           {e.sleep ? <Tag label={SLEEP[e.sleep - 1]} /> : null}

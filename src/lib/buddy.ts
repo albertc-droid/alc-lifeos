@@ -14,8 +14,9 @@ import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { moneySummary, type MoneyData } from './money.ts';
+import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Person, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -25,12 +26,12 @@ Personality: playful, kind and honest. Stoic at heart: help them focus on what i
 
 How you answer:
 - Short. Usually 2 to 4 sentences in one paragraph, under about 80 words, unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
-- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…). Those are only for tool calls.
+- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…). Those are only for tool calls.
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 
-Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
+Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), open a journal prompt, save a note or idea to their notes inbox, sort a note from the inbox (into a task, goal, journal entry, spark, the reading list, or just file it under a life area), and add a book, article, video or podcast to their reading list. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
 Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
 
@@ -114,6 +115,36 @@ export const BUDDY_TOOLS: ToolDef[] = [
     }, ['date', 'blocks']),
   },
   {
+    name: 'save_note',
+    description: 'Suggest saving a note or idea to their notes inbox (their second brain), e.g. something they want to remember. Shows a card; saved only if they tap "Save it".',
+    input_schema: obj({
+      text: str('The note, in their words where possible. First line reads as its title.'),
+      area: str('Optional: one of the user\'s life area names.'),
+    }, ['text']),
+  },
+  {
+    name: 'file_note',
+    description: 'Suggest how to sort one note from their inbox (n:… id from the snapshot): turn it into a task, goal, journal entry, spark or reading-list item, or keep it as a note filed under a life area.',
+    input_schema: obj({
+      note_id: str('Note id from the snapshot (without the "n:").'),
+      as: { type: 'string', enum: ['task', 'goal', 'journal', 'spark', 'reading', 'note'], description: 'What it becomes. "note" keeps it as a note, filed.' },
+      title: str('Optional: a cleaner title for the task, goal, spark or reading item.'),
+      area: str('Optional: one of the user\'s life area names.'),
+      due: str('Optional, tasks only: due date YYYY-MM-DD.'),
+    }, ['note_id', 'as']),
+  },
+  {
+    name: 'add_reading',
+    description: 'Suggest adding a book, article, video or podcast to their reading list.',
+    input_schema: obj({
+      title: str('The title.'),
+      by: str('Optional: author or creator.'),
+      kind: { type: 'string', enum: ['book', 'article', 'video', 'podcast', 'other'], description: 'Optional. Default book.' },
+      url: str('Optional: a link, only if they gave one.'),
+      area: str('Optional: one of the user\'s life area names.'),
+    }, ['title']),
+  },
+  {
     name: 'start_journal',
     description: 'Suggest a journal prompt. If they tap "Write it out", the journal opens with this prompt at the top.',
     input_schema: obj({ prompt: str('One open question, e.g. "What would make tomorrow feel lighter?"') }, ['prompt']),
@@ -133,12 +164,20 @@ export type BuddyAction =
   | { kind: 'add_habit'; name: string; areaId: string | null }
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
   | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
-  | { kind: 'start_journal'; prompt: string };
+  | { kind: 'start_journal'; prompt: string }
+  | { kind: 'save_note'; text: string; areaId: string | null }
+  | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
+  | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null };
+
+export type FileAs = 'task' | 'goal' | 'journal' | 'spark' | 'reading' | 'note';
+const FILE_AS: FileAs[] = ['task', 'goal', 'journal', 'spark', 'reading', 'note'];
 
 export interface ActionData {
   areas: Pick<Area, 'id' | 'name'>[];
   tasks: Pick<Task, 'id' | 'done'>[];
   goals: Pick<Goal, 'id'>[];
+  /** Notes (Second brain); only unfiled ones can be sorted */
+  notes?: Pick<Note, 'id' | 'filed' | 'deleted'>[];
 }
 
 const clean = (v: unknown, max = 200): string | null => {
@@ -214,6 +253,24 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const prompt = clean(i.prompt, 300);
       return prompt ? { kind: 'start_journal', prompt } : null;
     }
+    case 'save_note': {
+      const text = typeof i.text === 'string' ? i.text.trim().slice(0, 2000) : '';
+      return text ? { kind: 'save_note', text, areaId: areaIdFor(i.area, data.areas) } : null;
+    }
+    case 'file_note': {
+      const noteId = stripPrefix(i.note_id, 'n');
+      const as = FILE_AS.find((x) => x === i.as);
+      if (!noteId || !as || !data.notes?.some((n) => n.id === noteId && !n.filed && !n.deleted)) return null;
+      return { kind: 'file_note', noteId, as, title: clean(i.title), areaId: areaIdFor(i.area, data.areas), due: as === 'task' ? cleanDate(i.due) : null };
+    }
+    case 'add_reading': {
+      const title = clean(i.title);
+      if (!title) return null;
+      const raw = clean(i.url, 500);
+      const url = raw && /^https?:\/\//i.test(raw) ? raw : null;
+      const readKind = READ_KINDS.find((k) => k.value === i.kind)?.value ?? (url ? kindFromUrl(url) : 'book');
+      return { kind: 'add_reading', title, by: clean(i.by, 120), readKind, url, areaId: areaIdFor(i.area, data.areas) };
+    }
     default:
       return null;
   }
@@ -282,6 +339,8 @@ export interface BuddyData {
   money?: MoneyData;
   /** Time & focus: blocks, focus sessions, week plans, and today's phone-calendar events (this device only) */
   time?: Omit<TimeData, 'areas'>;
+  /** Second brain: notes (with the inbox) and the reading list */
+  brain?: { notes: Note[]; reads: Read[] };
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -333,6 +392,8 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const fmtBig3 = (date: string) => big3(date).map((v, i) => `${i + 1}. ${one(v.title, 100)}${v.kind === 'habit' ? ' (habit)' : ''}${v.done ? ' (done)' : ''}`).join('  ') || 'not set';
   L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
 
+  const bs = d.brain ? brainSummary({ ...d.brain, areas, resurface: d.journal.find((j) => j.date === today)?.resurface }, today) : [];
+  if (bs.length) L.push('', 'SECOND BRAIN (their notes and ideas, the inbox still to sort (n:… ids for file_note), and their reading list with highlights):', ...bs.map((l) => (l.startsWith('  ') ? l : `- ${l}`)));
   if (d.time) L.push('', 'TIME & FOCUS (their day plan as time blocks, phone-calendar events, focus sessions, the week\'s plan; times are 24-hour):', ...timeSummary({ ...d.time, areas }, today, minuteOf(now)).map((l) => `- ${l}`));
 
   const open = tasks.filter((t) => !t.done);

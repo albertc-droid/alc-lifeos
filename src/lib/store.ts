@@ -69,7 +69,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -217,8 +217,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -243,6 +243,8 @@ export const selectWants = (s: State) => live(s.wants ?? {}).sort((a, b) => a.un
 export const selectWorth = (s: State) => live(s.worth ?? {}).sort((a, b) => a.month.localeCompare(b.month));
 export const selectBlocks = (s: State) => live(s.blocks ?? {}).sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start);
 export const selectFocus = (s: State) => live(s.focus ?? {}).sort((a, b) => b.startedAt - a.startedAt);
+export const selectNotes = (s: State) => live(s.notes ?? {}).sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.createdAt - a.createdAt);
+export const selectReads = (s: State) => live(s.reads ?? {}).sort((a, b) => b.createdAt - a.createdAt);
 export const selectSparks = (s: State) => live(s.sparks).sort((a, b) => a.createdAt - b.createdAt);
 export const selectEntries = (s: State) => live(s.entries).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 export const selectFriction = (s: State) => live(s.friction).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);

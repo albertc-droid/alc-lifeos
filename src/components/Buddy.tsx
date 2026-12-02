@@ -37,6 +37,7 @@ function useLook(a: BuddyAction): Look {
   const areas = useStore((s) => s.areas);
   const tasks = useStore((s) => s.tasks);
   const goals = useStore((s) => s.goals);
+  const notes = useStore((s) => s.notes);
   const area = (id: string | null) => (id ? areas[id]?.name : undefined);
   const d = today();
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
@@ -62,6 +63,18 @@ function useLook(a: BuddyAction): Look {
         details: [], list: a.blocks.map((b) => `${fmtRange(b.start, b.mins)}  ${b.title}${b.focus ? ' ⚡' : ''}${area(b.areaId) ? ` · ${area(b.areaId)}` : ''}`) };
     case 'start_journal':
       return { icon: 'book-outline', label: 'Journal prompt', doneLabel: 'Opened in your journal', yes: 'Write it out', title: a.prompt, editable: true, details: [] };
+    case 'save_note':
+      return { icon: 'bulb-outline', label: 'Save a note', doneLabel: 'Saved to your notes inbox', yes: 'Save it', title: a.text, editable: true, details: [area(a.areaId)].filter(Boolean) as string[] };
+    case 'file_note': {
+      const n = notes[a.noteId];
+      const into = { task: 'Make it a task', goal: 'Make it a goal', journal: 'Move it to your journal', spark: 'Keep it as a spark', reading: 'Put it on your reading list', note: 'File it' }[a.as];
+      return { icon: 'file-tray-full-outline', label: into, doneLabel: 'Sorted', yes: a.as === 'note' ? 'File it' : 'Do it',
+        title: a.title ?? (n ? n.text.split('\n')[0].trim() : 'A note'), editable: a.as !== 'note' && a.as !== 'journal',
+        details: [a.as === 'task' ? when(a.due) ?? 'No date' : null, area(a.areaId) ?? (a.as === 'note' ? 'No area' : null), a.title && n ? `From: ${n.text.split('\n')[0].slice(0, 60)}` : null].filter(Boolean) as string[] };
+    }
+    case 'add_reading':
+      return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,
+        doneLabel: 'On your reading list', yes: 'Add it', title: a.title, editable: true, details: [a.by ? `by ${a.by}` : null, area(a.areaId)].filter(Boolean) as string[] };
   }
 }
 

@@ -35,6 +35,7 @@ export default function Settings() {
       <TimeSettings />
       <PeopleLink />
       <MoneyLink />
+      <NotesLink />
       <BuddySettings />
       <Backup />
       <AppUpdates />
@@ -230,6 +231,14 @@ function PeopleLink() {
   return (
     <Section label="People" gap={8} hint="The people who matter: keep-in-touch nudges, birthdays, notes and a catch-up log.">
       <Row><Btn kind="ghost" icon="people-outline" label="Open People" onPress={() => router.push('/people')} /></Row>
+    </Section>
+  );
+}
+
+function NotesLink() {
+  return (
+    <Section label="Second brain" gap={8} hint="Notes and ideas, the reading list and highlights. Photos and voice notes are kept privately in your Supabase (only your account can open them) and need you signed in to reach your other devices.">
+      <Row><Btn kind="ghost" icon="bulb-outline" label="Open Notes" onPress={() => router.push('/notes')} /></Row>
     </Section>
   );
 }

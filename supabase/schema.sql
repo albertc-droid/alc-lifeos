@@ -4,7 +4,7 @@
 
 create table if not exists public.items (
   user_id    uuid        not null default auth.uid() references auth.users (id) on delete cascade,
-  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health','people','money','spends','bills','pots','wants','worth','blocks','focus','plans')),
+  collection text        not null check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health','people','money','spends','bills','pots','wants','worth','blocks','focus','plans','notes','reads')),
   id         text        not null,
   data       jsonb       not null,
   updated_at bigint      not null,              -- client ms timestamp, used for last-writer-wins
@@ -54,3 +54,5 @@ alter table public.health_tokens enable row level security;
 revoke all on table public.health_tokens from anon, authenticated;
 grant select, insert, update, delete on table public.health_tokens to service_role;
 grant select, insert, update on table public.items to service_role;
+
+-- Photos and voice notes (v1.20.0): private Storage bucket `media`, one folder per account. See migrations/2026-12-02d_second_brain.sql.

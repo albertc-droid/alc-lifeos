@@ -226,8 +226,8 @@ export function entryText(e: Entry): string {
 }
 
 /** Nothing written and nothing tapped. */
-export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'> & Partial<Pick<Entry, 'sleep' | 'focus' | 'feelings'>>) =>
-  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim()) && !e.sleep && !e.focus?.length && !e.feelings?.length;
+export const isEmptyEntry = (e: Pick<Entry, 'body' | 'answers'> & Partial<Pick<Entry, 'sleep' | 'focus' | 'feelings' | 'media'>>) =>
+  !(e.body ?? '').trim() && !(e.answers ?? []).some((x) => x.a.trim()) && !e.sleep && !e.focus?.length && !e.feelings?.length && !e.media?.length;
 
 /** A check-in counts as journaling once it has a mood or any words. */
 export const checkInWritten = (j: Journal) => !!(j.mood || j.win?.trim() || j.grateful?.trim() || j.notes?.trim());

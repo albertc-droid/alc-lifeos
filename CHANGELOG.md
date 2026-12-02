@@ -4,6 +4,16 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.20.0 (2026-12-02)
+- **Second brain, a new part of Buddy.** A **Second brain** card on Today and a **Notes** page (desktop: Notes in the sidebar; phones: the card, or **Notes** in Settings).
+- **Notes & ideas inbox.** Jot anything in one line, from Today, the Notes page or the **+** button (pick **Note**). "#work" files it under a life area, other #words become tags. Paste a link and it goes on your reading list instead.
+- **Sort the inbox in seconds.** Each note has one-tap buttons: Keep, → Task, → Journal, → Reading, → Spark, or file it under an area. Or tap **Sort with Buddy**: Buddy suggests a home for every note as a card, and nothing moves until you tap **Do it**.
+- **Reading list with highlights.** Add "Meditations by Marcus Aurelius" or a link; mark it Want to / Reading / Done, give it stars and the one idea worth keeping. Keep highlights (with a page and your own thought).
+- **A highlight comes back each day** on Today, so what you read actually sticks. ♥ makes one come back more often, **Not again** retires it, **Another** shows the next. Pinned notes join in.
+- **Photos and voice notes** on notes and journal entries: pick from your photos, take one with the camera (phones), or tap **Voice** to record. They're stored privately in your own Supabase and show on all your devices.
+- **Buddy knows your second brain:** ask it to save an idea, put a book on your list, or sort your inbox, and it suggests a card for each.
+- **One reinstall needed on the phones** for this version (it adds photos and the microphone). After that, updates come over the air again.
+
 ## 1.19.0 (2026-12-02)
 - **Time & focus, a new part of Buddy.** A **Time & focus** card on Today, right under your big three, and a **Time** page (desktop: Time in the sidebar).
 - **Your day as a timeline.** Add a block in one line ("Deep work 9-11 #work", "Gym 18:00 1h"), or tap an empty hour. Hold a block and drag it to move it; drag its bottom edge to make it longer. **Fill my day** gives your big three a time in your free stretches.

@@ -7,12 +7,15 @@ import { useQuickPreview } from '@/components/QuickAdd';
 import { closeSheet, Sheet } from '@/components/Sheet';
 import { Btn, Field, Muted, Row, Segmented } from '@/components/ui';
 import { selectAreas, today, useStore } from '@/lib/store';
+import { isUrl, parseNoteLine, parseReadLine } from '@/lib/brain';
+import { addNote, addRead } from '@/lib/brainActions';
 import { parseFriction } from '@/lib/why';
 
-type Kind = 'task' | 'friction' | 'spark';
+type Kind = 'task' | 'note' | 'friction' | 'spark';
 
 const COPY: Record<Kind, { placeholder: string; hint: string; done: string }> = {
   task: { placeholder: 'Pay rent tomorrow #money !1', hint: '#area, !1 for high priority, and a day like “fri” or “next week”.', done: 'Add task' },
+  note: { placeholder: 'Idea for the blog #work, or paste a link', hint: 'Lands in your notes inbox. A link goes on your reading list.', done: 'Save note' },
   friction: { placeholder: 'Meetings ran over again #work', hint: 'One line. It shows up in this week’s review.', done: 'Log it' },
   spark: { placeholder: 'Live music on a weeknight #fun', hint: 'Something that lights you up. One shows on Today each day.', done: 'Save spark' },
 };
@@ -25,11 +28,15 @@ export default function Capture() {
   const preview = useQuickPreview(kind === 'task' ? text : '');
   const frictionArea = kind === 'friction' && text.trim() ? areas.find((a) => a.id === parseFriction(text, areas).areaId) : undefined;
   const c = COPY[kind];
+  const link = kind === 'note' && isUrl(text.trim().split(/\s+/).pop() ?? '') ? parseReadLine(text, areas) : null;
+  const noteArea = kind === 'note' && !link && text.trim() ? areas.find((a) => a.id === parseNoteLine(text, areas).areaId) : undefined;
+  const notePreview = link ? `→ Reading list: ${link.title}` : noteArea ? `→ Inbox · ${noteArea.name}` : null;
 
   const submit = () => {
     if (!text.trim()) return;
     const s = useStore.getState();
-    const ok = kind === 'task' ? s.quickAdd(text) : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
+    const ok = kind === 'task' ? s.quickAdd(text) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(text) : addNote(text))
+      : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
     if (ok) { tap(); closeSheet(); }
   };
 
@@ -47,7 +54,7 @@ export default function Capture() {
       }
     >
       <Segmented<Kind> label="What are you capturing?" value={kind} onChange={setKind}
-        options={[{ value: 'task', label: 'Task' }, { value: 'friction', label: 'Bugged me' }, { value: 'spark', label: 'Spark' }]} />
+        options={[{ value: 'task', label: 'Task' }, { value: 'note', label: 'Note' }, { value: 'friction', label: 'Bugged me' }, { value: 'spark', label: 'Spark' }]} />
       <View style={{ gap: 6 }}>
         <Field
           key={kind}
@@ -58,9 +65,9 @@ export default function Capture() {
           returnKeyType="done"
           submitBehavior="submit"
           placeholder={c.placeholder}
-          accessibilityLabel={kind === 'task' ? 'New task' : kind === 'friction' ? 'Something bugged me' : 'New spark'}
+          accessibilityLabel={kind === 'task' ? 'New task' : kind === 'note' ? 'New note' : kind === 'friction' ? 'Something bugged me' : 'New spark'}
         />
-        <Muted style={{ fontSize: 13 }}>{preview ?? (frictionArea ? `→ ${frictionArea.name}` : c.hint)}</Muted>
+        <Muted style={{ fontSize: 13 }}>{preview ?? (frictionArea ? `→ ${frictionArea.name}` : notePreview ?? c.hint)}</Muted>
       </View>
     </Sheet>
   );

@@ -4,6 +4,7 @@ import { askAI } from './ai';
 import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
 import { useBuddy } from './buddyStore';
 import { matchSource } from './bigThree';
+import { addRead, addNote, fileNote, patchNote, turnNote } from './brainActions';
 import { addDays } from './dates';
 import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
@@ -27,6 +28,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
         blocks: Object.values(s.blocks ?? {}), focus: Object.values(s.focus ?? {}), plans: Object.values(s.plans ?? {}),
         events: (usePhoneCache.getState().byDate[today()] ?? []).filter((e) => e.mins > 0),
       },
+      brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
     },
     { now: new Date(), day, today: today(), includeEntries },
   );
@@ -60,14 +62,14 @@ async function runBuddy(day: string): Promise<void> {
   try {
     const reply = await askAI({ system: buddySystem(day), messages: toApiMessages(useBuddy.getState().chat), tools: BUDDY_TOOLS, effort: 'low' });
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s) };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}) };
     const actions: ActionItem[] = [];
     for (const c of reply.calls) {
       const action = parseAction(c.name, c.input, data);
       if (action) actions.push({ id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' });
     }
     // Ids are for tool calls only; take any that slipped into the text back out.
-    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits)]);
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined });
@@ -98,6 +100,9 @@ export function mainText(a: BuddyAction): string | null {
     case 'add_task': case 'add_goal': return a.title;
     case 'add_habit': return a.name;
     case 'start_journal': return a.prompt;
+    case 'save_note': return a.text;
+    case 'add_reading': return a.title;
+    case 'file_note': return a.as === 'note' || a.as === 'journal' ? null : a.title ?? (useStore.getState().notes[a.noteId]?.text.split('\n')[0].trim() ?? null);
     default: return null;
   }
 }
@@ -107,6 +112,9 @@ function withText(a: BuddyAction, text: string): BuddyAction {
     case 'add_task': case 'add_goal': return { ...a, title: text };
     case 'add_habit': return { ...a, name: text };
     case 'start_journal': return { ...a, prompt: text };
+    case 'save_note': return { ...a, text };
+    case 'add_reading': return { ...a, title: text };
+    case 'file_note': return a.as === 'note' || a.as === 'journal' ? a : { ...a, title: text };
     default: return a;
   }
 }
@@ -159,6 +167,20 @@ export function applyAction(a: BuddyAction, day: string): void {
         });
       }
       return;
+    case 'save_note': {
+      const n = addNote(a.text);
+      if (n && a.areaId) patchNote(n.id, { areaId: a.areaId });
+      return;
+    }
+    case 'file_note':
+      if (a.as === 'note') fileNote(a.noteId, a.areaId ?? undefined);
+      else turnNote(a.noteId, a.as, { title: a.title, areaId: a.areaId ?? undefined, due: a.due });
+      return;
+    case 'add_reading': {
+      const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });
+      if (r) useStore.getState().patch('reads', r.id, { by: a.by, kind: a.readKind });
+      return;
+    }
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });
       return;

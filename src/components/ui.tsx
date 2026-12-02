@@ -392,7 +392,7 @@ export const s = StyleSheet.create({
   btnSmall: { minHeight: 38, paddingHorizontal: 12 },
   chip: { minHeight: 38, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   segment: { flexDirection: 'row', borderRadius: radius.m, padding: 3, gap: 2 },
-  segmentItem: { flex: 1, minHeight: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  segmentItem: { flex: 1, minHeight: 38, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2, alignSelf: 'flex-start', maxWidth: 220 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   checkHit: { width: 32, minHeight: 44, alignItems: 'flex-start', justifyContent: 'center' },
