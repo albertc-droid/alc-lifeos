@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { BrainCard } from '@/components/Brain';
 import { BriefingCard } from '@/components/Briefing';
 import { MoneyCard } from '@/components/Money';
 import { ReachOutCard } from '@/components/People';
@@ -98,6 +99,7 @@ function Morning({ d }: { d: string }) {
       <OnDeck d={d} />
       <ReachOutCard d={d} />
       <MoneyCard d={d} />
+      <BrainCard d={d} />
       {!wide ? <HabitPills d={d} /> : null}
       {checkIn}
       {!wide ? <WheelSection /> : null}
@@ -134,6 +136,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
 
       <MoneyCard d={d} compact />
       <TimeCard d={d} compact />
+      <BrainCard d={d} compact />
 
       <BigThree d={tomorrow} planning />
 

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buddy",
     "slug": "lifeos",
-    "version": "1.20.0",
+    "version": "1.21.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -45,6 +45,21 @@
         "expo-calendar",
         {
           "calendarPermission": "Buddy shows your calendar events next to your day plan, so you can plan around them. It only reads them, and they stay on this phone."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Buddy lets you add photos to your notes and journal. Only the photos you pick are used.",
+          "cameraPermission": "Buddy lets you take a photo for a note or journal entry.",
+          "microphonePermission": "Buddy records voice notes when you tap Voice."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Buddy records voice notes when you tap Voice.",
+          "enableBackgroundPlayback": false
         }
       ]
     ],

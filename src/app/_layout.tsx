@@ -66,6 +66,9 @@ export default function RootLayout() {
           <Stack.Screen name="money" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />
+          <Stack.Screen name="notes" />
+          <Stack.Screen name="note" />
+          <Stack.Screen name="read" />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={sheet} />

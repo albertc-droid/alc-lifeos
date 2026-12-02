@@ -86,6 +86,8 @@ export interface Journal extends Base {
   popups?: Partial<Record<'morning' | 'evening', 'done' | 'skipped'>>;
   /** Marked as a no-spend day (Money, v1.17.0); only counts while the day has no spends */
   noSpend?: boolean;
+  /** The day's resurfaced highlight (Second brain, v1.21.0): picked once, shared by every device */
+  resurface?: { kind: 'highlight' | 'note'; id: ID; readId?: ID | null; skipped?: string[] } | null;
 }
 
 /** One per week; id is the Monday date. */
@@ -136,6 +138,8 @@ export interface Entry extends Base {
   focus?: ID[];
   /** Evening tap-tags: feelings (FEELINGS words). The day's mood lives on the check-in (journal.mood). */
   feelings?: string[];
+  /** Photos and voice notes (v1.21.0) */
+  media?: Media[];
 }
 
 /** One day of health numbers from Apple Health (via a Shortcut and the "health" Edge Function). id = date. */
@@ -288,6 +292,75 @@ export interface WeekPlan extends Base {
   plannedAt?: number | null;
 }
 
+/**
+ * A photo or voice note (Second brain, v1.21.0). The file lives in Supabase Storage, bucket `media`,
+ * at `<user id>/<id>.<ext>`; the record only carries what's needed to find and show it.
+ */
+export interface Media {
+  id: ID;
+  kind: 'photo' | 'voice';
+  /** File extension: jpg, m4a, webm */
+  ext: string;
+  /** Photo size in pixels */
+  w?: number;
+  h?: number;
+  /** Voice length in seconds */
+  secs?: number;
+  at: number;
+}
+
+/** A note or idea (Second brain, v1.21.0). Unfiled notes are the Inbox. The first line is its title. */
+export interface Note extends Base {
+  text: string;
+  areaId?: ID | null;
+  /** #words that aren't a life area */
+  tags?: string[];
+  /** Sorted out of the Inbox */
+  filed?: boolean;
+  /** Pinned to the top, and may come back as Today's resurfaced idea */
+  pinned?: boolean;
+  media?: Media[];
+  /** What it was turned into, when it was */
+  became?: { kind: 'task' | 'goal' | 'entry' | 'spark' | 'read'; id: ID } | null;
+  createdAt: number;
+}
+
+/** A highlight or quote kept from something read. */
+export interface Highlight {
+  id: ID;
+  text: string;
+  /** Your own thought on it */
+  note?: string;
+  /** Page, chapter or timestamp, free text */
+  where?: string;
+  at: number;
+  /** Comes back more often */
+  fav?: boolean;
+  /** "Not again": never resurfaced */
+  hidden?: boolean;
+}
+
+export type ReadKind = 'book' | 'article' | 'video' | 'podcast' | 'other';
+export type ReadStatus = 'want' | 'reading' | 'done';
+
+/** Something on the reading list (Second brain, v1.21.0): a book, article, video or podcast, with its highlights. */
+export interface Read extends Base {
+  title: string;
+  by?: string | null;
+  url?: string | null;
+  kind: ReadKind;
+  status: ReadStatus;
+  areaId?: ID | null;
+  startedOn?: string | null;
+  finishedOn?: string | null;
+  /** 1–5 */
+  rating?: number | null;
+  /** The one idea worth keeping */
+  takeaway?: string;
+  highlights: Highlight[];
+  createdAt: number;
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -317,7 +390,9 @@ export interface Entities {
   blocks: Block;
   focus: FocusSession;
   plans: WeekPlan;
+  notes: Note;
+  reads: Read;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads'];

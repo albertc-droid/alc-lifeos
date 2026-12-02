@@ -2,13 +2,15 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { AttachBar, MediaStrip } from '@/components/Brain';
 import { GuideCards, TagGroup, type TagCard } from '@/components/GuideCards';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, T, Tag } from '@/components/ui';
 import { fmtLong } from '@/lib/dates';
 import { FEELINGS_GOOD, FEELINGS_HARD, GUIDES, isEmptyEntry, pickPrompt, pickQuote, SLEEP, toggleIn } from '@/lib/journal';
 import { MOODS } from '@/lib/labels';
 import { selectAreas, uid, useStore } from '@/lib/store';
-import type { Entry, EntryKind } from '@/lib/types';
+import { forgetMedia } from '@/lib/media';
+import type { Entry, EntryKind, Media } from '@/lib/types';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useTheme } from '@/theme';
 
@@ -49,6 +51,7 @@ export default function EntryEditor() {
   const [sleep, setSleep] = useState<number | null>(existing?.sleep ?? null);
   const [focus, setFocus] = useState<string[]>(existing?.focus ?? []);
   const [feelings, setFeelings] = useState<string[]>(existing?.feelings ?? []);
+  const [media, setMedia] = useState<Media[]>(existing?.media ?? []);
   const areas = useStore(useShallow(selectAreas));
   // The evening's mood is the day's check-in mood (one source of truth, also shown on Today).
   const mood = useStore((s) => s.journal[base.date]?.mood);
@@ -57,13 +60,14 @@ export default function EntryEditor() {
   const [step, setStep] = useState<number | 'summary'>(existing ? 'summary' : 0);
   const stored = useStore((s) => !!s.entries[base.id] && !s.entries[base.id].deleted);
 
-  type Next = { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null; sleep?: number | null; focus?: string[]; feelings?: string[] };
+  type Next = { body?: string; answers?: { q: string; a: string }[]; prompt?: string | null; sleep?: number | null; focus?: string[]; feelings?: string[]; media?: Media[] };
   const build = (next: Next): Entry => ({
     id: base.id, date: base.date, createdAt: base.createdAt, updatedAt: Date.now(), kind: base.kind, deleted: false, title: base.title,
     prompt: next.prompt !== undefined ? next.prompt : prompt,
     body: next.body !== undefined ? next.body : body,
     answers: guide ? (next.answers ?? answers) : undefined,
     quote: base.quote,
+    media: next.media ?? media,
     ...(base.kind === 'morning' ? { sleep: next.sleep !== undefined ? next.sleep : sleep, focus: next.focus ?? focus } : {}),
     ...(base.kind === 'evening' ? { feelings: next.feelings ?? feelings } : {}),
   });
@@ -73,8 +77,8 @@ export default function EntryEditor() {
   };
 
   // Leaving with everything cleared: drop the entry instead of keeping an empty one.
-  const latest = useRef({ body, answers, sleep, focus, feelings });
-  latest.current = { body, answers, sleep, focus, feelings };
+  const latest = useRef({ body, answers, sleep, focus, feelings, media });
+  latest.current = { body, answers, sleep, focus, feelings, media };
   useEffect(() => () => {
     const e = useStore.getState().entries[base.id];
     if (e && !e.deleted && isEmptyEntry(latest.current)) useStore.getState().remove('entries', base.id);
@@ -178,12 +182,19 @@ export default function EntryEditor() {
       ) : null}
 
       {guide && step !== 'summary' ? null : (
+        <View style={{ gap: 10 }}>
+          <MediaStrip media={media} onRemove={(m) => { forgetMedia(m); const v = media.filter((x) => x.id !== m.id); setMedia(v); save({ media: v }); }} />
+          <AttachBar onAdd={(m) => { const v = [...latest.current.media, ...m]; setMedia(v); save({ media: v }); }} />
+        </View>
+      )}
+
+      {guide && step !== 'summary' ? null : (
       <Row style={{ justifyContent: 'space-between' }}>
         <Row>
           <Btn icon="checkmark" label="Done" onPress={close} />
           {stored ? <T v="meta" c="mute">Saved</T> : null}
         </Row>
-        {stored ? <ConfirmBtn label="Delete" a11y="Delete entry" onConfirm={() => { remove('entries', base.id); close(); }} /> : null}
+        {stored ? <ConfirmBtn label="Delete" a11y="Delete entry" onConfirm={() => { media.forEach(forgetMedia); remove('entries', base.id); close(); }} /> : null}
       </Row>
       )}
     </Screen>
