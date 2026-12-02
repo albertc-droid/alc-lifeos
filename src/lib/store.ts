@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd } from './quickAdd.ts';
+import { tap, tick } from './haptics.ts';
 import { parseFriction, parseSpark } from './why.ts';
 import { TELOS_ID, TELOS_SECTIONS, telosPatch, unescapeText } from './telos.ts';
 import type { Area, Coll, Entities, Friction, Goal, Habit, ID, Journal, Review, Spark, Task, TelosKey } from './types.ts';
@@ -133,13 +134,16 @@ export const useStore = create<State>()(
 
       toggleTask: (id) => {
         const t = get().tasks[id];
-        if (t) get().patch('tasks', id, { done: !t.done, doneAt: t.done ? null : today() });
+        if (!t) return;
+        (t.done ? tick : tap)();
+        get().patch('tasks', id, { done: !t.done, doneAt: t.done ? null : today() });
       },
 
       toggleHabit: (id, date) => {
         const h = get().habits[id];
         if (!h) return;
         const log = { ...h.log };
+        (log[date] ? tick : tap)();
         if (log[date]) delete log[date]; else log[date] = 1;
         get().patch('habits', id, { log });
       },
@@ -159,6 +163,7 @@ export const useStore = create<State>()(
       toggleMilestone: (goalId, msId) => {
         const g = get().goals[goalId];
         if (!g) return;
+        (g.milestones.find((m) => m.id === msId)?.done ? tick : tap)();
         const milestones = g.milestones.map((m) => (m.id === msId ? { ...m, done: !m.done, doneAt: m.done ? null : today() } : m));
         get().patch('goals', goalId, { milestones });
       },

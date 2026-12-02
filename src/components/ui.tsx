@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dueLabel } from '@/lib/dates';
+import { tick } from '@/lib/haptics';
 import type { Area, Goal, Task } from '@/lib/types';
 import { font, PAGE, radius, type, useTheme, useWide, type Theme } from '@/theme';
 import { Glass } from './Glass';
@@ -262,7 +263,7 @@ export function Segmented<V extends string>({ value, options, onChange, label }:
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <Pressable key={o.value} onPress={() => onChange(o.value)} accessibilityRole="radio" aria-checked={on}
+          <Pressable key={o.value} onPress={() => { if (!on) tick(); onChange(o.value); }} accessibilityRole="radio" aria-checked={on}
             style={[s.segmentItem, on && { backgroundColor: t.ground, shadowColor: '#000', shadowOpacity: t.dark ? 0 : 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, borderWidth: t.dark ? 1 : 0, borderColor: t.field }]}>
             <Text style={[on ? type.smallSemi : type.smallMedium, { color: on ? t.ink : t.mute }]}>{o.label}</Text>
           </Pressable>
@@ -333,7 +334,7 @@ export function Scale({ value, onChange, labels, name }: { value?: number; onCha
         const on = value === v;
         return (
           <Pressable
-            key={l} onPress={() => onChange(v)} accessibilityRole="button" aria-selected={on}
+            key={l} onPress={() => { if (!on) tick(); onChange(v); }} accessibilityRole="button" aria-selected={on}
             accessibilityLabel={name ? `${name}: ${l}` : l}
             style={({ pressed }) => [s.scale, { borderColor: on ? t.ink : t.field, backgroundColor: on ? t.ink : pressed ? t.selected : 'transparent' }]}
           >

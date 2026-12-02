@@ -22,6 +22,7 @@ import { streak } from '@/lib/stats';
 import { filterTasks, selectAreas, selectGoals, selectHabits, selectSparks, selectTasks, today, useStore } from '@/lib/store';
 import type { BigThree as BigThreeSlot, Journal } from '@/lib/types';
 import { parseFriction, pickSpark } from '@/lib/why';
+import { success, tap, tick } from '@/lib/haptics';
 import { useEvening, useTheme, useWide } from '@/theme';
 
 const BIG3_HINTS = ['The one thing that moves the needle', 'Something for future you', 'Something for someone you love'];
@@ -213,9 +214,12 @@ function BigThree({ d, planning }: { d: string; planning?: boolean }) {
           : habit ? ['Habit', streak(habit.log, d) > 1 ? `${streak(habit.log, d)}-day streak` : null].filter(Boolean).join(' · ')
           : null;
         const toggle = () => {
+          const wasDone = v.done;
           if (task) toggleTask(task.id);
           else if (habit) toggleHabit(habit.id, d);
-          else setSlot(i, { ...j.big3[i], done: !v.done });
+          else { (v.done ? tick : tap)(); setSlot(i, { ...j.big3[i], done: !v.done }); }
+          // All three done: a little celebration buzz.
+          if (!planning && !wasDone && view.filter((x, k) => k !== i && x.done).length === 2) setTimeout(success, 120);
         };
         const suggestion = v.kind === 'text'
           ? matchSource(v.title, Object.values(tasksMap), Object.values(habitsMap)) : null;

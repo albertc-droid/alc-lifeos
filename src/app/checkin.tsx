@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { success } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, Text, View } from 'react-native';
@@ -44,7 +45,7 @@ export default function CheckIn() {
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const skip = () => { if (step === 'mood') patchJournal(d, mark('skipped')); close(); };
   const saveMood = () => { patchJournal(d, { mood, ...mark('done') }); setStep('feelings'); };
-  const saveFeelings = () => { patchJournal(d, { feelings }); setStep('done'); };
+  const saveFeelings = () => { patchJournal(d, { feelings }); setStep('done'); success(); };
 
   const written = useMemo(() => {
     const set = new Set(entries.filter((e) => !isEmptyEntry(e)).map((e) => e.date));
