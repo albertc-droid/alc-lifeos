@@ -361,6 +361,12 @@ export interface Read extends Base {
   createdAt: number;
 }
 
+/** Synced preferences, one record id `main` (v1.23.0): the hub's pinned tiles. */
+export interface Prefs extends Base {
+  /** Hub tile ids pinned to the top, in order */
+  hubPinned?: string[];
+}
+
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';
 
 /** The Why (TELOS): one record, id `main`. Each section is free text; `sectionUpdated` dates each section (YYYY-MM-DD). */
@@ -392,7 +398,8 @@ export interface Entities {
   plans: WeekPlan;
   notes: Note;
   reads: Read;
+  prefs: Prefs;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs'];

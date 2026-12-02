@@ -28,7 +28,7 @@ export default function Habits() {
   };
 
   return (
-    <Screen eyebrow="Small things, daily" title="Habits"
+    <Screen eyebrow="Small things, daily" title="Habits" back
       sub={habits.length ? `Today: ${doneToday} of ${habits.length} done · tap any day to fix the record` : 'Small things, done daily, compound.'}>
       <Section label="New habit" hint="Make it so small you can’t say no: “10 push-ups”, not “get fit”." gap={10}>
         <Row>

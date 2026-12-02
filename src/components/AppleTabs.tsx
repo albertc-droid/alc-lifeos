@@ -13,7 +13,7 @@ const SF: Record<string, { default: string; selected: string }> = {
   index: { default: 'sun.max', selected: 'sun.max.fill' },
   tasks: { default: 'checkmark.square', selected: 'checkmark.square.fill' },
   goals: { default: 'flag', selected: 'flag.fill' },
-  habits: { default: 'repeat', selected: 'repeat' },
+  hub: { default: 'square.grid.2x2', selected: 'square.grid.2x2.fill' },
   journal: { default: 'book', selected: 'book.fill' },
 };
 const MOON = { default: 'moon', selected: 'moon.fill' };
