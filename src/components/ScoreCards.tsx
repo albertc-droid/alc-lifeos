@@ -1,3 +1,4 @@
+import { tick } from '@/lib/haptics';
 import { Pressable, Text, View } from 'react-native';
 import { useStore } from '@/lib/store';
 import type { Area } from '@/lib/types';
@@ -80,7 +81,7 @@ function ScoreBar({ question, value, tone, name, onChange }: {
           const on = v <= value;
           const picked = v === value;
           return (
-            <Pressable key={v} onPress={() => onChange(v)} accessibilityRole="radio" aria-checked={picked}
+            <Pressable key={v} onPress={() => { if (!picked) tick(); onChange(v); }} accessibilityRole="radio" aria-checked={picked}
               accessibilityLabel={`${name} ${v} of 10`} hitSlop={{ top: 6, bottom: 6 }}
               style={({ pressed }) => ({
                 flex: 1, minWidth: 0, height: 40, borderRadius: k === 0 ? 10 : k === 9 ? 10 : 5,

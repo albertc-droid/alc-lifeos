@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.18.2 (2026-12-02)
+- **Haptics everywhere you'd expect them (phones).** A light tap when you tick off a task, a habit, a big three item or a goal step, when you save a quick capture, and when you say **Do it** to Buddy. A soft tick when you pick a score, a mood or an option.
+- **A little celebration buzz** when all three of your big three are done, when you mark a goal achieved, and when you finish the daily check-in.
+
 ## 1.18.1 (2026-12-02)
 - **iPhone: the tab bar is now Apple's own Liquid Glass**, the same one WhatsApp uses. Press and slide along it and the glass bubble really bends the icons under it. Buddy and the + now float just above the bar on the right.
 - Prefer the old look? **Settings → Appearance → Tab bar → Buddy's**.

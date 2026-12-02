@@ -5,6 +5,7 @@ import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, parseAction, stripIds, toApiMe
 import { useBuddy } from './buddyStore';
 import { matchSource } from './bigThree';
 import { addDays } from './dates';
+import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
 
 export { useBuddy } from './buddyStore';
@@ -79,7 +80,7 @@ export function decide(msgId: string, actionId: string, yes: boolean, day: strin
   if (!msg || !item || item.status !== 'pending') return;
   let action = item.action;
   if (yes && edited?.trim()) action = withText(action, edited.trim());
-  if (yes) applyAction(action, day);
+  if (yes) { tap(); applyAction(action, day); }
   useBuddy.getState().update(msgId, (m: ChatMsg) => ({
     ...m,
     actions: m.actions?.map((a) => (a.id === actionId ? { ...a, action, status: yes ? 'done' : 'skipped' } : a)),

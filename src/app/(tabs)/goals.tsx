@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { success } from '@/lib/haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -159,7 +160,7 @@ function GoalPage({ goal: g, area, openTasks }: { goal: Goal; area?: Area; openT
       <Row wrap style={{ justifyContent: 'space-between', marginLeft: -6 }}>
         <Row wrap style={{ gap: 2 }}>
           <Btn small kind="quiet" icon="add" label="Task" onPress={() => router.push({ pathname: '/task', params: { goalId: g.id, areaId: g.areaId ?? '' } })} />
-          <Btn small kind="quiet" label="Mark achieved" icon="trophy-outline" onPress={() => patch('goals', g.id, { status: 'achieved' })} />
+          <Btn small kind="quiet" label="Mark achieved" icon="trophy-outline" onPress={() => { success(); patch('goals', g.id, { status: 'achieved' }); }} />
         </Row>
         <ConfirmBtn label="Delete" onConfirm={() => remove('goals', g.id)} />
       </Row>

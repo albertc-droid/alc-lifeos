@@ -1,3 +1,4 @@
+import { tap } from '@/lib/haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -29,7 +30,7 @@ export default function Capture() {
     if (!text.trim()) return;
     const s = useStore.getState();
     const ok = kind === 'task' ? s.quickAdd(text) : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
-    if (ok) closeSheet();
+    if (ok) { tap(); closeSheet(); }
   };
 
   return (
