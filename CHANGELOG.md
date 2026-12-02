@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.23.0 (2026-12-02)
+- **The Hub: every part of Buddy in one place.** A new **Hub** tab in the middle of the tab bar shows each part of Buddy as a live tile: Time & focus, Habits, Notes, Reading, Money, People, your weekly plan or review, Insights, Health, Buddy and Settings.
+- **Each tile tells you what's going on** ("Next 14:00 · Deep work", "2 of 4 done today", "3 to sort", "$380 left this month", "Dad's birthday in 3 days"), with an ember dot when something wants your attention.
+- **And has one quick action:** start a focus session, tick off the next habit, jot a note, log a spend, add a highlight. Tap the rest of the tile to open that part.
+- **Pin your favourites:** hold a tile to pin it to the top (up to four, bigger, with a second line). Hold again to unpin. Your pins follow you to every device.
+- **Habits moved into the Hub** (and you still tick them on Today), so the tab bar keeps five tabs: Today, Tasks, Hub, Goals, Journal.
+
 ## 1.22.0 (2026-12-02)
 - **Buddy on your home screen.** Four widgets for the iPhone and Android home screens (touch and hold the home screen, then **Widgets** / **+** → Buddy). How to add them is also in **Settings → Home-screen widgets**.
 - **Today:** your big three and habits with "2 of 5 done". **Tap a row to tick it off right on the widget**, no need to open Buddy; the app picks it up and syncs next time it opens. Rolls over to tomorrow's list at midnight (tomorrow's big three if you set them the evening before).

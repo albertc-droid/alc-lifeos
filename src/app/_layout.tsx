@@ -71,6 +71,7 @@ export default function RootLayout() {
           <Stack.Screen name="money" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />
+          <Stack.Screen name="habits" />
           <Stack.Screen name="notes" />
           <Stack.Screen name="note" />
           <Stack.Screen name="read" />

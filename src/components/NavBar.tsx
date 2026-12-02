@@ -15,8 +15,8 @@ import type { IconName } from './ui';
 export const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
   { name: 'index', title: 'Today', icon: 'sunny-outline', active: 'sunny' },
   { name: 'tasks', title: 'Tasks', icon: 'checkbox-outline', active: 'checkbox' },
+  { name: 'hub', title: 'Hub', icon: 'grid-outline', active: 'grid' },
   { name: 'goals', title: 'Goals', icon: 'flag-outline', active: 'flag' },
-  { name: 'habits', title: 'Habits', icon: 'repeat-outline', active: 'repeat' },
   { name: 'journal', title: 'Journal', icon: 'book-outline', active: 'book' },
 ];
 
