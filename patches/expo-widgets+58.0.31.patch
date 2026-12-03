@@ -113,6 +113,79 @@ index f499bdc..8a68bba 100644
    public static func initialProps(for name: String) -> [String: Any]? {
      if let props = WidgetsStorage.getDictionary(forKey: "__expo_widgets_\(name)_initial_props") {
        return props
+diff --git a/node_modules/expo-widgets/ios/WidgetsModule.swift b/node_modules/expo-widgets/ios/WidgetsModule.swift
+index 285136b..a69f0a1 100644
+--- a/node_modules/expo-widgets/ios/WidgetsModule.swift
++++ b/node_modules/expo-widgets/ios/WidgetsModule.swift
+@@ -45,6 +45,17 @@ public final class WidgetsModule: Module {
+       pushToStartTokenObserverTask = nil
+     }
+ 
++    // LifeOS patch: what the app can see of its app group, for Settings.
++    Constant("appGroupInfo") { () -> [String: Any] in
++      let resolved = WidgetsStorage.appGroupIdentifier
++      return [
++        "declared": WidgetsStorage.declaredAppGroupIdentifier ?? "",
++        "resolved": resolved ?? "",
++        "reachable": resolved.map { WidgetsStorage.canOpen($0) } ?? false,
++        "provisioned": WidgetsStorage.provisionedAppGroups()
++      ]
++    }
++
+     Constant("widgetsDirectory") { () -> String? in
+       guard let appGroupIdentifier = WidgetsStorage.appGroupIdentifier,
+             let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+diff --git a/node_modules/expo-widgets/ios/WidgetsStorage.swift b/node_modules/expo-widgets/ios/WidgetsStorage.swift
+index 86f9d6c..26ccef5 100644
+--- a/node_modules/expo-widgets/ios/WidgetsStorage.swift
++++ b/node_modules/expo-widgets/ios/WidgetsStorage.swift
+@@ -1,7 +1,45 @@
++import Foundation
++
+ public enum WidgetsStorage {
+-  public static var appGroupIdentifier: String? = Bundle.main.object(forInfoDictionaryKey: "ExpoWidgetsAppGroupIdentifier") as? String
++  // LifeOS patch: the group named in Info.plist if this install can open it, else the first group the install's
++  // provisioning profile grants that can be opened. Re-signing tools (Sideloadly with a free Apple ID) may give the
++  // app and its widgets a renamed app group; the app and the extension resolve it the same way.
++  public static let declaredAppGroupIdentifier: String? = Bundle.main.object(forInfoDictionaryKey: "ExpoWidgetsAppGroupIdentifier") as? String
++  public static var appGroupIdentifier: String? = resolveAppGroupIdentifier()
+   static let defaults = UserDefaults(suiteName: appGroupIdentifier)
+ 
++  static func canOpen(_ group: String) -> Bool {
++    return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil
++  }
++
++  static func resolveAppGroupIdentifier() -> String? {
++    if let declared = declaredAppGroupIdentifier, canOpen(declared) {
++      return declared
++    }
++    for group in provisionedAppGroups() where canOpen(group) {
++      return group
++    }
++    return declaredAppGroupIdentifier
++  }
++
++  /// The app groups in this bundle's embedded provisioning profile (empty when there is none, e.g. the simulator).
++  public static func provisionedAppGroups() -> [String] {
++    guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
++          let data = try? Data(contentsOf: url),
++          let text = String(data: data, encoding: .isoLatin1),
++          let start = text.range(of: "<?xml"),
++          let end = text.range(of: "</plist>", range: start.lowerBound..<text.endIndex) else {
++      return []
++    }
++    let plistText = String(text[start.lowerBound..<end.upperBound])
++    guard let plistData = plistText.data(using: .isoLatin1),
++          let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
++          let entitlements = plist["Entitlements"] as? [String: Any] else {
++      return []
++    }
++    return entitlements["com.apple.security.application-groups"] as? [String] ?? []
++  }
++
+   static func set(_ value: [String: Any], forKey key: String) {
+     guard let defaults else { return }
+ 
 diff --git a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js b/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
 index 0fcc4a9..ed2eacf 100644
 --- a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js

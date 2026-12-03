@@ -197,6 +197,16 @@ export function widgetsShared(): boolean | null {
   } catch { return null; }
 }
 
+/** iPhone: what the app sees of its app group (patched expo-widgets), for Settings. null = can't tell. */
+export type AppGroupInfo = { declared: string; resolved: string; reachable: boolean; provisioned: string[] };
+export function appGroupInfo(): AppGroupInfo | null {
+  if (Platform.OS !== 'ios' || !started || loadError) return null;
+  try {
+    const info = (require('expo-widgets/build/ExpoWidgets') as { default?: { appGroupInfo?: AppGroupInfo } }).default?.appGroupInfo;
+    return info && typeof info === 'object' ? info : null;
+  } catch { return null; }
+}
+
 let loadError: string | null = null;
 /** Why the widgets aren't running on this phone, if they aren't (Settings shows it). */
 export const widgetsError = () => loadError;
