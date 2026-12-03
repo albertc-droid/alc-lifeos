@@ -127,8 +127,10 @@ function NotesTab({ notes }: { notes: Note[] }) {
   const tags = useMemo(() => [...new Set(notes.flatMap((n) => n.tags ?? []))].sort(), [notes]);
   const used = areas.filter((a) => notes.some((n) => n.areaId === a.id));
   const list = notes.filter((n) => (!area || n.areaId === area) && (!tag || n.tags?.includes(tag)));
+  const inArea = areas.find((a) => a.id === area);
   return (
     <View style={{ gap: 16 }}>
+      <Jot filed areaId={area} label="Write a note" placeholder={inArea ? `A note for ${inArea.name}…` : 'Write a note… #work #idea'} />
       {used.length || tags.length ? (
         <Row wrap style={{ gap: 6 }}>
           {used.map((a) => <Chip key={a.id} label={a.name} color={a.color} active={area === a.id} onPress={() => { smooth(); setArea(area === a.id ? null : a.id); }} />)}
@@ -137,7 +139,7 @@ function NotesTab({ notes }: { notes: Note[] }) {
       ) : null}
       <Section gap={0}>
         {list.length ? list.map((n) => <NoteRow key={n.id} n={n} />)
-          : <Empty text={notes.length ? 'No notes with that filter.' : 'No notes yet. Jot one on Today, in the Inbox, or from the + button.'} />}
+          : <Empty text={notes.length ? 'No notes with that filter.' : 'No notes yet. Write one above: it goes straight in here. (Quick jots on Today or from the + land in the Inbox to sort later.)'} />}
       </Section>
     </View>
   );

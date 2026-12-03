@@ -278,11 +278,15 @@ export function NoteRow({ n, right }: { n: Note; right?: React.ReactNode }) {
 // ---------- Today ----------
 
 /** One-line jot with Photo and Voice next to it: everything lands in the Inbox. */
-export function Jot({ autoFocus, onSaved }: { autoFocus?: boolean; onSaved?: (n: Note) => void }) {
+export function Jot({ autoFocus, onSaved, filed, areaId, placeholder, label }: {
+  autoFocus?: boolean; onSaved?: (n: Note) => void;
+  /** Notes tab: save straight into notes (not the Inbox), in this area unless the line names one. */
+  filed?: boolean; areaId?: string | null; placeholder?: string; label?: string;
+}) {
   const [text, setText] = useState('');
   const [media, setMedia] = useState<Media[]>([]);
   const save = () => {
-    const n = addNote(text, media);
+    const n = addNote(text, media, { filed, areaId });
     if (n) { setText(''); setMedia([]); onSaved?.(n); }
   };
   return (
@@ -290,7 +294,7 @@ export function Jot({ autoFocus, onSaved }: { autoFocus?: boolean; onSaved?: (n:
       <Row>
         <View style={{ flex: 1 }}>
           <Field value={text} onChangeText={setText} onSubmitEditing={save} returnKeyType="done" submitBehavior="submit" autoFocus={autoFocus}
-            placeholder="Jot an idea… #work #idea" accessibilityLabel="New note" />
+            placeholder={placeholder ?? 'Jot an idea… #work #idea'} accessibilityLabel={label ?? 'New note'} />
         </View>
         <Btn label="Save" icon="arrow-up" onPress={save} disabled={!text.trim() && !media.length} />
       </Row>

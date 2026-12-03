@@ -12,10 +12,14 @@ export const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configu
 // ---------- notes ----------
 
 /** One line (or more) into the Inbox. "#work" files nothing yet but remembers the area; other #words become tags. */
-export function addNote(input: string, media: Media[] = []): Note | null {
+export function addNote(input: string, media: Media[] = [], opts: { filed?: boolean; areaId?: string | null } = {}): Note | null {
   const p = parseNoteLine(input, selectAreas(useStore.getState()));
   if (!p.text && !media.length) return null;
-  const n: Note = { id: uid(), text: p.text, areaId: p.areaId, tags: p.tags, filed: false, media, createdAt: Date.now(), updatedAt: Date.now() };
+  // From the Notes tab (v1.24.1): straight into your notes, in the area you're looking at unless the line names one.
+  const n: Note = {
+    id: uid(), text: p.text, areaId: p.areaId ?? opts.areaId ?? null, tags: p.tags, filed: !!opts.filed, media,
+    createdAt: Date.now(), updatedAt: Date.now(),
+  };
   smooth();
   useStore.getState().upsert('notes', n);
   tap();
