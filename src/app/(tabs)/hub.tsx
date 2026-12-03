@@ -77,8 +77,8 @@ export default function Hub() {
         </View>
       ) : null}
       {note ? <T v="small" c="mute" accessibilityRole="text">{note}</T> : null}
-      {/* Same-size tiles (v1.24.3, user: "the tiles should be resized the same"): exact column widths from the
-          measured row (an odd last tile stays one column wide), and every tile keeps the same slots. */}
+      {/* v1.24.3 (user: tiles side by side should match, rows may differ): a wrapped row stretches its tiles to the
+          tallest one in that row; exact column widths from the measured row, so an odd last tile stays one column wide. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
         {rest.map((id) => (
           <View key={id} style={{ width: rowW ? Math.floor((rowW - GAP * (cols - 1)) / cols) : wide ? '31.9%' : '48.5%' }}>
@@ -111,15 +111,7 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
   const words: ReactNode = (
     <View style={{ flex: big ? 1 : undefined, gap: 2 }}>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.smallSemi, { color: t.ink }]}>{tile.title}</Text>
-      {big ? (
-        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2 }]}>{tile.glance}</Text>
-      ) : (
-        // Two lines' room whatever the glance's length, so every grid tile is the same height at any text size.
-        <View>
-          <Text aria-hidden importantForAccessibility="no-hide-descendants" maxFontSizeMultiplier={1.3} style={[glanceStyle, { opacity: 0 }]}>{' \n '}</Text>
-          <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2, position: 'absolute', top: 0, left: 0, right: 0 }]}>{tile.glance}</Text>
-        </View>
-      )}
+      <Text numberOfLines={big ? 1 : 2} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2 }]}>{tile.glance}</Text>
       {big && tile.more ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.meta, { color: t.mute }]}>{tile.more}</Text> : null}
     </View>
   );
@@ -130,7 +122,7 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
       accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the top' }]}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onPin() : tile.open())}
       style={({ pressed }) => ({
-        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : undefined,
+        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : 128, flex: big ? undefined : 1,
         flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch',
         transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1,
         borderWidth: pinned ? 1 : 0, borderColor: t.field,
@@ -149,8 +141,8 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
             <Ionicons name="chevron-forward" size={14} color={t.faint} style={{ marginTop: 2 }} />
           </View>
           {words}
-          {/* The action row is kept (empty) on tiles without one, so all tiles line up. */}
-          {action ?? <View aria-hidden style={{ height: 32 }} />}
+          {/* Sits at the bottom when the tile is stretched to match its neighbour. */}
+          {action ? <View style={{ marginTop: 'auto' }}>{action}</View> : null}
         </>
       )}
     </Pressable>
