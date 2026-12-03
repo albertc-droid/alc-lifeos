@@ -22,6 +22,7 @@ import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 
 const PREFS_ID = 'main';
+const GAP = 10;
 const native = Platform.OS !== 'web';
 const smooth = () => { if (native) LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity')); };
 
@@ -54,6 +55,8 @@ export default function Hub() {
   const pinnedPref = useStore((s) => s.prefs?.[PREFS_ID]?.hubPinned);
   const { pinned, rest } = hubOrder(pinnedPref);
   const [note, setNote] = useState<string | null>(null);
+  const [rowW, setRowW] = useState(0);
+  const cols = wide ? 3 : 2;
   const byId = (id: HubId) => tiles.find((x) => x.id === id)!;
 
   const pin = (id: HubId) => {
@@ -74,9 +77,11 @@ export default function Hub() {
         </View>
       ) : null}
       {note ? <T v="small" c="mute" accessibilityRole="text">{note}</T> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {/* v1.24.3 (user: tiles side by side should match, rows may differ): a wrapped row stretches its tiles to the
+          tallest one in that row; exact column widths from the measured row, so an odd last tile stays one column wide. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
         {rest.map((id) => (
-          <View key={id} style={{ width: wide ? '31.9%' : '48.5%', flexGrow: 1 }}>
+          <View key={id} style={{ width: rowW ? Math.floor((rowW - GAP * (cols - 1)) / cols) : wide ? '31.9%' : '48.5%' }}>
             <TileView tile={byId(id)} onPin={() => pin(id)} />
           </View>
         ))}
@@ -84,6 +89,8 @@ export default function Hub() {
     </Screen>
   );
 }
+
+const glanceStyle = [type.small, { fontSize: 13, lineHeight: 18 }];
 
 function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pinned?: boolean; onPin: () => void }) {
   const t = useTheme();
@@ -104,7 +111,7 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
   const words: ReactNode = (
     <View style={{ flex: big ? 1 : undefined, gap: 2 }}>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.smallSemi, { color: t.ink }]}>{tile.title}</Text>
-      <Text numberOfLines={big ? 1 : 2} maxFontSizeMultiplier={1.3} style={[type.small, { color: tile.alert ? t.ink : t.ink2, fontSize: 13, lineHeight: 18 }]}>{tile.glance}</Text>
+      <Text numberOfLines={big ? 1 : 2} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2 }]}>{tile.glance}</Text>
       {big && tile.more ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.meta, { color: t.mute }]}>{tile.more}</Text> : null}
     </View>
   );
@@ -115,8 +122,8 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
       accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the top' }]}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onPin() : tile.open())}
       style={({ pressed }) => ({
-        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : 128,
-        flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch', justifyContent: big ? undefined : 'space-between',
+        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : 128, flex: big ? undefined : 1,
+        flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch',
         transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1,
         borderWidth: pinned ? 1 : 0, borderColor: t.field,
       })}>
@@ -134,7 +141,8 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
             <Ionicons name="chevron-forward" size={14} color={t.faint} style={{ marginTop: 2 }} />
           </View>
           {words}
-          {action}
+          {/* Sits at the bottom when the tile is stretched to match its neighbour. */}
+          {action ? <View style={{ marginTop: 'auto' }}>{action}</View> : null}
         </>
       )}
     </Pressable>
