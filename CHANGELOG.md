@@ -6,6 +6,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 
 ## 1.24.1 (2026-12-03)
 - **Write notes right in the Notes tab.** A line at the top of **Notes → Notes** saves straight into your notes (no Inbox sorting needed). If you're looking at one life area, the note goes there; "#work" or "#idea" still work. Quick jots on Today and from the + button still land in the Inbox to sort later.
+- **Add highlights from the Highlights tab too.** Tap the book or article it's from, and its page opens with the highlight box ready.
 
 ## 1.24.0 (2026-12-03)
 - **Buddy can look things up online.** Ask about the weather, opening hours, the news, a price or anything that changes, and Buddy searches the web and answers in its own words. You see "Looked up …" under the reply, with links to the sources.
