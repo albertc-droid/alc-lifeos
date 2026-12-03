@@ -40,6 +40,79 @@ index 05d6a9c..deaab89 100644
        Function("updateSnapshot") { widget: WidgetObject, props: Map<String, Any?> ->
          widget.updateSnapshot(props)
        }
+diff --git a/node_modules/expo-widgets/bundle/layout-registry-stub.ts b/node_modules/expo-widgets/bundle/layout-registry-stub.ts
+index d157001..0e4a0dd 100644
+--- a/node_modules/expo-widgets/bundle/layout-registry-stub.ts
++++ b/node_modules/expo-widgets/bundle/layout-registry-stub.ts
+@@ -29,7 +29,12 @@ export function createWidget(name: string, layout: string, initialProps?: Record
+   return noopWidget;
+ }
+ 
+-export function createLiveActivity() {
++// LifeOS patch: Live Activity layouts are embedded too, so the Lock Screen can draw them when the app group
++// isn't shared with the extension (as when the app is installed with Sideloadly and a free Apple ID).
++const liveActivities: Record<string, { layout: string }> = {};
++
++export function createLiveActivity(name: string, layout: string) {
++  if (typeof name === 'string' && typeof layout === 'string') liveActivities[name] = { layout };
+   return noopLiveActivityFactory;
+ }
+ 
+@@ -67,5 +72,6 @@ export function after(date: Date) {
+ export function __expoWidgetsGetLayoutRegistry() {
+   return {
+     widgets: { ...widgets },
++    liveActivities: { ...liveActivities },
+   };
+ }
+diff --git a/node_modules/expo-widgets/ios/Widgets/Utils.swift b/node_modules/expo-widgets/ios/Widgets/Utils.swift
+index 76b2199..f78d78a 100644
+--- a/node_modules/expo-widgets/ios/Widgets/Utils.swift
++++ b/node_modules/expo-widgets/ios/Widgets/Utils.swift
+@@ -77,7 +77,7 @@ public func evaluateLayout(
+ }
+ 
+ func getLiveActivityNodes(forName name: String, props: String? = nil, environment: [String: Any]) -> [String: Any] {
+-  let layout = WidgetsStorage.getString(forKey: "__expo_widgets_live_activity_\(name)_layout") ?? ""
++  let layout = WidgetsLayoutRegistry.liveActivityLayout(for: name) ?? ""
+   let propsDict = props.flatMap { props in
+     props.data(using: .utf8).flatMap {
+       try? JSONSerialization.jsonObject(with: $0, options: []) as? [String: Any]
+diff --git a/node_modules/expo-widgets/ios/Widgets/WidgetsLayoutRegistry.swift b/node_modules/expo-widgets/ios/Widgets/WidgetsLayoutRegistry.swift
+index f499bdc..8a68bba 100644
+--- a/node_modules/expo-widgets/ios/Widgets/WidgetsLayoutRegistry.swift
++++ b/node_modules/expo-widgets/ios/Widgets/WidgetsLayoutRegistry.swift
+@@ -18,6 +18,30 @@ public enum WidgetsLayoutRegistry {
+     return nil
+   }
+ 
++  // LifeOS patch: a Live Activity's layout, from the app group or else embedded at build time.
++  public static func liveActivityLayout(for name: String) -> String? {
++    if let layout = WidgetsStorage.getString(forKey: "__expo_widgets_live_activity_\(name)_layout"),
++       !layout.isEmpty {
++      return layout
++    }
++    if let layout = embeddedLiveActivities[name], !layout.isEmpty {
++      return layout
++    }
++    return nil
++  }
++
++  private static let embeddedLiveActivities: [String: String] = {
++    guard let bundleURL = Bundle.main.url(forResource: "ExpoWidgets", withExtension: "bundle"),
++          let bundle = Bundle(url: bundleURL),
++          let registryURL = bundle.url(forResource: "ExpoWidgetsLayoutRegistry", withExtension: "json"),
++          let data = try? Data(contentsOf: registryURL),
++          let registry = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
++          let activities = registry["liveActivities"] as? [String: [String: Any]] else {
++      return [:]
++    }
++    return activities.compactMapValues { $0["layout"] as? String }
++  }()
++
+   public static func initialProps(for name: String) -> [String: Any]? {
+     if let props = WidgetsStorage.getDictionary(forKey: "__expo_widgets_\(name)_initial_props") {
+       return props
 diff --git a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js b/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
 index 0fcc4a9..ed2eacf 100644
 --- a/node_modules/expo-widgets/plugin/build/android/withAndroidWidgetFiles.js
@@ -53,3 +126,23 @@ index 0fcc4a9..ed2eacf 100644
    android:initialLayout="@layout/expo_widgets_initial_layout"
    android:description="@string/${(0, _resourceNames.getWidgetDescriptionResourceName)(widget)}"
    android:resizeMode="${getWidgetResizeMode(widget)}"
+diff --git a/node_modules/expo-widgets/scripts/build-layout-registry.mjs b/node_modules/expo-widgets/scripts/build-layout-registry.mjs
+index d5fc1c8..05845c7 100644
+--- a/node_modules/expo-widgets/scripts/build-layout-registry.mjs
++++ b/node_modules/expo-widgets/scripts/build-layout-registry.mjs
+@@ -145,6 +145,15 @@ function createLayoutRegistry(expectedWidgets, capturedLayouts) {
+     capturedNames.delete(widget.name);
+   }
+ 
++  // LifeOS patch: keep the Live Activity layouts that the widget files registered.
++  const capturedActivities = capturedLayouts?.liveActivities ?? {};
++  for (const [name, activity] of Object.entries(capturedActivities)) {
++    if (typeof activity?.layout === 'string' && activity.layout.length > 0) {
++      registry.liveActivities = registry.liveActivities ?? {};
++      registry.liveActivities[name] = { layout: activity.layout };
++    }
++  }
++
+   if (capturedNames.size > 0) {
+     throw new Error(
+       `Unexpected Expo widget layout registration for ${JSON.stringify([...capturedNames][0])}.`

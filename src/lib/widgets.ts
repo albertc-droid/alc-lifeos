@@ -4,3 +4,4 @@ export function startWidgets(): void {}
 export function refreshWidgets(_force = false): void {}
 export function widgetsUpdatedAt(): number | null { return null; }
 export function widgetsError(): string | null { return null; }
+export function widgetsShared(): boolean | null { return null; }

@@ -5,6 +5,9 @@ import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import { containerBackground, font, foregroundStyle, frame, lineLimit, monospacedDigit, widgetURL } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 import type { NowNextProps } from '@/lib/widgetData';
+// Registers the focus Live Activity too, so the build embeds its layout in the widget extension (patched
+// expo-widgets): the Lock Screen can then draw it even when the app group isn't shared (Sideloadly, v1.24.1).
+import './focus.ios';
 
 const NowNextWidget = (props: NowNextProps, env: WidgetEnvironment) => {
   'widget';

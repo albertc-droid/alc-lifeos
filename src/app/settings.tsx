@@ -20,7 +20,7 @@ import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, listLocalModels, needsHttps } from '@/lib/ai';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
-import { refreshWidgets, widgetsError, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
+import { refreshWidgets, widgetsError, widgetsShared, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
 
 const REMINDER_TIMES: [number, number][] = [[7, 30], [12, 30], [18, 0], [20, 30], [21, 30]];
 
@@ -242,6 +242,7 @@ function WidgetsHelp() {
       {widgetsSupported ? (
         <>
           <Muted>{steps}</Muted>
+          {widgetsShared() === false ? <Muted>{'On this iPhone the widgets can’t reach Buddy’s data (the way Buddy was installed didn’t keep the storage they share), so they show “Open Buddy to load today”. The focus timer on the Lock Screen still works.'}</Muted> : null}
           {widgetsError() ? <Muted>{`Widgets couldn’t start on this phone: ${widgetsError()!.slice(0, 160)}`}</Muted> : null}
           <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
             <Muted style={{ flex: 1 }}>{at ? `Last updated ${new Date(at).toTimeString().slice(0, 5)}` : 'They update whenever something changes here.'}</Muted>
