@@ -388,7 +388,7 @@ function BriefingSwitch() {
   );
 }
 
-/** Online lookups (v1.24.0): Buddy may look up public facts through Google; on by default, this device only. */
+/** Online lookups (v1.24.0): Buddy may look up public facts on the web (the "lookup" function); on by default, this device only. */
 function LookupsSwitch() {
   const on = useBuddy((s) => s.lookups !== false);
   const set = useBuddy((s) => s.set);
@@ -400,7 +400,7 @@ function LookupsSwitch() {
       </Row>
       <Muted style={{ fontSize: 13 }}>
         {on
-          ? 'Buddy can look up news, weather, opening hours and other public facts. Only the question is sent to Google, never your data. You’ll see what it looked up, with links.'
+          ? 'Buddy can look up news, weather, opening hours and other public facts, about 1 cent each. Only the question is sent to the web search, never your data. You’ll see what it looked up, with links.'
           : 'Off: Buddy answers from what it already knows.'}
       </Muted>
     </View>

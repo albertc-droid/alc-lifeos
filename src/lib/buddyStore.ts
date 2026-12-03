@@ -18,7 +18,7 @@ interface BuddyState {
   everyday: Everyday;
   /** With a local model: answer with Claude when the local server doesn't answer (PC asleep, off Tailscale). */
   localFallback: boolean;
-  /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to Google). Missing = on. */
+  /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to the web search). Missing = on. */
   lookups: boolean;
   chat: ChatMsg[];
   /** "Let Buddy read my journal" for this chat: off by default, reset by New chat. */

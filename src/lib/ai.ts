@@ -73,13 +73,14 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
   return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], refused: !!d.refused };
 }
 
-// ---------- online lookups (v1.24.0): Edge Function "lookup", Gemini + Google Search ----------
+// ---------- online lookups (v1.24.0): Edge Function "lookup" (Claude web search; Gemini + Google Search first if it can) ----------
 const LOOKUP_ERRORS: Record<string, string> = {
   signed_out: 'sign in under Settings → Sync to look things up',
-  no_key: 'online lookups need a Google AI Studio key on the server (secret GEMINI_API_KEY)',
-  bad_key: 'Google didn’t accept the GEMINI_API_KEY saved on the server',
-  used_up: 'the free lookups are used up for now (they refill daily)',
-  unavailable: 'Google’s search didn’t answer just now',
+  no_key: 'online lookups need a search key on the server (ANTHROPIC_API_KEY or GEMINI_API_KEY)',
+  bad_key: 'the search service didn’t accept the key saved on the server',
+  no_credit: 'your Anthropic account is out of credit (console.anthropic.com → Billing)',
+  used_up: 'too many lookups just now; try again in a minute',
+  unavailable: 'the web search didn’t answer just now',
 };
 
 /** Asks the "lookup" function one public question. Only `query` is sent: never the snapshot or the chat. */

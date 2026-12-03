@@ -21,10 +21,10 @@ export function parseQuery(raw: unknown): string | { error: string } {
 /** What Gemini is told: short, factual, plain text, with dates for anything that changes. */
 export function lookupInstruction(now: Date): string {
   const day = now.toISOString().slice(0, 10);
-  return `You answer one factual question for a personal assistant app, using Google Search. Today is ${day} (UTC).
+  return `You answer one factual question for a personal assistant app, using web search. Today is ${day} (UTC).
 Answer in plain text, at most about 100 words: the facts that answer the question, with dates, times, places and numbers where they matter.
 For anything that changes (news, prices, weather, opening hours, schedules, scores), say how current the information is.
-If the search doesn't settle it, say so plainly. No headings, no lists unless the answer is a short list, no markdown, no links in the text.`;
+If the search doesn't settle it, say so plainly. Don't mention the search itself, tools or page metadata. No headings, no lists unless the answer is a short list, no markdown, no links in the text.`;
 }
 
 /** The request body for generateContent with Google Search grounding. */
@@ -84,4 +84,43 @@ export function classifyGeminiError(status: number, body: string): GeminiFail {
   // A model that doesn't offer Search grounding (or isn't on the free tier) answers 400 / 403: try the next one.
   if (status === 400 || status === 403) return /search|ground|tool|model|free|not (supported|available|enabled)/i.test(body) ? 'next' : 'bad_request';
   return 'next';
+}
+
+/**
+ * A Claude reply that used the web_search server tool → answer, sources and searches. Sources come from the
+ * citations in the text first (what the answer actually rests on), then from the search results.
+ */
+export function readClaudeSearch(content: unknown): Lookup {
+  const blocks = Array.isArray(content) ? content as Record<string, unknown>[] : [];
+  let answer = '';
+  const cited: Source[] = [];
+  const found: Source[] = [];
+  const searches: string[] = [];
+  for (const b of blocks) {
+    if (b?.type === 'text' && typeof b.text === 'string') {
+      answer += b.text;
+      for (const c of (Array.isArray(b.citations) ? b.citations : []) as { url?: unknown; title?: unknown }[]) {
+        if (typeof c?.url === 'string') cited.push({ title: typeof c.title === 'string' ? c.title : '', url: c.url });
+      }
+    } else if (b?.type === 'server_tool_use' && b.name === 'web_search') {
+      const q = (b.input as { query?: unknown } | undefined)?.query;
+      if (typeof q === 'string') searches.push(q);
+    } else if (b?.type === 'web_search_tool_result' && Array.isArray(b.content)) {
+      for (const r of b.content as { type?: unknown; url?: unknown; title?: unknown }[]) {
+        if (r?.type === 'web_search_result' && typeof r.url === 'string') found.push({ title: typeof r.title === 'string' ? r.title : '', url: r.url });
+      }
+    }
+  }
+  const sources: Source[] = [];
+  const seen = new Set<string>();
+  for (const s of [...cited, ...found]) {
+    if (!/^https:\/\//i.test(s.url)) continue;
+    const host = hostOf(s.url);
+    if (seen.has(host)) continue; // one link per site
+    seen.add(host);
+    sources.push({ title: clip(s.title.trim() || host, 80), url: s.url });
+    if (sources.length >= 5) break;
+  }
+  const text = answer.replace(/\*\*(.+?)\*\*/g, '$1').replace(/[ \t]+\n/g, '\n').trim();
+  return { answer: clip(text, 1500), sources, searches: searches.slice(0, 5) };
 }

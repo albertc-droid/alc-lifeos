@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyGeminiError, geminiBody, parseQuery, readGemini } from '../supabase/functions/lookup/parse.ts';
+import { classifyGeminiError, geminiBody, parseQuery, readClaudeSearch, readGemini } from '../supabase/functions/lookup/parse.ts';
 import { buddyTools, LOOK_UP_TOOL, localErrorText, lookupQuery, lookupResultMessage, toApiMessages, type ChatMsg } from '../src/lib/buddy.ts';
 
 test('lookup function: only {query}, short, nothing else', () => {
@@ -35,6 +35,24 @@ test('lookup function: reads a grounded Gemini reply', () => {
   assert.deepEqual(out.sources.map((x) => x.title), ['louvre.fr', 'example.com']);
   assert.deepEqual(out.searches, ['louvre opening hours']);
   assert.equal(readGemini({}).answer, '');
+});
+
+test('lookup function: reads a Claude web search reply', () => {
+  const out = readClaudeSearch([
+    { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'Lisbon weather weekend' } },
+    { type: 'web_search_tool_result', tool_use_id: 's1', content: [
+      { type: 'web_search_result', url: 'https://www.ipma.pt/en/forecast', title: 'IPMA forecast' },
+      { type: 'web_search_result', url: 'https://www.ipma.pt/en/other', title: 'IPMA again' },
+      { type: 'web_search_result', url: 'https://weather.com/lisbon', title: 'Weather.com' },
+    ] },
+    { type: 'text', text: 'Lisbon looks **dry**: ' },
+    { type: 'text', text: 'sunny Saturday, highs 18°C.', citations: [{ type: 'web_search_result_location', url: 'https://weather.com/lisbon', title: 'Weather.com', cited_text: '…' }] },
+  ]);
+  assert.equal(out.answer, 'Lisbon looks dry: sunny Saturday, highs 18°C.');
+  assert.deepEqual(out.sources.map((x) => x.title), ['Weather.com', 'IPMA forecast']); // cited first, one per site
+  assert.deepEqual(out.searches, ['Lisbon weather weekend']);
+  // A search error comes back as an object, not a list: no sources, no crash.
+  assert.deepEqual(readClaudeSearch([{ type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error', error_code: 'max_uses_exceeded' } }, { type: 'text', text: 'Hmm.' }]).sources, []);
 });
 
 test('lookup function: which Gemini errors try the next model', () => {

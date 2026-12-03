@@ -6,8 +6,8 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 
 ## 1.24.0 (2026-12-03)
 - **Buddy can look things up online.** Ask about the weather, opening hours, the news, a price or anything that changes, and Buddy searches the web and answers in its own words. You see "Looked up …" under the reply, with links to the sources.
-- **Your data stays home:** only the question goes to Google (for example "Weather in Lisbon this weekend"), never your tasks, journal or anything else. Switch it off in **Settings → Buddy → Online lookups**.
-- Uses Google's free lookup allowance; if it's used up for the day, Buddy says so and answers from what it knows.
+- **Your data stays home:** only the question goes to the web search (for example "Weather in Lisbon this weekend"), never your tasks, journal or anything else. Switch it off in **Settings → Buddy → Online lookups**.
+- Lookups use Claude's web search on your Anthropic key: about 1 cent each. If a lookup can't be made, Buddy says why and answers from what it knows.
 - **Fix: when your local model answers with an error** (like LM Studio's "flash attention" message), Buddy now asks Claude instead (if "When it doesn't answer, use Claude" is on) and explains the problem in plain words, with how to fix it, instead of showing raw code.
 
 ## 1.23.1 (2026-12-02)

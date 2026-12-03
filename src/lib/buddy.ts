@@ -154,7 +154,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
 // ---------- online lookups (v1.24.0) ----------
 /**
  * Unlike the other tools, look_up runs by itself (it only reads the web): the app sends the query (and nothing else)
- * to the "lookup" Edge Function (Gemini with Google Search), then asks the same brain again with the result added.
+ * to the "lookup" Edge Function (Claude web search, or Gemini + Google Search), then asks the same brain again with the result added.
  * Only offered when Settings → Buddy → Online lookups is on.
  */
 export const LOOK_UP_TOOL: ToolDef = {
@@ -165,7 +165,7 @@ export const LOOK_UP_TOOL: ToolDef = {
   }, ['query']),
 };
 
-export const LOOKUP_RULES = `Looking things up: you have a look_up tool for current public facts you can't know from the snapshot or your training (news, weather, opening hours, prices, schedules, sports, recent events, facts you're unsure of). It runs straight away, no card; you get the answer and sources back, then reply in your own words (say where it came from in a few words; the app shows the links). Only the query leaves the app, to Google: write it as a generic public question, never with names of people they know, their health, money, journal or other personal details. Don't look up what you already know well, and at most 2 lookups per reply.`;
+export const LOOKUP_RULES = `Looking things up: you have a look_up tool for current public facts you can't know from the snapshot or your training (news, weather, opening hours, prices, schedules, sports, recent events, facts you're unsure of). It runs straight away, no card; you get the answer and sources back, then reply in your own words (say where it came from in a few words; the app shows the links). Only the query leaves the app, to a web search service: write it as a generic public question, never with names of people they know, their health, money, journal or other personal details. Don't look up what you already know well, and at most 2 lookups per reply.`;
 
 export const MAX_LOOKUPS = 2;
 
