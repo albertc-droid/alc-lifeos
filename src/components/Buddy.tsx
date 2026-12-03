@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
-import { Image, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
-import type { ActionItem, BuddyAction } from '@/lib/buddy';
+import { Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
 import { dueLabel, fmtDay } from '@/lib/dates';
 import { today, useStore } from '@/lib/store';
@@ -16,18 +16,56 @@ export function BuddyFace({ size = 32 }: { size?: number }) {
   return <Image source={MARK} style={{ width: size, height: size }} accessibilityIgnoresInvertColors accessible={false} />;
 }
 
-/** "Thinking…" with a little dot animation. */
-export function Thinking() {
+/** "Thinking…" with a little dot animation; "Looking up “…”" while Buddy searches online (v1.24.0). */
+export function Thinking({ looking }: { looking?: string | null }) {
+  const t = useTheme();
   const [n, setN] = useState(1);
   useEffect(() => {
     const id = setInterval(() => setN((x) => (x % 3) + 1), 450);
     return () => clearInterval(id);
   }, []);
   return (
-    <Row style={{ gap: 10 }} >
+    <Row style={{ gap: 10, alignItems: 'flex-start' }} >
       <BuddyFace size={26} />
-      <T v="small" c="mute" accessibilityLabel="Buddy is thinking">{`Thinking${'.'.repeat(n)}`}</T>
+      {looking ? (
+        <Row style={{ gap: 6, flex: 1, alignItems: 'flex-start', paddingTop: 3 }}>
+          <Ionicons name="globe-outline" size={15} color={t.mute} style={{ marginTop: 1 }} />
+          <T v="small" c="mute" style={{ flex: 1 }} accessibilityLabel={`Buddy is looking up ${looking}`}>{`Looking up “${looking}”${'.'.repeat(n)}`}</T>
+        </Row>
+      ) : (
+        <T v="small" c="mute" style={{ paddingTop: 3 }} accessibilityLabel="Buddy is thinking">{`Thinking${'.'.repeat(n)}`}</T>
+      )}
     </Row>
+  );
+}
+
+/** Under a reply: what Buddy looked up online, with its sources as links (v1.24.0). */
+export function Lookups({ items }: { items: LookupDone[] }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 8 }} accessibilityLabel="Looked up online">
+      {items.map((l, i) => (
+        <View key={`${l.query}-${i}`} style={{ gap: 6 }}>
+          <Row style={{ gap: 6, alignItems: 'flex-start' }}>
+            <Ionicons name={l.error ? 'cloud-offline-outline' : 'globe-outline'} size={14} color={t.faint} style={{ marginTop: 2 }} />
+            <T v="meta" c="mute" style={{ flex: 1 }}>{l.error ? `Couldn’t look up “${l.query}”: ${l.error}` : `Looked up “${l.query}”`}</T>
+          </Row>
+          {l.sources?.length ? (
+            <Row wrap style={{ gap: 6, marginLeft: 20 }}>
+              {l.sources.map((src) => (
+                <Pressable key={src.url} onPress={() => void Linking.openURL(src.url)} accessibilityRole="link" accessibilityLabel={`Source: ${src.title}`}
+                  {...(Platform.OS === 'web' ? { href: src.url, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } } : {})}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%', paddingHorizontal: 9, paddingVertical: 4,
+                    borderRadius: radius.pill, borderWidth: 1, borderColor: t.field, opacity: pressed ? 0.6 : 1 })}>
+                  <Text style={[type.meta, { color: t.ink2, flexShrink: 1 }]} numberOfLines={1}>{src.title}</Text>
+                  <Ionicons name="open-outline" size={11} color={t.faint} />
+                </Pressable>
+              ))}
+            </Row>
+          ) : null}
+        </View>
+      ))}
+    </View>
   );
 }
 

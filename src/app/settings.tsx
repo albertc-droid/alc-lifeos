@@ -388,6 +388,25 @@ function BriefingSwitch() {
   );
 }
 
+/** Online lookups (v1.24.0): Buddy may look up public facts through Google; on by default, this device only. */
+function LookupsSwitch() {
+  const on = useBuddy((s) => s.lookups !== false);
+  const set = useBuddy((s) => s.set);
+  return (
+    <View style={{ gap: 4 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Muted>Online lookups</Muted>
+        <Switch value={on} onValueChange={(v) => set({ lookups: v })} accessibilityLabel="Online lookups" />
+      </Row>
+      <Muted style={{ fontSize: 13 }}>
+        {on
+          ? 'Buddy can look up news, weather, opening hours and other public facts. Only the question is sent to Google, never your data. You’ll see what it looked up, with links.'
+          : 'Off: Buddy answers from what it already knows.'}
+      </Muted>
+    </View>
+  );
+}
+
 function BuddySettings() {
   const t = useTheme();
   const provider = useBuddy((s) => s.provider);
@@ -413,6 +432,7 @@ function BuddySettings() {
       <Segmented<Provider> label="Buddy's AI" value={provider} onChange={(v) => set({ provider: v })}
         options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
       <BriefingSwitch />
+      <LookupsSwitch />
       {provider === 'claude' ? (
         <>
           <Muted>Claude, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in.</Muted>

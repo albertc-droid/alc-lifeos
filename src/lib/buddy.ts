@@ -151,6 +151,48 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
 ];
 
+// ---------- online lookups (v1.24.0) ----------
+/**
+ * Unlike the other tools, look_up runs by itself (it only reads the web): the app sends the query (and nothing else)
+ * to the "lookup" Edge Function (Gemini with Google Search), then asks the same brain again with the result added.
+ * Only offered when Settings → Buddy → Online lookups is on.
+ */
+export const LOOK_UP_TOOL: ToolDef = {
+  name: 'look_up',
+  description: 'Look up a current public fact on the web (news, weather, opening hours, prices, sports, events, recent facts). Runs right away without asking; you get the answer and its sources back, then reply. Only the query leaves the app.',
+  input_schema: obj({
+    query: str('A short, self-contained web search question, e.g. "Weather in Lisbon this weekend" or "When does the Louvre open on Sundays". Public facts only: never names of people they know, health, money, journal or other personal details.'),
+  }, ['query']),
+};
+
+export const LOOKUP_RULES = `Looking things up: you have a look_up tool for current public facts you can't know from the snapshot or your training (news, weather, opening hours, prices, schedules, sports, recent events, facts you're unsure of). It runs straight away, no card; you get the answer and sources back, then reply in your own words (say where it came from in a few words; the app shows the links). Only the query leaves the app, to Google: write it as a generic public question, never with names of people they know, their health, money, journal or other personal details. Don't look up what you already know well, and at most 2 lookups per reply.`;
+
+export const MAX_LOOKUPS = 2;
+
+/** Buddy's tools for a chat: the suggestion tools, plus look_up when online lookups are on. */
+export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_TOOLS, LOOK_UP_TOOL] : BUDDY_TOOLS);
+
+/** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
+export function lookupQuery(input: unknown): string | null {
+  const q = (input as { query?: unknown } | null)?.query;
+  if (typeof q !== 'string') return null;
+  const one = q.replace(/\s+/g, ' ').trim();
+  if (!one) return null;
+  return one.length > 200 ? one.slice(0, 200).replace(/\s+\S*$/, '').trim() || one.slice(0, 200) : one;
+}
+
+export interface LookupSource { title: string; url: string }
+/** A lookup Buddy made for a reply: shown as "Looked up: …" with its sources, and remembered in the chat history. */
+export interface LookupDone { query: string; answer?: string; sources?: LookupSource[]; error?: string }
+
+/** The result(s) as a user-side message for the next round (works for Claude and local models alike). */
+export function lookupResultMessage(done: LookupDone[]): string {
+  const parts = done.map((d) => d.error
+    ? `[Lookup for "${d.query}" failed: ${d.error}]`
+    : `[Lookup result for "${d.query}"]\n${d.answer}${d.sources?.length ? `\nSources: ${d.sources.map((s) => s.title).join(', ')}` : ''}`);
+  return `${parts.join('\n\n')}\n\n(This is the app, not the user: these are the results of your lookups. Now answer the user's last message. If a lookup failed, answer as best you can and say you couldn't check online.)`;
+}
+
 /** Same tools in the OpenAI-compatible shape local models (Ollama, LM Studio) understand. */
 export const openAiTools = (tools: ToolDef[] = BUDDY_TOOLS) =>
   tools.map((t) => ({ type: 'function' as const, function: { name: t.name, description: t.description, parameters: t.input_schema } }));
@@ -289,6 +331,8 @@ export interface ChatMsg {
   error?: string;
   /** A quiet note under Buddy's reply, e.g. that Claude answered because the local model didn't (never sent to the model). */
   note?: string;
+  /** Online lookups made for this reply (v1.24.0): shown under it with their sources; the answers go back into the history. */
+  lookups?: LookupDone[];
 }
 export interface ApiMessage { role: 'user' | 'assistant'; content: string }
 
@@ -310,7 +354,8 @@ export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
     if (m.error) continue;
     const role = m.role === 'user' ? 'user' : 'assistant';
     const notes = (m.actions ?? []).map((a) => `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`);
-    const content = [m.text.trim(), ...notes].filter(Boolean).join('\n');
+    const looked = (m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
+    const content = [...looked, m.text.trim(), ...notes].filter(Boolean).join('\n');
     if (!content) continue;
     const last = out[out.length - 1];
     if (last && last.role === role) last.content += `\n\n${content}`;
@@ -532,6 +577,27 @@ export function parseOpenAiReply(json: unknown): { text: string; calls: RawCall[
  */
 export const brainFor = (text: string): 'everyday' | 'deep' =>
   /\b(plan|planning|schedule|reschedule|time ?blocks?|block (out|off|time))\b/i.test(text) ? 'deep' : 'everyday';
+
+/**
+ * A local server's error reply in plain words (v1.24.0). LM Studio and Ollama answer {"error": "…"} or
+ * {"error": {"message": "…"}}; a few known causes get a hint on how to fix them.
+ */
+export function localErrorText(status: number, body: string): string {
+  let msg = body.trim();
+  try {
+    const j = JSON.parse(body) as { error?: unknown; message?: unknown };
+    const e = j?.error;
+    msg = typeof e === 'string' ? e : typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message
+      : typeof j?.message === 'string' ? j.message : msg;
+  } catch { /* not JSON: keep the text */ }
+  msg = msg.replace(/\s+/g, ' ').trim().slice(0, 160);
+  let hint = '';
+  if (/flash attention/i.test(msg)) hint = ' In LM Studio: My Models → the model’s gear → turn on Flash Attention (or turn off K/V cache quantization), then load it again.';
+  else if (/context (length|window|size)|n_ctx|too (long|many tokens)|exceeds? the context/i.test(msg)) hint = ' Give the model a bigger context in LM Studio (16k or more), then load it again.';
+  else if (/no models? (is )?loaded|model.*not (found|loaded)|failed to load/i.test(msg)) hint = ' Load the model in LM Studio (or check its name in Settings → Buddy).';
+  else if (/out of memory|\boom\b|insufficient memory/i.test(msg)) hint = ' The computer ran out of memory: try a smaller model or a shorter context.';
+  return `Your local model had a problem (error ${status})${msg ? `: “${msg}”` : ''}.${hint}`;
+}
 
 /** Phones can't open plain-http addresses on other machines (iOS and Android block them); they need https (Tailscale Serve). */
 export const needsHttps = (url: string) =>
