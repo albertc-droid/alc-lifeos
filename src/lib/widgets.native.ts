@@ -184,6 +184,29 @@ export function startWidgets() {
   }
 }
 
+/**
+ * iPhone: whether the widgets can reach the storage they share with the app (the app group). Sideloadly with a free
+ * Apple ID doesn't keep it (seen 2026-12-03), so the home-screen widgets stay on "Open Buddy to load today"; the focus
+ * Live Activity works anyway (its layout is built in, its data travels with the activity). null = can't tell.
+ */
+export function widgetsShared(): boolean | null {
+  if (Platform.OS !== 'ios' || !started || loadError) return null;
+  try {
+    const mod = (require('expo-widgets/build/ExpoWidgets') as { default?: { widgetsDirectory?: string | null } }).default;
+    return !!mod?.widgetsDirectory;
+  } catch { return null; }
+}
+
+/** iPhone: what the app sees of its app group (patched expo-widgets), for Settings. null = can't tell. */
+export type AppGroupInfo = { declared: string; resolved: string; reachable: boolean; provisioned: string[] };
+export function appGroupInfo(): AppGroupInfo | null {
+  if (Platform.OS !== 'ios' || !started || loadError) return null;
+  try {
+    const info = (require('expo-widgets/build/ExpoWidgets') as { default?: { appGroupInfo?: AppGroupInfo } }).default?.appGroupInfo;
+    return info && typeof info === 'object' ? info : null;
+  } catch { return null; }
+}
+
 let loadError: string | null = null;
 /** Why the widgets aren't running on this phone, if they aren't (Settings shows it). */
 export const widgetsError = () => loadError;

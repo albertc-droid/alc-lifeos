@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.24.1 (2026-12-03)
+- **Write notes right in the Notes tab.** A line at the top of **Notes → Notes** saves straight into your notes (no Inbox sorting needed). If you're looking at one life area, the note goes there; "#work" or "#idea" still work. Quick jots on Today and from the + button still land in the Inbox to sort later.
+- **Fix: the focus timer on the iPhone Lock Screen and Dynamic Island was an empty black bar.** It now shows what you're focusing on, the countdown and a progress bar. **Needs one reinstall** on the iPhone (and on Android, to keep getting updates by themselves; nothing changes there).
+- Settings → Home-screen widgets now says so when the iPhone widgets can't reach Buddy's data (they stay on "Open Buddy to load today" when Buddy was installed with Sideloadly), and Buddy now also tries the shared storage under the name the install gave it, which may get the widgets working after the reinstall.
+- **Add highlights from the Highlights tab too.** Tap the book or article it's from, and its page opens with the highlight box ready.
+
 ## 1.24.0 (2026-12-03)
 - **Buddy can look things up online.** Ask about the weather, opening hours, the news, a price or anything that changes, and Buddy searches the web and answers in its own words. You see "Looked up …" under the reply, with links to the sources.
 - **Your data stays home:** only the question goes to the web search (for example "Weather in Lisbon this weekend"), never your tasks, journal or anything else. Switch it off in **Settings → Buddy → Online lookups**.
