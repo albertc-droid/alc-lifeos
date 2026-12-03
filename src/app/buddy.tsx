@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActionCard, BuddyFace, GrowInput, Thinking } from '@/components/Buddy';
+import { ActionCard, BuddyFace, GrowInput, Lookups, Thinking } from '@/components/Buddy';
 import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
 import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
@@ -25,6 +25,7 @@ export default function BuddyChat() {
   const { day, hour } = useJournalDay();
   const chat = useBuddy((s) => s.chat);
   const busy = useBuddy((s) => s.busy);
+  const looking = useBuddy((s) => s.looking);
   const provider = useBuddy((s) => s.provider);
   const localModel = useBuddy((s) => s.localModel);
   const readJournal = useBuddy((s) => s.readJournal);
@@ -86,7 +87,7 @@ export default function BuddyChat() {
               ) : (
                 chat.map((m) => <Message key={m.id} m={m} day={day} />)
               )}
-              {busy ? <Thinking /> : null}
+              {busy ? <Thinking looking={looking} /> : null}
             </ScrollView>
 
             {/* Composer */}
@@ -199,6 +200,7 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
           <T selectable style={{ flex: 1, lineHeight: 23 }}>{m.text}</T>
         </Row>
       ) : null}
+      {m.lookups?.length ? <View style={{ marginLeft: 36 }}><Lookups items={m.lookups} /></View> : null}
       {m.actions?.map((a) => (
         <View key={a.id} style={{ marginLeft: 36 }}>
           <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} />

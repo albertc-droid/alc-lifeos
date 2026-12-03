@@ -18,13 +18,17 @@ interface BuddyState {
   everyday: Everyday;
   /** With a local model: answer with Claude when the local server doesn't answer (PC asleep, off Tailscale). */
   localFallback: boolean;
+  /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to the web search). Missing = on. */
+  lookups: boolean;
   chat: ChatMsg[];
   /** "Let Buddy read my journal" for this chat: off by default, reset by New chat. */
   readJournal: boolean;
   /** Waiting for a reply (not saved). */
   busy: boolean;
+  /** The question Buddy is looking up online right now, for "Looking up …" (not saved). */
+  looking: string | null;
 
-  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'readJournal' | 'busy'>>): void;
+  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'readJournal' | 'busy' | 'looking'>>): void;
   push(m: ChatMsg): void;
   update(id: string, fn: (m: ChatMsg) => ChatMsg): void;
   drop(id: string): void;
@@ -41,9 +45,11 @@ export const useBuddy = create<BuddyState>()(
       localModel: '',
       everyday: 'haiku',
       localFallback: true,
+      lookups: true,
       chat: [],
       readJournal: false,
       busy: false,
+      looking: null,
       set: (p) => set(p),
       push: (m) => set((s) => ({ chat: [...s.chat, m].slice(-MAX_KEPT) })),
       update: (id, fn) => set((s) => ({ chat: s.chat.map((m) => (m.id === id ? fn(m) : m)) })),
@@ -53,7 +59,7 @@ export const useBuddy = create<BuddyState>()(
     {
       name: 'lifeos-buddy-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ provider, localUrl, localModel, everyday, localFallback, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, chat, readJournal }),
+      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, chat, readJournal }),
     },
   ),
 );

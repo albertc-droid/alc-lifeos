@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
-import { askAI } from './ai';
-import { BUDDY_SYSTEM, BUDDY_TOOLS, brainFor, buddyContext, parseAction, stripIds, toApiMessages, type ActionItem, type BuddyAction, type ChatMsg } from './buddy';
+import { askAI, lookUp, type AiReply } from './ai';
+import { BUDDY_SYSTEM, LOOKUP_RULES, MAX_LOOKUPS, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone } from './buddy';
 import { useBuddy } from './buddyStore';
 import { matchSource } from './bigThree';
 import { addRead, addNote, fileNote, patchNote, turnNote } from './brainActions';
@@ -35,10 +35,13 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
 }
 
 /** Buddy's personality + the snapshot of LifeOS, as of right now. */
-export function buddySystem(day: string): string {
+export function buddySystem(day: string, lookups = lookupsOn()): string {
   const context = lifeSnapshot(day);
-  return `${BUDDY_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (from the app; read-only):\n\n${context}`;
+  return `${BUDDY_SYSTEM}${lookups ? `\n\n${LOOKUP_RULES}` : ''}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (from the app; read-only):\n\n${context}`;
 }
+
+/** Settings → Buddy → Online lookups (on unless switched off). */
+export const lookupsOn = () => useBuddy.getState().lookups !== false;
 
 export async function sendToBuddy(text: string, day: string): Promise<void> {
   const b = useBuddy.getState();
@@ -62,7 +65,38 @@ async function runBuddy(day: string): Promise<void> {
   try {
     const chat = useBuddy.getState().chat;
     const last = [...chat].reverse().find((m) => m.role === 'user')?.text ?? '';
-    const reply = await askAI({ system: buddySystem(day), messages: toApiMessages(chat), tools: BUDDY_TOOLS, effort: 'low', brain: brainFor(last) });
+    const online = lookupsOn();
+    const system = buddySystem(day, online);
+    const messages: ApiMessage[] = toApiMessages(chat);
+    const brain = brainFor(last);
+    // Online lookups (v1.24.0): a look_up call runs by itself; its result goes back to the same brain as a user-side
+    // message, and Buddy answers with it. At most MAX_LOOKUPS per reply; after that the tool isn't offered any more.
+    const lookups: LookupDone[] = [];
+    let reply: AiReply;
+    for (;;) {
+      const canLook = online && lookups.length < MAX_LOOKUPS;
+      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain });
+      const asks = canLook
+        ? reply.calls.filter((c) => c.name === 'look_up').map((c) => lookupQuery(c.input)).filter((q): q is string => !!q)
+        : [];
+      if (!asks.length) break;
+      const round: LookupDone[] = [];
+      for (const query of [...new Set(asks)].slice(0, MAX_LOOKUPS - lookups.length)) {
+        useBuddy.getState().set({ looking: query });
+        try {
+          round.push({ query, ...(await lookUp(query)) });
+        } catch (e) {
+          round.push({ query, error: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      useBuddy.getState().set({ looking: null });
+      lookups.push(...round);
+      messages.push(
+        { role: 'assistant', content: [reply.text.trim(), ...round.map((l) => `[look_up "${l.query}"]`)].filter(Boolean).join('\n') },
+        { role: 'user', content: lookupResultMessage(round) },
+      );
+    }
+    reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
     const s = useStore.getState();
     const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}) };
     const actions: ActionItem[] = [];
@@ -76,12 +110,15 @@ async function runBuddy(day: string): Promise<void> {
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({
       id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
-      note: reply.fellBack ? 'Your local model didn’t answer, so Claude did.' : undefined,
+      lookups: lookups.length ? lookups : undefined,
+      note: reply.fellBack
+        ? reply.fellBackWhy === 'error' ? 'Your local model had a problem, so Claude answered.' : 'Your local model didn’t answer, so Claude did.'
+        : undefined,
     });
   } catch (e) {
     useBuddy.getState().push({ id: uid(), role: 'buddy', text: '', at: Date.now(), error: e instanceof Error ? e.message : String(e) });
   } finally {
-    useBuddy.getState().set({ busy: false });
+    useBuddy.getState().set({ busy: false, looking: null });
   }
 }
 

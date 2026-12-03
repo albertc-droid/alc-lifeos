@@ -1,7 +1,7 @@
 // One door to the AI, for Buddy and the weekly coach: Claude through the Supabase Edge Function "buddy"
 // (the Anthropic key stays on the server), or a local model (Ollama, LM Studio) called straight from this device.
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
-import { needsHttps, openAiTools, parseOpenAiReply, type ApiMessage, type RawCall, type ToolDef } from './buddy';
+import { localErrorText, needsHttps, openAiTools, parseOpenAiReply, type ApiMessage, type LookupSource, type RawCall, type ToolDef } from './buddy';
 import { useBuddy } from './buddyStore';
 import { supabase } from './supabase';
 
@@ -12,18 +12,36 @@ export { needsHttps };
  * the weekly coach, planning a day: always Claude Sonnet 5.5). Local models ignore it.
  */
 export interface AiRequest { system: string; messages: ApiMessage[]; tools?: ToolDef[]; effort?: 'low' | 'medium' | 'high'; brain?: 'everyday' | 'deep' }
-/** `via`: who answered. `fellBack`: a local model was chosen but didn't answer, so Claude did. */
-export interface AiReply { text: string; calls: RawCall[]; refused?: boolean; via?: 'claude' | 'local'; fellBack?: boolean }
+/**
+ * `via`: who answered. `fellBack`: a local model was chosen but didn't answer (or answered with an error), so Claude did;
+ * `fellBackWhy` says which, for the note under the reply.
+ */
+export interface AiReply { text: string; calls: RawCall[]; refused?: boolean; via?: 'claude' | 'local'; fellBack?: boolean; fellBackWhy?: 'down' | 'error' }
 
 export async function askAI(req: AiRequest): Promise<AiReply> {
   const b = useBuddy.getState();
   if (b.provider !== 'local') return { ...(await askClaude(req)), via: 'claude' };
+  const fallback = b.localFallback !== false;
   // Local first. If the server doesn't answer a quick knock (PC asleep, phone off Tailscale), use Claude instead of waiting.
-  if (b.localFallback !== false && !(await localReachable(b.localUrl))) {
-    return { ...(await askClaude(req)), via: 'claude', fellBack: true };
+  if (fallback && !(await localReachable(b.localUrl))) {
+    return { ...(await askClaude(req)), via: 'claude', fellBack: true, fellBackWhy: 'down' };
   }
-  return { ...(await askLocal(req)), via: 'local' };
+  try {
+    return { ...(await askLocal(req)), via: 'local' };
+  } catch (e) {
+    // v1.24.0: the local model answered with an error (e.g. a setting LM Studio can't run with): hand over to Claude too.
+    // If Claude can't answer either (not signed in, offline), show the local model's own problem, which is the one to fix.
+    if (!fallback || !(e instanceof LocalError)) throw e;
+    try {
+      return { ...(await askClaude(req)), via: 'claude', fellBack: true, fellBackWhy: 'error' };
+    } catch {
+      throw e;
+    }
+  }
 }
+
+/** An error from the local model (not reachable, error reply, too slow): Claude may answer instead. */
+class LocalError extends Error {}
 
 // ---------- Claude, via the Edge Function ----------
 const SERVER_ERRORS: Record<string, string> = {
@@ -53,6 +71,41 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
   }
   const d = (data ?? {}) as { text?: string; actions?: RawCall[]; refused?: boolean };
   return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], refused: !!d.refused };
+}
+
+// ---------- online lookups (v1.24.0): Edge Function "lookup" (Claude web search; Gemini + Google Search first if it can) ----------
+const LOOKUP_ERRORS: Record<string, string> = {
+  signed_out: 'sign in under Settings → Sync to look things up',
+  no_key: 'online lookups need a search key on the server (ANTHROPIC_API_KEY or GEMINI_API_KEY)',
+  bad_key: 'the search service didn’t accept the key saved on the server',
+  no_credit: 'your Anthropic account is out of credit (console.anthropic.com → Billing)',
+  used_up: 'too many lookups just now; try again in a minute',
+  unavailable: 'the web search didn’t answer just now',
+};
+
+/** Asks the "lookup" function one public question. Only `query` is sent: never the snapshot or the chat. */
+export async function lookUp(query: string): Promise<{ answer: string; sources: LookupSource[] }> {
+  if (!supabase) throw new Error('online lookups need sync set up (Settings → Sync)');
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error(LOOKUP_ERRORS.signed_out);
+  const { data, error } = await supabase.functions.invoke('lookup', { body: { query } });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const res = error.context as Response;
+      const body = await res.json().catch(() => null) as { error?: string } | null;
+      if (res.status === 404) throw new Error('the lookup part of the server isn’t set up yet');
+      throw new Error((body?.error && LOOKUP_ERRORS[body.error]) || `the server answered with an error (${res.status})`);
+    }
+    if (error instanceof FunctionsFetchError) throw new Error('couldn’t reach your server: are you online?');
+    throw new Error(error.message);
+  }
+  const d = (data ?? {}) as { answer?: unknown; sources?: unknown };
+  const answer = typeof d.answer === 'string' ? d.answer.trim() : '';
+  if (!answer) throw new Error('the lookup came back empty');
+  const sources = (Array.isArray(d.sources) ? d.sources : [])
+    .filter((x): x is LookupSource => !!x && typeof x.title === 'string' && typeof x.url === 'string' && /^https:\/\//i.test(x.url))
+    .slice(0, 5);
+  return { answer, sources };
 }
 
 // ---------- local model (OpenAI-compatible: Ollama /v1, LM Studio /v1) ----------
@@ -104,17 +157,19 @@ async function askLocal(req: AiRequest): Promise<AiReply> {
     // Some local models can't use tools: ask again without them (Buddy then only talks).
     if (!res.ok && req.tools?.length) {
       const msg = await res.text();
-      if (/tool|function/i.test(msg)) res = await post(`${url}/chat/completions`, body, 180_000);
-      else throw new Error(`Your local model answered with an error (${res.status}): ${msg.slice(0, 200)}`);
+      if (/tool|function/i.test(msg) && !/flash attention|context|memory/i.test(msg)) res = await post(`${url}/chat/completions`, body, 180_000);
+      else throw new LocalError(localErrorText(res.status, msg));
     }
   } catch (e) {
-    if (e instanceof Error && e.message.startsWith('Your local model')) throw e;
-    if (e instanceof Error && e.name === 'AbortError') throw new Error('Your local model took more than 3 minutes. Try a smaller model.');
+    if (e instanceof LocalError) throw e;
+    if (e instanceof Error && e.name === 'AbortError') throw new LocalError('Your local model took more than 3 minutes. Try a smaller model.');
     knock = { url, ok: false, at: Date.now() };
-    throw new Error(unreachable(url));
+    throw new LocalError(unreachable(url));
   }
-  if (!res.ok) throw new Error(`Your local model answered with an error (${res.status}): ${(await res.text()).slice(0, 200)}`);
-  const { text, calls } = parseOpenAiReply(await res.json());
+  if (!res.ok) throw new LocalError(localErrorText(res.status, await res.text()));
+  let json: unknown;
+  try { json = await res.json(); } catch { throw new LocalError('Your local model sent back something that isn’t a chat reply. Check the server address in Settings → Buddy.'); }
+  const { text, calls } = parseOpenAiReply(json);
   return { text, calls };
 }
 
