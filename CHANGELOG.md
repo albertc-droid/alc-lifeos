@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.24.2 (2026-12-03)
+- **The focus timer on the iPhone Lock Screen and Dynamic Island is now black and grey**, with no orange: black background (also when the phone is in light mode), white countdown and title, grey labels and progress bar. The small time label under the progress bar is gone. **iPhone: needs a reinstall** to show it (the timer's look is built into the installed app). Android: nothing changes.
+
 ## 1.24.1 (2026-12-03)
 - **Write notes right in the Notes tab.** A line at the top of **Notes → Notes** saves straight into your notes (no Inbox sorting needed). If you're looking at one life area, the note goes there; "#work" or "#idea" still work. Quick jots on Today and from the + button still land in the Inbox to sort later.
 - **Fix: the focus timer on the iPhone Lock Screen and Dynamic Island was an empty black bar.** It now shows what you're focusing on, the countdown and a progress bar. **Needs one reinstall** on the iPhone (and on Android, to keep getting updates by themselves; nothing changes there).
