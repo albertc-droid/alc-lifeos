@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.24.3 (2026-12-03)
+- **Hub tiles are all the same size now**, for a neater grid. Every tile keeps the same spots for its name, its two-line status and its button, so tiles with and without a button (like Notes' **Jot** and Reading) line up, and the last tile no longer stretches across the whole row.
+
 ## 1.24.2 (2026-12-03)
 - **The focus timer on the iPhone Lock Screen and Dynamic Island is now black and grey**, with no orange: black background (also when the phone is in light mode), white countdown and title, grey labels and progress bar. The small time label under the progress bar is gone. **iPhone: needs a reinstall** to show it (the timer's look is built into the installed app). Android: nothing changes.
 

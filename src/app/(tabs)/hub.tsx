@@ -22,6 +22,7 @@ import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 
 const PREFS_ID = 'main';
+const GAP = 10;
 const native = Platform.OS !== 'web';
 const smooth = () => { if (native) LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity')); };
 
@@ -54,6 +55,8 @@ export default function Hub() {
   const pinnedPref = useStore((s) => s.prefs?.[PREFS_ID]?.hubPinned);
   const { pinned, rest } = hubOrder(pinnedPref);
   const [note, setNote] = useState<string | null>(null);
+  const [rowW, setRowW] = useState(0);
+  const cols = wide ? 3 : 2;
   const byId = (id: HubId) => tiles.find((x) => x.id === id)!;
 
   const pin = (id: HubId) => {
@@ -74,9 +77,11 @@ export default function Hub() {
         </View>
       ) : null}
       {note ? <T v="small" c="mute" accessibilityRole="text">{note}</T> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+      {/* Same-size tiles (v1.24.3, user: "the tiles should be resized the same"): exact column widths from the
+          measured row (an odd last tile stays one column wide), and every tile keeps the same slots. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
         {rest.map((id) => (
-          <View key={id} style={{ width: wide ? '31.9%' : '48.5%', flexGrow: 1 }}>
+          <View key={id} style={{ width: rowW ? Math.floor((rowW - GAP * (cols - 1)) / cols) : wide ? '31.9%' : '48.5%' }}>
             <TileView tile={byId(id)} onPin={() => pin(id)} />
           </View>
         ))}
@@ -84,6 +89,8 @@ export default function Hub() {
     </Screen>
   );
 }
+
+const glanceStyle = [type.small, { fontSize: 13, lineHeight: 18 }];
 
 function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pinned?: boolean; onPin: () => void }) {
   const t = useTheme();
@@ -104,7 +111,15 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
   const words: ReactNode = (
     <View style={{ flex: big ? 1 : undefined, gap: 2 }}>
       <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.smallSemi, { color: t.ink }]}>{tile.title}</Text>
-      <Text numberOfLines={big ? 1 : 2} maxFontSizeMultiplier={1.3} style={[type.small, { color: tile.alert ? t.ink : t.ink2, fontSize: 13, lineHeight: 18 }]}>{tile.glance}</Text>
+      {big ? (
+        <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2 }]}>{tile.glance}</Text>
+      ) : (
+        // Two lines' room whatever the glance's length, so every grid tile is the same height at any text size.
+        <View>
+          <Text aria-hidden importantForAccessibility="no-hide-descendants" maxFontSizeMultiplier={1.3} style={[glanceStyle, { opacity: 0 }]}>{' \n '}</Text>
+          <Text numberOfLines={2} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2, position: 'absolute', top: 0, left: 0, right: 0 }]}>{tile.glance}</Text>
+        </View>
+      )}
       {big && tile.more ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.meta, { color: t.mute }]}>{tile.more}</Text> : null}
     </View>
   );
@@ -115,8 +130,8 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
       accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the top' }]}
       onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onPin() : tile.open())}
       style={({ pressed }) => ({
-        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : 128,
-        flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch', justifyContent: big ? undefined : 'space-between',
+        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : undefined,
+        flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch',
         transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1,
         borderWidth: pinned ? 1 : 0, borderColor: t.field,
       })}>
@@ -134,7 +149,8 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
             <Ionicons name="chevron-forward" size={14} color={t.faint} style={{ marginTop: 2 }} />
           </View>
           {words}
-          {action}
+          {/* The action row is kept (empty) on tiles without one, so all tiles line up. */}
+          {action ?? <View aria-hidden style={{ height: 32 }} />}
         </>
       )}
     </Pressable>
