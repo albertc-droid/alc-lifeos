@@ -33,6 +33,8 @@ export async function writeBriefing(d: string): Promise<void> {
     // Journal entry text stays out of the briefing; patterns (mood, feelings, sleep) are in the snapshot anyway.
     const r = await askAI({
       system: `${BRIEFING_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW:\n\n${lifeSnapshot(d, false)}`,
+      // A free backup, if it comes to that, gets the short snapshot (v1.25.0).
+      lean: () => `${BRIEFING_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (short version):\n\n${lifeSnapshot(d, false, true)}`,
       messages: [{ role: 'user', content: 'Write my briefing for today.' }],
       effort: 'low',
       brain: 'everyday',

@@ -17,7 +17,8 @@ import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/l
 import { APP_VERSION } from '@/lib/version';
 import { calendarAccess, calendarSupported, listCalendars, type PhoneCalendar } from '@/lib/phoneCalendar';
 import { refreshEvents } from '@/lib/phoneEvents';
-import { LOCAL_DEFAULT_URL, listLocalModels, needsHttps } from '@/lib/ai';
+import { LOCAL_DEFAULT_URL, checkBackups, listLocalModels, needsHttps } from '@/lib/ai';
+import { BACKUPS, BACKUP_NAMES, checkLine, type Backup, type CheckResult } from '@/lib/fallback';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
 import { useTheme } from '@/theme';
 import { refreshWidgets, appGroupInfo, widgetsError, widgetsShared, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
@@ -415,6 +416,69 @@ function LookupsSwitch() {
   );
 }
 
+const BACKUP_NOTES: Record<Backup, string> = {
+  groq: 'Fast, with a free daily allowance.',
+  cloudflare: 'A free daily allowance too.',
+  openrouter: 'Free models run on other companies’ servers, each with its own rules, so this one is the least private. It goes last.',
+};
+
+/**
+ * Free backups (v1.25.0): when Claude and the local model can't answer, Buddy asks the free services on the server (the
+ * "buddy-free" function). This device chooses whether, and which; the keys live on the server.
+ */
+function FreeBackups() {
+  const t = useTheme();
+  const on = useBuddy((s) => s.free !== false);
+  const backups = useBuddy((s) => (Array.isArray(s.backups) ? s.backups : BACKUPS));
+  const set = useBuddy((s) => s.set);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [res, setRes] = useState<Partial<Record<Backup, CheckResult>> | null>(null);
+  const toggle = (p: Backup, v: boolean) => set({ backups: BACKUPS.filter((x) => (x === p ? v : backups.includes(x))) });
+  const check = async () => {
+    setBusy(true); setErr(null); setRes(null);
+    try { setRes(await checkBackups(BACKUPS.filter((p) => backups.includes(p)))); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Muted>Free backups</Muted>
+        <Switch value={on} onValueChange={(v) => set({ free: v })} accessibilityLabel="Free backups" />
+      </Row>
+      <Muted style={{ fontSize: 13 }}>
+        {on
+          ? 'If Claude and your local model can’t answer, Buddy asks free AI services instead: Groq, then Cloudflare, then OpenRouter. Their answers are shorter and simpler. They get your question, your last few messages and a short summary of your tasks, goals and habits. Never your journal text. Free services may keep what they receive.'
+          : 'Off: if Claude and your local model can’t answer, Buddy says so.'}
+      </Muted>
+      {on ? (
+        <>
+          {BACKUPS.map((p) => (
+            <View key={p} style={{ gap: 2 }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Muted style={{ flex: 1 }}>{BACKUP_NAMES[p]}</Muted>
+                <Switch value={backups.includes(p)} onValueChange={(v) => toggle(p, v)} accessibilityLabel={`Use ${BACKUP_NAMES[p]}`} />
+              </Row>
+              <Muted style={{ fontSize: 13 }}>{BACKUP_NOTES[p]}</Muted>
+            </View>
+          ))}
+          <Row wrap>
+            <Btn kind="ghost" label={busy ? 'Checking…' : 'Check what’s set up'} icon="pulse-outline" disabled={busy} onPress={() => void check()} />
+          </Row>
+          {res ? (
+            <View style={{ gap: 2 }}>
+              {BACKUPS.filter((p) => backups.includes(p)).map((p) => <Muted key={p}>{checkLine(BACKUP_NAMES[p], res[p])}</Muted>)}
+              {BACKUPS.some((p) => backups.includes(p) && res[p]?.state === 'no_key') ? (
+                <Muted style={{ fontSize: 13 }}>Keys are added on your server: Supabase → Edge Functions → Secrets. Names: GROQ_API_KEY · CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN · OPENROUTER_API_KEY. A service without a key is skipped.</Muted>
+              ) : null}
+            </View>
+          ) : null}
+          {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 function BuddySettings() {
   const t = useTheme();
   const provider = useBuddy((s) => s.provider);
@@ -473,9 +537,10 @@ function BuddySettings() {
             <Muted style={{ flex: 1 }}>When it doesn’t answer, use Claude</Muted>
             <Switch value={localFallback} onValueChange={(v) => set({ localFallback: v })} accessibilityLabel="When the local model doesn’t answer, use Claude" />
           </Row>
-          <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks Claude instead (and says so under the reply).</Muted>
+          <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks Claude instead (and the free backups, if Claude can’t), and says so under the reply. Switched off, nothing leaves your computer.</Muted>
         </>
       )}
+      <FreeBackups />
     </Section>
   );
 }

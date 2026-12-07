@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ChatMsg } from './buddy';
+import { BACKUPS, type Backup } from './fallback';
 
 export type Provider = 'claude' | 'local';
 /** Which Claude answers everyday chats and the morning briefing (v1.20.0). The heavy jobs always use Sonnet. */
@@ -20,6 +21,10 @@ interface BuddyState {
   localFallback: boolean;
   /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to the web search). Missing = on. */
   lookups: boolean;
+  /** Free backups (v1.25.0): when Claude and the local model can't answer, ask the free services on the server. Missing = on. */
+  free: boolean;
+  /** Which free services may be asked (the server skips one that has no key). Missing = all three. */
+  backups: Backup[];
   chat: ChatMsg[];
   /** "Let Buddy read my journal" for this chat: off by default, reset by New chat. */
   readJournal: boolean;
@@ -28,7 +33,7 @@ interface BuddyState {
   /** The question Buddy is looking up online right now, for "Looking up …" (not saved). */
   looking: string | null;
 
-  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'readJournal' | 'busy' | 'looking'>>): void;
+  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'free' | 'backups' | 'readJournal' | 'busy' | 'looking'>>): void;
   push(m: ChatMsg): void;
   update(id: string, fn: (m: ChatMsg) => ChatMsg): void;
   drop(id: string): void;
@@ -46,6 +51,8 @@ export const useBuddy = create<BuddyState>()(
       everyday: 'haiku',
       localFallback: true,
       lookups: true,
+      free: true,
+      backups: BACKUPS,
       chat: [],
       readJournal: false,
       busy: false,
@@ -59,7 +66,7 @@ export const useBuddy = create<BuddyState>()(
     {
       name: 'lifeos-buddy-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, chat, readJournal }),
+      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }),
     },
   ),
 );

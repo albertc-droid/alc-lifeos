@@ -172,6 +172,15 @@ export const MAX_LOOKUPS = 2;
 /** Buddy's tools for a chat: the suggestion tools, plus look_up when online lookups are on. */
 export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_TOOLS, LOOK_UP_TOOL] : BUDDY_TOOLS);
 
+/**
+ * The free backup services get a short request (v1.25.0): their per-minute limits are small, and small models do better with
+ * fewer tools. Only the everyday ones; lookups, time blocks, goals and the reading list wait for Claude or the local model.
+ */
+export const LEAN_TOOL_NAMES = ['add_task', 'complete_task', 'move_task', 'set_big_three', 'save_note'];
+export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
+/** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish a task, move a task, set the big three, save a note. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
   const q = (input as { query?: unknown } | null)?.query;
@@ -401,8 +410,12 @@ const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
  * What Buddy knows: a compact plain-text snapshot of LifeOS. `day` is the journal day (until 4am it's still yesterday).
  * Journal entry text is included only when `includeEntries` is on (last 14 days); patterns always are.
  */
-export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today: string; includeEntries: boolean }): string {
+export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today: string; includeEntries: boolean; lean?: boolean }): string {
   const { now, day, today } = opts;
+  // Lean (v1.25.0): a short version for the free backup services, whose per-minute limits are small. Fewer tasks and goals,
+  // no people / money / health / notes / time sections, and never any journal text.
+  const lean = !!opts.lean;
+  const includeEntries = opts.includeEntries && !lean;
   const live = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted);
   const areas = live(d.areas).sort((a, b) => a.order - b.order);
   const tasks = live(d.tasks);
@@ -416,16 +429,16 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''}`);
 
-  const why = telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
+  const why = lean ? [] : telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
 
-  const ps = peopleSummary(d.people ?? [], today);
+  const ps = lean ? [] : peopleSummary(d.people ?? [], today);
   if (ps.length) L.push('', 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
 
-  const ms = d.money ? moneySummary(d.money, today) : [];
+  const ms = d.money && !lean ? moneySummary(d.money, today) : [];
   if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);
 
-  const hs = healthSummary(d.health ?? [], today);
+  const hs = lean ? [] : healthSummary(d.health ?? [], today);
   if (hs.length) L.push('', 'HEALTH (from Apple Health; sleep is saved on the morning they woke up):', ...hs);
 
   L.push('', `LIFE AREAS (now/target out of 10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ') || 'none'}`);
@@ -439,9 +452,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const fmtBig3 = (date: string) => big3(date).map((v, i) => `${i + 1}. ${one(v.title, 100)}${v.kind === 'habit' ? ' (habit)' : ''}${v.done ? ' (done)' : ''}`).join('  ') || 'not set';
   L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
 
-  const bs = d.brain ? brainSummary({ ...d.brain, areas, resurface: d.journal.find((j) => j.date === today)?.resurface }, today) : [];
+  const bs = d.brain && !lean ? brainSummary({ ...d.brain, areas, resurface: d.journal.find((j) => j.date === today)?.resurface }, today) : [];
   if (bs.length) L.push('', 'SECOND BRAIN (their notes and ideas, the inbox still to sort (n:… ids for file_note), and their reading list with highlights):', ...bs.map((l) => (l.startsWith('  ') ? l : `- ${l}`)));
-  if (d.time) L.push('', 'TIME & FOCUS (their day plan as time blocks, phone-calendar events, focus sessions, the week\'s plan; times are 24-hour):', ...timeSummary({ ...d.time, areas }, today, minuteOf(now)).map((l) => `- ${l}`));
+  if (d.time && !lean) L.push('', 'TIME & FOCUS (their day plan as time blocks, phone-calendar events, focus sessions, the week\'s plan; times are 24-hour):', ...timeSummary({ ...d.time, areas }, today, minuteOf(now)).map((l) => `- ${l}`));
 
   const open = tasks.filter((t) => !t.done);
   const taskLine = (t: Task) => {
@@ -453,44 +466,45 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const soon = open.filter((t) => t.due && t.due > today && t.due <= addDays(today, 14)).sort(byDue);
   const later = open.filter((t) => t.due && t.due > addDays(today, 14)).sort(byDue);
   const inbox = open.filter((t) => !t.due).sort((a, b) => a.priority - b.priority || b.createdAt - a.createdAt);
-  L.push('', `TASKS due today or overdue (${dueNow.length}):`, ...(dueNow.slice(0, 25).map(taskLine)), ...(dueNow.length > 25 ? [`- …and ${dueNow.length - 25} more`] : []));
+  const [capDue, capSoon, capInbox] = lean ? [8, 6, 5] : [25, 20, 15];
+  L.push('', `TASKS due today or overdue (${dueNow.length}):`, ...(dueNow.slice(0, capDue).map(taskLine)), ...(dueNow.length > capDue ? [`- …and ${dueNow.length - capDue} more`] : []));
   if (!dueNow.length) L.push('- none');
-  L.push(`TASKS in the next 14 days (${soon.length}):`, ...soon.slice(0, 20).map(taskLine));
+  L.push(`TASKS in the next 14 days (${soon.length}):`, ...soon.slice(0, capSoon).map(taskLine), ...(lean && soon.length > capSoon ? [`- …and ${soon.length - capSoon} more`] : []));
   if (later.length) L.push(`Later: ${later.length} tasks, next ${later.slice(0, 3).map((t) => `"${one(t.title, 60)}" ${t.due}`).join(', ')}`);
-  L.push(`INBOX, no date (${inbox.length}):`, ...inbox.slice(0, 15).map(taskLine), ...(inbox.length > 15 ? [`- …and ${inbox.length - 15} more`] : []));
+  L.push(`INBOX, no date (${inbox.length}):`, ...inbox.slice(0, capInbox).map(taskLine), ...(inbox.length > capInbox ? [`- …and ${inbox.length - capInbox} more`] : []));
   const doneWeek = tasks.filter((t) => t.done && t.doneAt && t.doneAt >= addDays(today, -6));
-  L.push(`Done in the last 7 days: ${doneWeek.length}${doneWeek.length ? ` (${doneWeek.slice(0, 8).map((t) => one(t.title, 60)).join('; ')})` : ''}`);
+  L.push(`Done in the last 7 days: ${doneWeek.length}${doneWeek.length && !lean ? ` (${doneWeek.slice(0, 8).map((t) => one(t.title, 60)).join('; ')})` : ''}`);
 
   const active = goals.filter((g) => g.status === 'active');
   L.push('', `GOALS (${active.length} active):`);
-  for (const g of active.slice(0, 12)) {
-    const steps = g.milestones.map((m) => `${m.done ? '✓' : '☐'} ${one(m.title, 60)}`).join('; ');
+  for (const g of active.slice(0, lean ? 5 : 12)) {
+    const steps = lean ? '' : g.milestones.map((m) => `${m.done ? '✓' : '☐'} ${one(m.title, 60)}`).join('; ');
     const bits = [areaName(g.areaId), g.target ? `target ${g.target}` : '', `${Math.round(goalProgress(g) * 100)}%`].filter(Boolean).join(', ');
-    L.push(`- g:${g.id} ${one(g.title, 100)} (${bits})${g.why ? ` why: ${one(g.why, 140)}` : ''}${steps ? ` steps: ${steps}` : ''}`);
+    L.push(`- g:${g.id} ${one(g.title, 100)} (${bits})${g.why ? ` why: ${one(g.why, lean ? 80 : 140)}` : ''}${steps ? ` steps: ${steps}` : ''}`);
   }
   if (!active.length) L.push('- none');
   const achieved = goals.filter((g) => g.status === 'achieved');
   if (achieved.length) L.push(`Achieved: ${achieved.slice(0, 5).map((g) => one(g.title, 60)).join('; ')}`);
 
   L.push('', `HABITS (${habits.length}):`);
-  for (const h of habits) L.push(`- h:${h.id} ${one(h.name, 60)}: today ${h.log[day] ? 'done' : 'not yet'}, streak ${streak(h.log, day)}, last 30 days ${Math.round(rate(h.log, day) * 100)}%`);
+  for (const h of lean ? habits.slice(0, 10) : habits) L.push(`- h:${h.id} ${one(h.name, 60)}: today ${h.log[day] ? 'done' : 'not yet'}, streak ${streak(h.log, day)}, last 30 days ${Math.round(rate(h.log, day) * 100)}%`);
   if (!habits.length) L.push('- none');
 
   L.push('', 'CHECK-INS, last 7 days (mood 1-5, energy 1-5):');
   let any = false;
-  for (let i = 6; i >= 0; i--) {
+  for (let i = lean ? 2 : 6; i >= 0; i--) {
     const date = addDays(day, -i);
     const j = ci.get(date);
     if (!j || !checkInWritten(j)) continue;
     any = true;
-    const bits = [j.mood ? `mood ${MOODS[j.mood - 1]}` : '', j.energy ? `energy ${ENERGY[j.energy - 1]}` : '', j.win ? `win "${one(j.win)}"` : '', j.grateful ? `grateful "${one(j.grateful)}"` : '', opts.includeEntries && j.notes ? `notes "${one(j.notes, 300)}"` : ''];
+    const bits = [j.mood ? `mood ${MOODS[j.mood - 1]}` : '', j.energy ? `energy ${ENERGY[j.energy - 1]}` : '', j.win ? `win "${one(j.win)}"` : '', j.grateful ? `grateful "${one(j.grateful)}"` : '', includeEntries && j.notes ? `notes "${one(j.notes, 300)}"` : ''];
     L.push(`- ${fmtDay(date)}: ${bits.filter(Boolean).join(', ')}`);
   }
   if (!any) L.push('- none');
 
   const week = weekStart(day);
   const review = live(d.reviews).find((r) => r.week === week) ?? live(d.reviews).find((r) => r.week === addDays(week, -7));
-  if (review && (review.wins || review.friction || review.focus)) {
+  if (!lean && review && (review.wins || review.friction || review.focus)) {
     L.push('', `WEEKLY REVIEW (week of ${review.week}):`);
     if (review.wins) L.push(`- wins: ${one(review.wins, 300)}`);
     if (review.friction) L.push(`- what got in the way: ${one(review.friction, 300)}`);
@@ -498,9 +512,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   }
 
   const friction = frictionInWeek(live(d.friction), week);
-  if (friction.length) L.push('', `FRICTION LOG this week (things that bugged them):`, ...friction.slice(0, 12).map((f) => `- ${fmtDay(f.date)}: ${one(f.text, 120)}${f.areaId ? ` (${areaName(f.areaId) ?? ''})` : ''}`));
+  if (!lean && friction.length) L.push('', `FRICTION LOG this week (things that bugged them):`, ...friction.slice(0, 12).map((f) => `- ${fmtDay(f.date)}: ${one(f.text, 120)}${f.areaId ? ` (${areaName(f.areaId) ?? ''})` : ''}`));
   const sparks = live(d.sparks);
-  if (sparks.length) L.push('', `SPARKS (things that light them up): ${sparks.slice(0, 12).map((s) => one(s.text, 60)).join('; ')}`);
+  if (!lean && sparks.length) L.push('', `SPARKS (things that light them up): ${sparks.slice(0, 12).map((s) => one(s.text, 60)).join('; ')}`);
 
   // Journal patterns: always (no entry text).
   const written = new Set<string>([...entries.filter((e) => !isEmptyEntry(e)).map((e) => e.date), ...journal.filter(checkInWritten).map((j) => j.date)]);
@@ -510,6 +524,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   L.push('', 'JOURNAL PATTERNS (no entry text):');
   L.push(`- writing streak ${journalStreak(written, day)} days; this week ${wi.written.filter(Boolean).length} of 7 days written, ${wi.entries} entries, ${wi.words} words`);
   L.push(`- moods this week: ${wi.days.map((x, k) => `${fmtDay(x).slice(0, 3)} ${wi.moods[k] ? MOODS[wi.moods[k]! - 1] : '-'}`).join(', ')}`);
+  if (lean) return L.join('\n');
   if (wi.feelings.length) L.push(`- feelings this week: ${wi.feelings.map(([f, n]) => `${f} ${n}`).join(', ')}`);
   if (wi.focus.length) L.push(`- morning focus this week: ${wi.focus.map(([a, n]) => `${areaName(a) ?? a} ${n}`).join(', ')}`);
   if (wi.sleep.some(Boolean)) L.push(`- sleep this week: ${wi.days.map((x, k) => `${fmtDay(x).slice(0, 3)} ${wi.sleep[k] ? SLEEP[wi.sleep[k]! - 1] : '-'}`).join(', ')}`);
@@ -517,7 +532,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
     L.push(`- last 30 days (${pat.moodDays} days with a mood): lifts ${pat.lifts.map((p) => `${label(p)} +${p.delta} over ${p.days} days`).join('; ') || 'none yet'}; drags ${pat.drags.map((p) => `${label(p)} ${p.delta} over ${p.days} days`).join('; ') || 'none yet'}`);
   } else L.push(`- last 30 days: not enough rated days for patterns yet (${pat.moodDays} with a mood)`);
 
-  if (opts.includeEntries) {
+  if (includeEntries) {
     const recent = entries.filter((e) => !isEmptyEntry(e) && e.date >= addDays(day, -13) && e.date <= day)
       .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
     L.push('', `JOURNAL ENTRIES, last 14 days (they switched on journal reading for this chat; ${recent.length} entries):`);

@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.25.0 (2026-12-07)
+- **Free backup brains for Buddy.** When Claude can't answer (out of credit, busy, the server hiccups) and your local model isn't there either, Buddy now asks free AI services instead: **Groq, then Cloudflare, then OpenRouter**. A small note under the reply says who answered, e.g. "Claude is out of credit, so Groq (a free backup) answered."
+- **Claude first, then your local model, then the free ones.** If you chose Claude and also set up a local model, the local model now covers for Claude too. If you chose the local model and switched off "When it doesn't answer, use Claude", nothing leaves your computer, backups included.
+- **Short and private by design.** Backups get a short summary of your tasks, goals and habits and the few most recent messages, never your journal text (even with "Let Buddy read my journal" on), and only the everyday suggestions (add, finish or move a task, big three, save a note). Free services may keep what they receive, so each one has its own switch in **Settings → Buddy → Free backups**, with a **Check what's set up** button.
+- **Needs keys on your server** (Supabase → Edge Functions → Secrets); a service without a key is simply skipped. Nothing changes until you add one.
+
 ## 1.24.3 (2026-12-03)
 - **Neater Hub grid:** tiles side by side are now the same height, so there's no odd gap under the shorter one (Reading now matches Notes with its **Jot** button). Rows can still be different heights. Buttons sit at the bottom of their tile, and the last tile no longer stretches across the whole row.
 
