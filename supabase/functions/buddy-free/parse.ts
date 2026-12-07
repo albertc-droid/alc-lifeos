@@ -59,8 +59,8 @@ export function chatBody(model: string, body: Pick<FreeBody, 'system' | 'message
     messages: [{ role: 'system', content: body.system }, ...body.messages],
     ...(body.tools.length
       ? {
+        // No tool_choice: "auto" is the default whenever tools are sent, and a field a service doesn't know would fail every call.
         tools: body.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } })),
-        tool_choice: 'auto',
       }
       : {}),
   };

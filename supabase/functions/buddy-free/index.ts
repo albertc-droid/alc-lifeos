@@ -89,49 +89,53 @@ async function ask(p: Provider, body: Pick<FreeBody, 'system' | 'messages' | 'to
   if (!list.length) { tried.push(`${p}: no model to try`); return { ok: false, kind: 'error', detail: 'no model to try' }; }
   const allowed = new Set(body.tools.map((t) => t.name));
   let worst: Attempt = { ok: false, kind: 'error', detail: 'no answer' };
-  for (const model of list) {
-    if (Date.now() > deadline) break;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), Math.min(CALL_MS, Math.max(1000, deadline - Date.now())));
-    let res: Response;
-    try {
-      res = await fetch(svc.url, {
-        method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${svc.key}` },
-        body: JSON.stringify(chatBody(model, body, maxTokens)), signal: ctrl.signal,
-      });
-    } catch (e) {
-      tried.push(`${p} ${model}: ${(e as Error)?.name === 'AbortError' ? 'too slow' : 'not reachable'}`);
-      worst = { ok: false, kind: 'error', detail: 'did not answer' };
-      continue;
-    } finally {
-      clearTimeout(timer);
+  models: for (const model of list) {
+    let tools = body.tools;
+    // Two passes at most: a model that refuses tools is asked again without them (Buddy then just talks).
+    for (let pass = 0; pass < 2; pass++) {
+      if (Date.now() > deadline) break models;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.min(CALL_MS, Math.max(1000, deadline - Date.now())));
+      let res: Response;
+      try {
+        res = await fetch(svc.url, {
+          method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${svc.key}` },
+          body: JSON.stringify(chatBody(model, { ...body, tools }, maxTokens)), signal: ctrl.signal,
+        });
+      } catch (e) {
+        tried.push(`${p} ${model}: ${(e as Error)?.name === 'AbortError' ? 'too slow' : 'not reachable'}`);
+        worst = { ok: false, kind: 'error', detail: 'did not answer' };
+        continue models;
+      } finally {
+        clearTimeout(timer);
+      }
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const out = readChat(json, allowed);
+        if (out.text || out.actions.length) return { ok: true, ...out, model };
+        tried.push(`${p} ${model}: empty answer`);
+        continue models;
+      }
+      const text = (await res.text().catch(() => '')).slice(0, 2000);
+      const msg = errorMessage(text);
+      const kind = classify(res.status, text);
+      tried.push(`${p} ${model}: ${res.status} ${msg.slice(0, 120)}`);
+      console.warn('buddy-free:', p, model, res.status, msg.slice(0, 160));
+      if (kind === 'bad_key') return { ok: false, kind, detail: msg || 'the key was not accepted' };
+      if (kind === 'next' && res.status === 400 && tools.length && /tool|function/i.test(msg)) { tools = []; continue; }
+      if (kind === 'limited') {
+        worst = { ok: false, kind, detail: msg || 'free quota used up' };
+        // Groq's limits are per model: another model may still have room. The others share one allowance per day,
+        // except when OpenRouter says a single model is busy upstream.
+        const shared = p === 'cloudflare' || (p === 'openrouter' && /per.?day|daily/i.test(msg));
+        if (shared) return worst;
+      } else if (kind === 'too_big') {
+        if (worst.ok === false && worst.kind !== 'limited') worst = { ok: false, kind, detail: msg || 'the request is too big for this model' };
+      } else if (worst.ok === false && worst.kind === 'error') {
+        worst = { ok: false, kind: 'error', detail: msg || `error ${res.status}` };
+      }
+      continue models;
     }
-    if (res.ok) {
-      const json = await res.json().catch(() => null);
-      const out = readChat(json, allowed);
-      if (out.text || out.actions.length) return { ok: true, ...out, model };
-      tried.push(`${p} ${model}: empty answer`);
-      continue;
-    }
-    const text = (await res.text().catch(() => '')).slice(0, 2000);
-    const msg = errorMessage(text);
-    const kind = classify(res.status, text);
-    tried.push(`${p} ${model}: ${res.status} ${msg.slice(0, 120)}`);
-    console.warn('buddy-free:', p, model, res.status, msg.slice(0, 160));
-    if (kind === 'bad_key') return { ok: false, kind, detail: msg || 'the key was not accepted' };
-    if (kind === 'limited') {
-      worst = { ok: false, kind, detail: msg || 'free quota used up' };
-      // Groq's limits are per model: another model may still have room. The others share one allowance per day,
-      // except when OpenRouter says a single model is busy upstream.
-      const shared = p === 'cloudflare' || (p === 'openrouter' && /per.?day|daily/i.test(msg));
-      if (shared) return worst;
-      continue;
-    }
-    if (kind === 'too_big') {
-      if (worst.ok === false && worst.kind !== 'limited') worst = { ok: false, kind, detail: msg || 'the request is too big for this model' };
-      continue;
-    }
-    if (worst.ok === false && worst.kind === 'error') worst = { ok: false, kind: 'error', detail: msg || `error ${res.status}` };
   }
   return worst;
 }

@@ -164,7 +164,7 @@ test('buddy-free: the OpenAI-shaped request', () => {
   assert.equal(body.max_tokens, 900);
   assert.deepEqual(body.messages, [{ role: 'system', content: 'You are Buddy.' }, { role: 'user', content: 'Hi' }]);
   assert.deepEqual(body.tools, [{ type: 'function', function: { name: 'add_task', description: 'Add', parameters: { type: 'object' } } }]);
-  assert.equal(body.tool_choice, 'auto');
+  assert.equal('tool_choice' in body, false, 'no tool_choice: auto is the default and an unknown field could fail every call');
   assert.equal('tools' in chatBody('m1', { ...b, tools: [] }), false);
 });
 
@@ -361,6 +361,14 @@ test('buddy-free function: only the services the app names are asked, and one wi
   setKeys({ GROQ_API_KEY: 'gk' });
   r = await post({ ...ok, providers: ['openrouter'] });
   assert.equal(r.json.error, 'no_key');
+});
+
+test('buddy-free function: a model that refuses tools is asked again without them and just talks', async () => {
+  setKeys(ALL);
+  script = (c) => ((c.body?.tools as unknown[] | undefined)?.length ? err(400, 'This model does not support tools / function calling') : chatReply('Plain answer, no tools'));
+  const r = await post(ok);
+  assert.deepEqual({ provider: r.json.provider, model: r.json.model, text: r.json.text }, { provider: 'groq', model: 'g1', text: 'Plain answer, no tools' });
+  assert.deepEqual(calls.map((c) => ((c.body?.tools as unknown[] | undefined)?.length ?? 0)), [1, 0]);
 });
 
 test('buddy-free function: a made-up tool call is dropped, an empty answer moves on', async () => {
