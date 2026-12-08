@@ -11,17 +11,36 @@ import {
 // ---------- the order of brains ----------
 const base = { provider: 'claude' as const, hasLocal: false, localFallback: true, free: true, backups: BACKUPS };
 
-test('brain order: Claude, then the local model if there is one, then the free backups', () => {
+test('brain order, Claude first: Claude, then the local model if there is one, then the free backups', () => {
   assert.deepEqual(brainOrder(base), ['claude', 'free']);
   assert.deepEqual(brainOrder({ ...base, hasLocal: true }), ['claude', 'local', 'free']);
   assert.deepEqual(brainOrder({ ...base, free: false }), ['claude']);
   assert.deepEqual(brainOrder({ ...base, backups: [] }), ['claude']);
 });
 
-test('brain order: a chosen local model goes first, and with the fallback switch off nothing leaves the computer', () => {
-  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true }), ['local', 'claude', 'free']);
+test('brain order, free first (the default): local model, then the free services, Claude is the last resort', () => {
+  const auto = { ...base, provider: 'auto' as const };
+  assert.deepEqual(brainOrder(auto), ['free', 'claude']);
+  assert.deepEqual(brainOrder({ ...auto, hasLocal: true }), ['local', 'free', 'claude']);
+  assert.deepEqual(brainOrder({ ...auto, hasLocal: true, free: false }), ['local', 'claude']);
+  assert.deepEqual(brainOrder({ ...auto, backups: [] }), ['claude']);
+});
+
+test('brain order: a chosen local model goes first, then the free services, then Claude; the fallback switch off keeps everything on the computer', () => {
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true }), ['local', 'free', 'claude']);
   assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, free: false }), ['local', 'claude']);
   assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, localFallback: false }), ['local']);
+});
+
+test('brain order: heavy jobs never use the free services, and neither does a chat with the journal on (unless Claude is first anyway)', () => {
+  for (const provider of ['auto', 'claude', 'local'] as const) {
+    assert.ok(!brainOrder({ ...base, provider, hasLocal: true, deep: true }).includes('free'), `${provider} + deep`);
+  }
+  assert.deepEqual(brainOrder({ ...base, provider: 'auto', hasLocal: true, deep: true }), ['local', 'claude']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'auto', journal: true }), ['claude']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'auto', hasLocal: true, journal: true }), ['local', 'claude']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, journal: true }), ['local', 'claude']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'claude', journal: true }), ['claude', 'free'], 'Claude first keeps the backup, which says it left the journal out');
 });
 
 test('reply note: says who couldn’t answer and who did', () => {
@@ -36,6 +55,16 @@ test('reply note: says who couldn’t answer and who did', () => {
   assert.equal(replyNote('openrouter', { claude: 'other', local: 'down' }), 'Claude and your local model didn’t answer, so OpenRouter (a free backup) answered.');
   assert.equal(replyNote('groq', { claude: 'no_credit', local: 'error' }), 'Claude is out of credit and your local model had a problem, so Groq (a free backup) answered.');
   assert.equal(replyNote('groq', { local: 'down', claude: 'other' }), 'Claude and your local model didn’t answer, so Groq (a free backup) answered.');
+  // free first (2026-12-08): the local model, then an earlier free service, then Claude as the last resort
+  assert.equal(replyNote('groq', { local: 'down' }), 'Your local model didn’t answer, so Groq (a free backup) answered.');
+  assert.equal(replyNote('cloudflare', { passed: ['groq'] }), 'Groq didn’t answer, so Cloudflare (a free backup) answered.');
+  assert.equal(replyNote('openrouter', { passed: ['groq', 'cloudflare'] }), 'Groq and Cloudflare didn’t answer, so OpenRouter (a free backup) answered.');
+  assert.equal(replyNote('cloudflare', { local: 'down', passed: ['groq'] }), 'Your local model and Groq didn’t answer, so Cloudflare (a free backup) answered.');
+  assert.equal(replyNote('claude', { free: 'used_up' }), 'The free backups are used up for now, so Claude answered.');
+  assert.equal(replyNote('claude', { free: 'silent' }), 'The free backups didn’t answer, so Claude answered.');
+  assert.equal(replyNote('claude', { local: 'down', free: 'silent' }), 'Your local model and the free backups didn’t answer, so Claude answered.');
+  assert.equal(replyNote('claude', { local: 'down', free: 'used_up' }), 'Your local model didn’t answer and the free backups are used up for now, so Claude answered.');
+  assert.equal(replyNote('claude', { passed: [] }), undefined);
   assert.equal(claudeFailure('no_credit'), 'no_credit');
   assert.equal(claudeFailure('busy'), 'busy');
   assert.equal(claudeFailure('offline'), 'other');

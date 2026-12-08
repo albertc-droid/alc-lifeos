@@ -4,11 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.25.0 (2026-12-07)
-- **Free backup brains for Buddy.** When Claude can't answer (out of credit, busy, the server hiccups) and your local model isn't there either, Buddy now asks free AI services instead: **Groq, then Cloudflare, then OpenRouter**. A small note under the reply says who answered, e.g. "Claude is out of credit, so Groq (a free backup) answered."
-- **Claude first, then your local model, then the free ones.** If you chose Claude and also set up a local model, the local model now covers for Claude too. If you chose the local model and switched off "When it doesn't answer, use Claude", nothing leaves your computer, backups included.
-- **Short and private by design.** Backups get a short summary of your tasks, goals and habits and the few most recent messages, never your journal text (even with "Let Buddy read my journal" on), and only the everyday suggestions (add, finish or move a task, big three, save a note). Free services may keep what they receive, so each one has its own switch in **Settings → Buddy → Free backups**, with a **Check what's set up** button.
-- **Needs keys on your server** (Supabase → Edge Functions → Secrets); a service without a key is simply skipped. Nothing changes until you add one.
+## 1.25.0 (2026-12-08)
+- **Free AI first, Claude last.** Buddy now asks your local model first (if you've set one up and it's on), then **Groq, Cloudflare and OpenRouter**, and uses Claude only when none of them can answer. That keeps Claude's bill down. When the answer didn't come from the first choice, a small note under the reply says who answered, e.g. "Groq didn't answer, so Cloudflare (a free backup) answered."
+- **Settings → Buddy → Buddy's AI** has three choices: **Free first** (the new default), **Claude first** (Claude, then your local model, then the free ones) and **Local model**. Anyone who had Claude selected moves to Free first once.
+- **Some things still go to Claude** (or to your local model if it's on): planning your day or week, the Why interview, the weekly coach, and any chat with "Let Buddy read my journal" switched on. Free services never see journal text.
+- **Short and private by design.** The free services get a short summary of your tasks, goals and habits and the few most recent messages, and only the everyday suggestions (add, finish or move a task, big three, save a note), so they can't look things up online. Free services may keep what they receive, so each one has its own switch in **Settings → Buddy → Free services**, with a **Check what's set up** button.
+- **Keys live on your server** (Supabase → Edge Functions → Secrets); a service without a key is simply skipped. Groq uses `gpt-oss-20b`.
 
 ## 1.24.3 (2026-12-03)
 - **Neater Hub grid:** tiles side by side are now the same height, so there's no odd gap under the shorter one (Reading now matches Notes with its **Jot** button). Rows can still be different heights. Buttons sit at the bottom of their tile, and the last tile no longer stretches across the whole row.

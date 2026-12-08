@@ -1,7 +1,7 @@
-// One door to the AI, for Buddy and the weekly coach: Claude through the Supabase Edge Function "buddy"
-// (the Anthropic key stays on the server), a local model (Ollama, LM Studio) called straight from this device, and, since
-// v1.25.0, free backups (Groq, Cloudflare Workers AI, OpenRouter) through the Edge Function "buddy-free" when the first
-// choices can't answer. The order is in fallback.ts.
+// One door to the AI, for Buddy and the weekly coach: a local model (Ollama, LM Studio) called straight from this device,
+// free services (Groq, Cloudflare Workers AI, OpenRouter) through the Edge Function "buddy-free" (v1.25.0), and Claude
+// through the Edge Function "buddy" (the Anthropic key stays on the server). By default the local model goes first, then the
+// free services, and Claude is the last resort; the order is in fallback.ts.
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { leanTools, localErrorText, needsHttps, openAiTools, parseOpenAiReply, type ApiMessage, type LookupSource, type RawCall, type ToolDef } from './buddy';
 import { useBuddy } from './buddyStore';
@@ -16,7 +16,11 @@ export { needsHttps };
  * `lean`: a shorter system prompt for the free backups, whose per-minute limits are small (and which only get the everyday
  * tools). Callers whose prompt is already short leave it out and the backups get `system` as it is.
  */
-export interface AiRequest { system: string; messages: ApiMessage[]; tools?: ToolDef[]; effort?: 'low' | 'medium' | 'high'; brain?: 'everyday' | 'deep'; lean?: () => string }
+export interface AiRequest {
+  system: string; messages: ApiMessage[]; tools?: ToolDef[]; effort?: 'low' | 'medium' | 'high'; brain?: 'everyday' | 'deep'; lean?: () => string;
+  /** The chat has "Let Buddy read my journal" on: the free brains can't see journal text, so they don't go first. */
+  journal?: boolean;
+}
 /**
  * `via`: who answered. `failed`: why the brains tried before it didn't (Claude out of credit, the local model asleep, …),
  * for the note under the reply. `model`: the backup's model, when a backup answered.
@@ -26,12 +30,18 @@ export interface AiReply { text: string; calls: RawCall[]; refused?: boolean; vi
 export async function askAI(req: AiRequest): Promise<AiReply> {
   const b = useBuddy.getState();
   const order = brainOrder({
-    provider: b.provider, hasLocal: !!b.localModel.trim(), localFallback: b.localFallback !== false,
-    free: b.free !== false, backups: Array.isArray(b.backups) ? b.backups : BACKUPS,
+    provider: b.provider ?? 'auto', hasLocal: !!b.localModel.trim(), localFallback: b.localFallback !== false,
+    free: b.free !== false, backups: Array.isArray(b.backups) ? b.backups : BACKUPS, deep: req.brain === 'deep', journal: !!req.journal,
   });
   const failed: Failed = {};
-  const withFailed = <T extends AiReply>(r: T): T => (failed.claude || failed.local ? { ...r, failed } : r);
-  let first: Error | null = null; // what to show if nobody answers: the first choice's own problem, which is the one to fix
+  const withFailed = <T extends AiReply>(r: T): T => {
+    const f: Failed = { ...failed, ...(r.failed ?? {}) };
+    return Object.keys(f).length ? { ...r, failed: f } : r;
+  };
+  // What to show if nobody answers: the problem to fix, which is the main brain's own (Claude's, or the local model's when
+  // that was the choice). The free backups' trouble is added when it's something to know ("used up").
+  let claudeErr: Error | null = null;
+  let localErr: Error | null = null;
   let freeProblem: FreeError | null = null;
   for (let i = 0; i < order.length; i++) {
     const step = order[i];
@@ -40,9 +50,9 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
       if (step === 'local') {
         // A quick knock first when something else can answer instead (PC asleep, phone off Tailscale): don't wait for it.
         // A local model that is the only choice is asked straight away, so its own error shows.
-        if ((i > 0 || i < order.length - 1) && !(await localReachable(b.localUrl))) {
+        if (order.length > 1 && !(await localReachable(b.localUrl))) {
           failed.local = 'down';
-          first ??= new LocalError(unreachable(base(b.localUrl || LOCAL_DEFAULT_URL)));
+          localErr ??= new LocalError(unreachable(base(b.localUrl || LOCAL_DEFAULT_URL)));
           continue;
         }
         return withFailed({ ...(await askLocal(req)), via: 'local' });
@@ -50,24 +60,27 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
       return withFailed(await askFree(req));
     } catch (e) {
       if (step === 'claude') {
-        // Not signed in: the backups need the same sign-in, so nothing else can help. Anything else (out of credit, busy,
+        // Not signed in: the free backups need the same sign-in, so nothing else can help. Anything else (out of credit, busy,
         // key trouble, server down) is worth trying the next brain for.
         if (!(e instanceof ClaudeError) || !e.retry) throw e;
         failed.claude = claudeFailure(e.code);
-        first ??= e;
+        claudeErr ??= e;
       } else if (step === 'local') {
         // v1.24.0: the local model answered with an error: the next brain may. If none can, show the local model's own problem.
         if (!(e instanceof LocalError)) throw e;
         failed.local = 'error';
-        first ??= e;
-      } else if (e instanceof FreeError) freeProblem = e;
-      else throw e;
+        localErr ??= e;
+      } else if (e instanceof FreeError) {
+        freeProblem = e;
+        // Only say so under a later reply when it's something to know: used up or silent, not "no key yet" or being offline.
+        if (e.code === 'used_up') failed.free = 'used_up';
+        else if (worthMentioning(e.code)) failed.free = 'silent';
+      } else throw e;
     }
   }
-  // Nobody answered. Show the first choice's own problem (the one to fix); if the free backups were asked and said they're
-  // used up or silent, add that. A missing key or being offline isn't worth a second line.
-  const err = first ?? freeProblem ?? new Error('Buddy has no AI to ask. Check Settings → Buddy.');
-  if (first && freeProblem && worthMentioning(freeProblem.code)) {
+  const own = b.provider === 'local' ? (localErr ?? claudeErr) : (claudeErr ?? localErr);
+  const err = own ?? freeProblem ?? new Error('Buddy has no AI to ask. Check Settings → Buddy.');
+  if (own && freeProblem && worthMentioning(freeProblem.code)) {
     throw new Error(`${err.message} The free backups couldn’t answer either (${freeProblem.code === 'used_up' ? 'their free allowance is used up for now' : 'none of them answered just now'}).`);
   }
   throw err;
@@ -97,7 +110,7 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw claudeError('Sign in under Settings → Sync first, so Buddy can reach your server.', 'signed_out', false);
   const model = req.brain === 'deep' ? 'sonnet' : (useBuddy.getState().everyday ?? 'haiku');
-  const { brain: _brain, lean: _lean, ...rest } = req;
+  const { brain: _brain, lean: _lean, journal: _journal, ...rest } = req;
   const { data, error } = await supabase.functions.invoke('buddy', { body: { ...rest, model } });
   if (error) {
     if (error instanceof FunctionsHttpError) {
@@ -140,9 +153,12 @@ async function askFree(req: AiRequest): Promise<AiReply> {
   const body = { system: req.lean ? req.lean() : req.system, messages: trimForFree(req.messages), tools, providers: enabledBackups() };
   const { data, error } = await supabase.functions.invoke('buddy-free', { body });
   if (error) return freeFailure(error);
-  const d = (data ?? {}) as { text?: string; actions?: RawCall[]; provider?: string; model?: string };
+  const d = (data ?? {}) as { text?: string; actions?: RawCall[]; provider?: string; model?: string; tried?: unknown };
   const via = BACKUPS.find((p) => p === d.provider) ?? enabledBackups()[0] ?? 'groq';
-  return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], via, model: d.model };
+  // `tried` lists what went wrong before the answer ("groq openai/gpt-oss-20b: 429 …"): services with a key that couldn't help.
+  const tried = Array.isArray(d.tried) ? d.tried.filter((x): x is string => typeof x === 'string') : [];
+  const passed = BACKUPS.filter((p) => p !== via && tried.some((t) => t.startsWith(`${p} `) || t.startsWith(`${p}:`)));
+  return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], via, model: d.model, ...(passed.length ? { failed: { passed } } : {}) };
 }
 
 /** Settings → Buddy → Free backups → Check: which services have a key on the server and answer right now. */

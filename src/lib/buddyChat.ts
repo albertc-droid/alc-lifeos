@@ -84,7 +84,7 @@ async function runBuddy(day: string): Promise<void> {
     let reply: AiReply;
     for (;;) {
       const canLook = online && lookups.length < MAX_LOOKUPS;
-      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain, lean: () => buddyLeanSystem(day) });
+      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
       const asks = canLook
         ? reply.calls.filter((c) => c.name === 'look_up').map((c) => lookupQuery(c.input)).filter((q): q is string => !!q)
         : [];

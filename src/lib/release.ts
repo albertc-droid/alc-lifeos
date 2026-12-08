@@ -2,5 +2,5 @@
 // (tests fail if `version` doesn't match app.json). Plain words, under ~70 characters.
 export const RELEASE = {
   version: '1.25.0',
-  note: 'Free backup brains step in when Claude can’t answer.',
+  note: 'Buddy now asks free AI first and Claude last.',
 };

@@ -1,11 +1,15 @@
-// Who answers Buddy, in what order, and what to tell the user when a backup did (v1.25.0). Pure, so tests/freebrain.test.ts
-// can check it; the calls themselves are in ai.ts.
+// Who answers Buddy, in what order, and what to tell the user when a later brain did (v1.25.0, reordered 2026-12-08). Pure, so
+// tests/freebrain.test.ts can check it; the calls themselves are in ai.ts.
 //
-// The order, by the user's choice in Settings → Buddy:
-//   Claude chosen:        Claude → the local model (if one is set up) → the free backups
-//   Local model chosen:   the local model → Claude → the free backups   (only while "When it doesn't answer, use Claude" is on;
-//                         off means "stay on my computer", so nothing leaves it: no Claude and no free backup either)
+// The order, by the user's choice in Settings → Buddy → "Buddy's AI":
+//   Free first (the default):  the local model (if one is set up) → Groq → Cloudflare → OpenRouter → Claude, last resort
+//   Claude first:              Claude → the local model (if one is set up) → the free backups
+//   Local model:               the local model → the free backups → Claude   (only while "When it doesn't answer, use Claude"
+//                              is on; off means "stay on my computer", so nothing leaves it: no free backup and no Claude)
 // The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
+// Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
+// and their answers matter. And with "Let Buddy read my journal" on, a free brain doesn't go first either (it can't see
+// journal text), so the local model or Claude answers instead.
 import type { ApiMessage } from './buddy';
 
 export type Backup = 'groq' | 'cloudflare' | 'openrouter';
@@ -13,32 +17,46 @@ export const BACKUPS: Backup[] = ['groq', 'cloudflare', 'openrouter'];
 export const BACKUP_NAMES: Record<Backup, string> = { groq: 'Groq', cloudflare: 'Cloudflare', openrouter: 'OpenRouter' };
 export type Brain = 'claude' | 'local' | Backup;
 export type Step = 'claude' | 'local' | 'free';
+export type Mode = 'auto' | 'claude' | 'local';
 
-export function brainOrder(o: { provider: 'claude' | 'local'; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[] }): Step[] {
-  const free: Step[] = o.free && o.backups.length ? ['free'] : [];
-  if (o.provider === 'local') return o.localFallback ? ['local', 'claude', ...free] : ['local'];
-  return ['claude', ...(o.hasLocal ? (['local'] as Step[]) : []), ...free];
+export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[]; deep?: boolean; journal?: boolean }): Step[] {
+  const allowed = o.free && o.backups.length > 0 && !o.deep;
+  const local: Step[] = o.hasLocal ? ['local'] : [];
+  if (o.provider === 'claude') return ['claude', ...local, ...(allowed ? (['free'] as Step[]) : [])];
+  // Free first: with the journal on, the free brains would have to leave it out, so they sit this one out.
+  const free: Step[] = allowed && !o.journal ? ['free'] : [];
+  if (o.provider === 'local') return o.localFallback ? ['local', ...free, 'claude'] : ['local'];
+  return [...local, ...free, 'claude'];
 }
 
-/** Why a brain before the one that answered didn't. */
-export interface Failed { claude?: 'no_credit' | 'busy' | 'other'; local?: 'down' | 'error' }
+/**
+ * Why the brains tried before the one that answered didn't. `free`: the free backups as a group were asked and couldn't (used
+ * up / silent) before Claude answered. `passed`: backups asked earlier in the list than the one that answered.
+ */
+export interface Failed { claude?: 'no_credit' | 'busy' | 'other'; local?: 'down' | 'error'; free?: 'used_up' | 'silent'; passed?: Backup[] }
 
-/** The faint note under a reply that a fallback answered (never sent to the model). Undefined when the first choice answered. */
+const DIDNT = 'didn’t answer';
+const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** "Claude is out of credit and your local model had a problem" / "Claude and your local model didn’t answer". */
+function whoFailed(f: Failed): string {
+  const list: { who: string; says: string }[] = [];
+  if (f.claude) list.push({ who: 'Claude', says: f.claude === 'no_credit' ? 'is out of credit' : f.claude === 'busy' ? 'was busy' : DIDNT });
+  if (f.local) list.push({ who: 'your local model', says: f.local === 'error' ? 'had a problem' : DIDNT });
+  for (const p of f.passed ?? []) list.push({ who: BACKUP_NAMES[p], says: DIDNT });
+  if (f.free) list.push({ who: 'the free backups', says: f.free === 'used_up' ? 'are used up for now' : DIDNT });
+  const text = list.every((x) => x.says === DIDNT) ? `${joinAnd(list.map((x) => x.who))} ${DIDNT}` : joinAnd(list.map((x) => `${x.who} ${x.says}`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The faint note under a reply that a later brain answered (never sent to the model). Undefined when the first choice answered. */
 export function replyNote(via: Brain | undefined, failed: Failed | undefined): string | undefined {
-  if (!via || !failed || (!failed.claude && !failed.local)) return undefined;
-  if (via === 'claude') return failed.local === 'error' ? 'Your local model had a problem, so Claude answered.' : 'Your local model didn’t answer, so Claude did.';
-  if (via === 'local') return failed.claude ? `${claudeWhy(failed.claude)}, so your local model answered.` : undefined;
-  let who: string;
-  if (failed.claude && failed.local) {
-    who = failed.claude === 'other' && failed.local === 'down'
-      ? 'Claude and your local model didn’t answer'
-      : `${claudeWhy(failed.claude)} and your local model ${failed.local === 'error' ? 'had a problem' : 'didn’t answer'}`;
-  } else if (failed.claude) who = claudeWhy(failed.claude);
-  else who = `Your local model ${failed.local === 'error' ? 'had a problem' : 'didn’t answer'}`;
+  if (!via || !failed || (!failed.claude && !failed.local && !failed.free && !failed.passed?.length)) return undefined;
+  const who = whoFailed(failed);
+  if (via === 'claude') return who === 'Your local model didn’t answer' ? `${who}, so Claude did.` : `${who}, so Claude answered.`;
+  if (via === 'local') return `${who}, so your local model answered.`;
   return `${who}, so ${BACKUP_NAMES[via]} (a free backup) answered.`;
 }
-
-const claudeWhy = (w: NonNullable<Failed['claude']>) => (w === 'no_credit' ? 'Claude is out of credit' : w === 'busy' ? 'Claude was busy' : 'Claude didn’t answer');
 
 /** The server's error code from the "buddy" function → why Claude didn't answer. */
 export const claudeFailure = (code: string | undefined): NonNullable<Failed['claude']> => (code === 'no_credit' ? 'no_credit' : code === 'busy' ? 'busy' : 'other');

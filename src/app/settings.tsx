@@ -423,11 +423,13 @@ const BACKUP_NOTES: Record<Backup, string> = {
 };
 
 /**
- * Free backups (v1.25.0): when Claude and the local model can't answer, Buddy asks the free services on the server (the
- * "buddy-free" function). This device chooses whether, and which; the keys live on the server.
+ * Free services (v1.25.0): Groq, Cloudflare Workers AI and OpenRouter, asked through the server's "buddy-free" function.
+ * By default they answer before Claude (2026-12-08); in "Claude first" only when Claude can't. This device chooses whether,
+ * and which; the keys live on the server.
  */
 function FreeBackups() {
   const t = useTheme();
+  const claudeFirst = useBuddy((s) => s.provider === 'claude');
   const on = useBuddy((s) => s.free !== false);
   const backups = useBuddy((s) => (Array.isArray(s.backups) ? s.backups : BACKUPS));
   const set = useBuddy((s) => s.set);
@@ -442,13 +444,15 @@ function FreeBackups() {
   return (
     <View style={{ gap: 6 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Muted>Free backups</Muted>
+        <Muted>Free services</Muted>
         <Switch value={on} onValueChange={(v) => set({ free: v })} accessibilityLabel="Free backups" />
       </Row>
       <Muted style={{ fontSize: 13 }}>
         {on
-          ? 'If Claude and your local model can’t answer, Buddy asks free AI services instead: Groq, then Cloudflare, then OpenRouter. Their answers are shorter and simpler. They get your question, your last few messages and a short summary of your tasks, goals and habits. Never your journal text. Free services may keep what they receive.'
-          : 'Off: if Claude and your local model can’t answer, Buddy says so.'}
+          ? `${claudeFirst
+            ? 'If Claude and your local model can’t answer, Buddy asks free AI services instead: Groq, then Cloudflare, then OpenRouter.'
+            : 'Buddy asks these before Claude: Groq, then Cloudflare, then OpenRouter. Claude is the last resort.'} Their answers are shorter and simpler, and they only do the everyday jobs: planning, the Why interview and the weekly coach skip them. They get your question, your last few messages and a short summary of your tasks, goals and habits. Never your journal text${claudeFirst ? '' : ', so a chat with your journal switched on skips them'}. Free services may keep what they receive.`
+          : claudeFirst ? 'Off: if Claude and your local model can’t answer, Buddy says so.' : 'Off: Buddy asks your local model, then Claude.'}
       </Muted>
       {on ? (
         <>
@@ -502,7 +506,14 @@ function BuddySettings() {
   return (
     <Section label="Buddy" gap={10} hint="Which AI Buddy (and the weekly coach) use on this device.">
       <Segmented<Provider> label="Buddy's AI" value={provider} onChange={(v) => set({ provider: v })}
-        options={[{ value: 'claude', label: 'Claude' }, { value: 'local', label: 'Local model' }]} />
+        options={[{ value: 'auto', label: 'Free first' }, { value: 'claude', label: 'Claude first' }, { value: 'local', label: 'Local model' }]} />
+      <Muted>
+        {provider === 'auto'
+          ? 'Order: your local model (if you set one up below), then Groq, Cloudflare and OpenRouter, and Claude only as the last resort. Keeps Claude’s cost down.'
+          : provider === 'claude'
+            ? 'Order: Claude, then your local model (if set up), then the free services.'
+            : 'Order: your local model, then the free services, then Claude (if you leave “When it doesn’t answer, use Claude” on).'}
+      </Muted>
       <BriefingSwitch />
       <LookupsSwitch />
       {provider === 'claude' ? (
@@ -510,9 +521,10 @@ function BuddySettings() {
           <Muted>Claude, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in.</Muted>
           <ClaudeModel />
         </>
-      ) : (
+      ) : null}
+      {provider !== 'claude' ? (
         <>
-          <Muted>A model on your computer (LM Studio or Ollama). Free and private: your words go only to your own computer. On this computer use its localhost address. On a phone, use the computer’s Tailscale https address (Tailscale switched on, on both).</Muted>
+          <Muted>{provider === 'auto' ? 'Optional: ' : ''}A model on your computer (LM Studio or Ollama). Free and private: your words go only to your own computer. On this computer use its localhost address. On a phone, use the computer’s Tailscale https address (Tailscale switched on, on both).{provider === 'auto' ? ' Leave the model empty to skip it.' : ''}</Muted>
           <Field label="Server address" value={localUrl} onChangeText={(v) => set({ localUrl: v })} autoCapitalize="none" autoCorrect={false}
             placeholder={LOCAL_DEFAULT_URL} />
           <Muted style={{ fontSize: 13 }}>LM Studio: http://localhost:1234/v1 · Ollama: {LOCAL_DEFAULT_URL} · Phone over Tailscale: https://your-pc.your-tailnet.ts.net/v1</Muted>
@@ -533,13 +545,25 @@ function BuddySettings() {
             ) : <Muted>Connected, but no models are installed yet.</Muted>
           ) : null}
           {err ? <Text style={{ color: t.ember }}>{err}</Text> : null}
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Muted style={{ flex: 1 }}>When it doesn’t answer, use Claude</Muted>
-            <Switch value={localFallback} onValueChange={(v) => set({ localFallback: v })} accessibilityLabel="When the local model doesn’t answer, use Claude" />
-          </Row>
-          <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks Claude instead (and the free backups, if Claude can’t), and says so under the reply. Switched off, nothing leaves your computer.</Muted>
+          {provider === 'local' ? (
+            <>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Muted style={{ flex: 1 }}>When it doesn’t answer, use Claude</Muted>
+                <Switch value={localFallback} onValueChange={(v) => set({ localFallback: v })} accessibilityLabel="When the local model doesn’t answer, use Claude" />
+              </Row>
+              <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks the free services and, last, Claude, and says so under the reply. Switched off, nothing leaves your computer.</Muted>
+            </>
+          ) : (
+            <Muted style={{ fontSize: 13 }}>Computer asleep or Tailscale off: Buddy knocks for 4 seconds, then asks the free services, and says so under the reply.</Muted>
+          )}
         </>
-      )}
+      ) : null}
+      {provider === 'auto' ? (
+        <>
+          <Muted>Claude, the last resort, through your Supabase server, where your Anthropic key is kept (never in the app).</Muted>
+          <ClaudeModel />
+        </>
+      ) : null}
       <FreeBackups />
     </Section>
   );

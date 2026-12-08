@@ -6,7 +6,11 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ChatMsg } from './buddy';
 import { BACKUPS, type Backup } from './fallback';
 
-export type Provider = 'claude' | 'local';
+/**
+ * Buddy's order of brains (v1.25.0): 'auto' = the local model if one is set up, then the free services, Claude last (the default);
+ * 'claude' = Claude first; 'local' = the local model first, and only that when "When it doesn't answer" is off. See fallback.ts.
+ */
+export type Provider = 'auto' | 'claude' | 'local';
 /** Which Claude answers everyday chats and the morning briefing (v1.20.0). The heavy jobs always use Sonnet. */
 export type Everyday = 'haiku' | 'sonnet';
 
@@ -21,7 +25,7 @@ interface BuddyState {
   localFallback: boolean;
   /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to the web search). Missing = on. */
   lookups: boolean;
-  /** Free backups (v1.25.0): when Claude and the local model can't answer, ask the free services on the server. Missing = on. */
+  /** Free backups (v1.25.0): the free services on the server (Groq, Cloudflare, OpenRouter). Missing = on. */
   free: boolean;
   /** Which free services may be asked (the server skips one that has no key). Missing = all three. */
   backups: Backup[];
@@ -45,7 +49,7 @@ const MAX_KEPT = 80;
 export const useBuddy = create<BuddyState>()(
   persist(
     (set) => ({
-      provider: 'claude',
+      provider: 'auto',
       localUrl: 'http://localhost:11434/v1',
       localModel: '',
       everyday: 'haiku',
@@ -65,6 +69,12 @@ export const useBuddy = create<BuddyState>()(
     }),
     {
       name: 'lifeos-buddy-v1',
+      // v1 (2026-12-08): "Claude" was the old default, so everyone saved on it moves to the new free-first order once.
+      version: 1,
+      migrate: (saved, version) => {
+        const s = (saved ?? {}) as { provider?: string };
+        return (version < 1 && s.provider === 'claude' ? { ...s, provider: 'auto' } : s) as unknown as BuddyState;
+      },
       storage: createJSONStorage(() => AsyncStorage),
       partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }),
     },

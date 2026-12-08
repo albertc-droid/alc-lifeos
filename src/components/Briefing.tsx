@@ -22,6 +22,7 @@ async function aiReady(): Promise<boolean> {
   const signedIn = async () => (supabase ? !!(await supabase.auth.getSession()).data.session : false);
   // A local model now works on phones too (over Tailscale, v1.20.0); if it doesn't answer, Claude can (when allowed).
   if (b.provider === 'local') return (!!b.localModel.trim() && (await localReachable(b.localUrl))) || (b.localFallback !== false && (await signedIn()));
+  if (b.provider === 'auto') return (!!b.localModel.trim() && (await localReachable(b.localUrl))) || signedIn();
   return signedIn();
 }
 
