@@ -8,6 +8,7 @@ import { resolveBig3 } from './bigThree.ts';
 import { addDays, daysBetween, fmtDay, isValidYmd, weekStart } from './dates.ts';
 import { moodPatterns, weekInsights } from './insights.ts';
 import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLEEP } from './journal.ts';
+import type { Route } from './fallback.ts';
 import { ENERGY, MOODS } from './labels.ts';
 import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
@@ -340,6 +341,8 @@ export interface ChatMsg {
   error?: string;
   /** A quiet note under Buddy's reply, e.g. that Claude answered because the local model didn't (never sent to the model). */
   note?: string;
+  /** Which brain and model really answered this reply (v1.25.1), shown on top of the chat (never sent to the model). */
+  route?: Route;
   /** Online lookups made for this reply (v1.24.0): shown under it with their sources; the answers go back into the history. */
   lookups?: LookupDone[];
 }

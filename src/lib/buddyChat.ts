@@ -121,6 +121,7 @@ async function runBuddy(day: string): Promise<void> {
       id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
       lookups: lookups.length ? lookups : undefined,
       note: noteFor(reply),
+      route: reply.via ? { via: reply.via, ...(reply.model ? { model: reply.model } : {}) } : undefined,
     });
   } catch (e) {
     useBuddy.getState().push({ id: uid(), role: 'buddy', text: '', at: Date.now(), error: e instanceof Error ? e.message : String(e) });

@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.25.1 (2026-12-08)
+- **Buddy's chat now shows which AI really answered.** Under the name "Buddy" at the top of the chat, a line says who answered the last reply and with which model, e.g. "Answered by Groq (free)" with `openai/gpt-oss-20b` under it, "Answered by your local model", or "Answered by Claude Haiku 5.5". It follows every reply, so you see straight away when a free service, your local model or Claude took over (the small note under a reply still says why). It's the model that actually answered, not the one in Settings: if Claude's Haiku hands a question to Sonnet on the server, it says Sonnet.
+- If nobody could answer your last message, the line says so, and **Try again** brings it back. A new chat starts with the plan again ("Free services first, Claude last").
+
 ## 1.25.0 (2026-12-08)
 - **Free AI first, Claude last.** Buddy now asks your local model first (if you've set one up and it's on), then **Groq, Cloudflare and OpenRouter**, and uses Claude only when none of them can answer. That keeps Claude's bill down. When the answer didn't come from the first choice, a small note under the reply says who answered, e.g. "Groq didn't answer, so Cloudflare (a free backup) answered."
 - **Settings → Buddy → Buddy's AI** has three choices: **Free first** (the new default), **Claude first** (Claude, then your local model, then the free ones) and **Local model**. Anyone who had Claude selected moves to Free first once.

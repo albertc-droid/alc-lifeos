@@ -58,6 +58,31 @@ export function replyNote(via: Brain | undefined, failed: Failed | undefined): s
   return `${who}, so ${BACKUP_NAMES[via]} (a free backup) answered.`;
 }
 
+/** Who answered a reply and with which model (v1.25.1), kept on the reply so the chat can say so on top. */
+export interface Route { via: Brain; model?: string }
+
+/** "claude-haiku-5-5" → "Claude Haiku 5.5". An id in another shape is shown as it is. */
+export function claudeName(model: string | undefined): string {
+  const m = /^claude-(haiku|sonnet|opus|fable)-(\d+)-(\d+)(?:-.*)?$/.exec(model?.trim() ?? '');
+  if (m) return `Claude ${m[1].charAt(0).toUpperCase()}${m[1].slice(1)} ${m[2]}.${m[3]}`;
+  return model?.trim() ? `Claude · ${model.trim()}` : 'Claude';
+}
+
+/** The two parts of the line on top of the chat: who answered ("Groq (free)", "your local model", "Claude Haiku 5.5") and its model id, when there is one. */
+export function routeParts(r: Route): { who: string; model?: string } {
+  const model = r.model?.trim() || undefined;
+  if (r.via === 'claude') return { who: claudeName(model) };
+  if (r.via === 'local') return { who: 'your local model', model };
+  return { who: `${BACKUP_NAMES[r.via]} (free)`, model };
+}
+
+/** The same in one line, for tests and screen readers: "Your local model · openai/gpt-oss-20b", "Groq (free) · openai/gpt-oss-20b", "Claude Haiku 5.5". */
+export function routeText(r: Route): string {
+  const { who, model } = routeParts(r);
+  const text = model ? `${who} · ${model}` : who;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 /** The server's error code from the "buddy" function → why Claude didn't answer. */
 export const claudeFailure = (code: string | undefined): NonNullable<Failed['claude']> => (code === 'no_credit' ? 'no_credit' : code === 'busy' ? 'busy' : 'other');
 

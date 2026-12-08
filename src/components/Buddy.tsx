@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useState } from 'react';
-import { Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
 import { dueLabel, fmtDay } from '@/lib/dates';
+import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { today, useStore } from '@/lib/store';
 import { fmtRange } from '@/lib/time';
 import { font, radius, type, useTheme } from '@/theme';
@@ -36,6 +37,33 @@ export function Thinking({ looking }: { looking?: string | null }) {
         <T v="small" c="mute" style={{ paddingTop: 3 }} accessibilityLabel="Buddy is thinking">{`Thinking${'.'.repeat(n)}`}</T>
       )}
     </Row>
+  );
+}
+
+/**
+ * The line under "Buddy" on top of the chat once a reply has come (v1.25.1): which brain and model really answered the last
+ * one, e.g. "Answered by Groq (free) · openai/gpt-oss-20b". `route` undefined with `failed` = nobody could answer the last message.
+ * It fades in again whenever the answer comes from somewhere new.
+ */
+export function RouteLine({ route, failed }: { route?: Route; failed?: boolean }) {
+  const t = useTheme();
+  const parts = route ? routeParts(route) : null;
+  const text = failed ? 'Nobody could answer your last message' : parts ? `Answered by ${parts.who}` : '';
+  const fade = useRef(new Animated.Value(0)).current;
+  const key = `${text}|${parts?.model ?? ''}`;
+  useEffect(() => {
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 220, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [key, fade]);
+  const icon: IconName = failed ? 'alert-circle-outline' : route?.via === 'local' ? 'hardware-chip-outline' : route?.via === 'claude' ? 'sparkles-outline' : 'cloud-outline';
+  return (
+    <Animated.View style={{ opacity: fade, flexDirection: 'row', alignItems: 'flex-start', gap: 5 }} accessible accessibilityLabel={failed ? text : route ? `Answered by ${routeText(route)}` : ''}>
+      <Ionicons name={icon} size={13} color={failed ? t.ember : t.mute} style={{ marginTop: 2 }} />
+      <View style={{ flex: 1 }}>
+        <T v="meta" c="ink2">{text}</T>
+        {parts?.model && !failed ? <T v="meta" c="faint">{parts.model}</T> : null}
+      </View>
+    </Animated.View>
   );
 }
 
