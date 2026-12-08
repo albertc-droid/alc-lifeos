@@ -125,7 +125,9 @@ export function errorMessage(text: string): string {
  * and a model that no longer exists is simply skipped.
  */
 export const DEFAULT_MODELS: Record<Exclude<Provider, 'openrouter'>, string[]> = {
-  groq: ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant'],
+  // The user's pick (2026-12-08). Checked live on their account: gpt-oss-20b answers and calls tools; Qwen (qwen/qwen3-32b,
+  // qwen/qwen3.6-27b) and llama-3.3-70b-versatile are "not found / no access" there.
+  groq: ['openai/gpt-oss-20b'],
   cloudflare: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/openai/gpt-oss-120b', '@cf/mistralai/mistral-small-3.1-24b-instruct'],
 };
 

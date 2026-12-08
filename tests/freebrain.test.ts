@@ -213,7 +213,8 @@ test('buddy-free: model lists and OpenRouter’s free models', () => {
   assert.deepEqual(modelList(' a/b , c ,, ', ['x']), ['a/b', 'c']);
   assert.deepEqual(modelList('', ['x']), ['x']);
   assert.deepEqual(modelList(undefined, ['x']), ['x']);
-  assert.ok(DEFAULT_MODELS.groq.length >= 2 && DEFAULT_MODELS.cloudflare.length >= 2);
+  assert.deepEqual(DEFAULT_MODELS.groq, ['openai/gpt-oss-20b']);
+  assert.ok(DEFAULT_MODELS.cloudflare.length >= 2);
   const free = { prompt: '0', completion: '0' };
   const list = pickFreeOpenRouter({
     data: [
