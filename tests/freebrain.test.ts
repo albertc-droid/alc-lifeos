@@ -408,3 +408,13 @@ test('buddy-free function: the check says which services are ready, without send
   }
   assert.equal((await post({ check: true, providers: ['cloudflare'] })).json.providers.groq, undefined);
 });
+
+test('buddy-free function: the check leaves a thinking model room to answer (it came back empty with 8 tokens)', async () => {
+  setKeys({ GROQ_API_KEY: 'ok', GROQ_MODELS: 'g1,g2' });
+  // A reasoning model: its thinking eats a small allowance and the answer comes back empty.
+  script = (c) => ((c.body?.max_tokens as number) < 100 ? chatReply('') : chatReply('OK'));
+  const r = await post({ check: true, providers: ['groq'] });
+  assert.equal(r.json.providers.groq.state, 'ready');
+  assert.equal(r.json.providers.groq.model, 'g1');
+  assert.ok((calls[0].body?.max_tokens as number) <= 400, 'still a small request');
+});

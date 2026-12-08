@@ -146,7 +146,9 @@ async function check(providers: Provider[]): Promise<Record<string, CheckResult>
     if (!providers.includes(p)) return;
     if (!service(p)) { out[p] = { state: 'no_key' }; return; }
     const ping = { system: 'Answer with the single word OK.', messages: [{ role: 'user' as const, content: 'Say OK.' }], tools: [] };
-    const r = await ask(p, ping, [], Date.now() + 40_000, 8, 2);
+    // Room to think: Groq's and Cloudflare's gpt-oss models spend tokens reasoning before they answer, and with only a few
+    // tokens they come back empty, which would look like a broken service.
+    const r = await ask(p, ping, [], Date.now() + 40_000, 300, 2);
     out[p] = r.ok ? { state: 'ready', model: r.model }
       : { state: r.kind === 'too_big' ? 'error' : r.kind, detail: r.detail.slice(0, 160) };
   }));
