@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUDDY_TOOLS, LEAN_TOOL_NAMES, buddyContext, buddyTools, leanTools, type BuddyData } from '../src/lib/buddy.ts';
-import { BACKUPS, brainOrder, checkLine, claudeFailure, freeErrorText, replyNote, trimForFree, worthMentioning } from '../src/lib/fallback.ts';
+import { BACKUPS, brainOrder, checkLine, claudeFailure, claudeName, freeErrorText, replyNote, routeParts, routeText, trimForFree, worthMentioning } from '../src/lib/fallback.ts';
 import {
   DEFAULT_MODELS, chatBody, classify, errorMessage, modelList, parseBody, pickFreeOpenRouter, readChat, validAccountId,
 } from '../supabase/functions/buddy-free/parse.ts';
@@ -69,6 +69,25 @@ test('reply note: says who couldn’t answer and who did', () => {
   assert.equal(claudeFailure('busy'), 'busy');
   assert.equal(claudeFailure('offline'), 'other');
   assert.equal(claudeFailure(undefined), 'other');
+});
+
+test('route text: names the brain and the model that really answered', () => {
+  assert.equal(routeText({ via: 'local', model: 'openai/gpt-oss-20b' }), 'Your local model · openai/gpt-oss-20b');
+  assert.equal(routeText({ via: 'local' }), 'Your local model');
+  assert.equal(routeText({ via: 'groq', model: 'openai/gpt-oss-20b' }), 'Groq (free) · openai/gpt-oss-20b');
+  assert.equal(routeText({ via: 'cloudflare', model: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }), 'Cloudflare (free) · @cf/meta/llama-3.3-70b-instruct-fp8-fast');
+  assert.equal(routeText({ via: 'openrouter', model: 'nvidia/nemotron-3-ultra-550b-a55b:free' }), 'OpenRouter (free) · nvidia/nemotron-3-ultra-550b-a55b:free');
+  assert.equal(routeText({ via: 'groq' }), 'Groq (free)');
+  assert.equal(routeText({ via: 'claude', model: 'claude-haiku-5-5' }), 'Claude Haiku 5.5');
+  assert.equal(routeText({ via: 'claude', model: 'claude-sonnet-5-5' }), 'Claude Sonnet 5.5');
+  assert.equal(routeText({ via: 'claude' }), 'Claude');
+  assert.equal(claudeName('claude-opus-5-5-20261201'), 'Claude Opus 5.5');
+  assert.equal(claudeName('some-other-id'), 'Claude · some-other-id');
+  assert.equal(routeText({ via: 'groq', model: '  ' }), 'Groq (free)');
+  // the chat shows who answered and the model on two lines
+  assert.deepEqual(routeParts({ via: 'groq', model: 'openai/gpt-oss-20b' }), { who: 'Groq (free)', model: 'openai/gpt-oss-20b' });
+  assert.deepEqual(routeParts({ via: 'local', model: 'openai/gpt-oss-20b' }), { who: 'your local model', model: 'openai/gpt-oss-20b' });
+  assert.deepEqual(routeParts({ via: 'claude', model: 'claude-haiku-5-5' }), { who: 'Claude Haiku 5.5' });
 });
 
 test('free backups: history is trimmed to a few short messages that start with the user', () => {

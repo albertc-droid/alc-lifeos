@@ -122,8 +122,9 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
     if (error instanceof FunctionsFetchError) throw claudeError('Couldn’t reach your server. Are you online?', 'offline');
     throw claudeError(error.message, 'other');
   }
-  const d = (data ?? {}) as { text?: string; actions?: RawCall[]; refused?: boolean };
-  return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], refused: !!d.refused };
+  const d = (data ?? {}) as { text?: string; actions?: RawCall[]; refused?: boolean; model?: string };
+  // `model` is the one that really answered (Haiku can hand over to Sonnet on the server).
+  return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], refused: !!d.refused, model: typeof d.model === 'string' ? d.model : undefined };
 }
 
 // ---------- free backups (v1.25.0): Edge Function "buddy-free" → Groq, Cloudflare Workers AI, OpenRouter ----------
@@ -268,7 +269,8 @@ async function askLocal(req: AiRequest): Promise<AiReply> {
   let json: unknown;
   try { json = await res.json(); } catch { throw new LocalError('Your local model sent back something that isn’t a chat reply. Check the server address in Settings → Buddy.'); }
   const { text, calls } = parseOpenAiReply(json);
-  return { text, calls };
+  const said = (json as { model?: unknown } | null)?.model;
+  return { text, calls, model: typeof said === 'string' && said.trim() ? said.trim() : localModel.trim() };
 }
 
 /** Settings → Buddy → Check connection: the models the local server offers. */

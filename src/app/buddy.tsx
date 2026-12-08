@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActionCard, BuddyFace, GrowInput, Lookups, Thinking } from '@/components/Buddy';
+import { ActionCard, BuddyFace, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
 import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
 import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
@@ -55,6 +55,11 @@ export default function BuddyChat() {
     : provider === 'auto' ? `${localModel.trim() ? 'Local model, free services, then Claude' : 'Free services first, Claude last'} · knows your LifeOS`
     : `Claude ${everyday === 'haiku' ? 'Haiku' : 'Sonnet'} · knows your LifeOS`;
 
+  // Who really answered the last reply (v1.25.1). Replies from before this version carry none: the plan above shows instead.
+  const lastReply = [...chat].reverse().find((m) => m.role === 'buddy');
+  const route = lastReply && !lastReply.error ? lastReply.route : undefined;
+  const lastFailed = !!lastReply?.error;
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={{
@@ -70,7 +75,7 @@ export default function BuddyChat() {
               <BuddyFace size={36} />
               <View style={{ flex: 1 }}>
                 <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
-                <T v="meta" c="mute">{sub}</T>
+                {route || lastFailed ? <RouteLine route={route} failed={lastFailed} /> : <T v="meta" c="mute">{sub}</T>}
               </View>
               {chat.length ? (
                 <Pressable onPress={() => useBuddy.getState().newChat()} accessibilityRole="button" accessibilityLabel="New chat" hitSlop={6}
