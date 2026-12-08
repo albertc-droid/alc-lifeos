@@ -22,6 +22,7 @@ async function aiReady(): Promise<boolean> {
   const signedIn = async () => (supabase ? !!(await supabase.auth.getSession()).data.session : false);
   // A local model now works on phones too (over Tailscale, v1.20.0); if it doesn't answer, Claude can (when allowed).
   if (b.provider === 'local') return (!!b.localModel.trim() && (await localReachable(b.localUrl))) || (b.localFallback !== false && (await signedIn()));
+  if (b.provider === 'auto') return (!!b.localModel.trim() && (await localReachable(b.localUrl))) || signedIn();
   return signedIn();
 }
 
@@ -33,6 +34,8 @@ export async function writeBriefing(d: string): Promise<void> {
     // Journal entry text stays out of the briefing; patterns (mood, feelings, sleep) are in the snapshot anyway.
     const r = await askAI({
       system: `${BRIEFING_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW:\n\n${lifeSnapshot(d, false)}`,
+      // A free backup, if it comes to that, gets the short snapshot (v1.25.0).
+      lean: () => `${BRIEFING_SYSTEM}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (short version):\n\n${lifeSnapshot(d, false, true)}`,
       messages: [{ role: 'user', content: 'Write my briefing for today.' }],
       effort: 'low',
       brain: 'everyday',

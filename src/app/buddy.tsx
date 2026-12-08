@@ -48,9 +48,12 @@ export default function BuddyChat() {
     void sendToBuddy(msg, day);
   };
 
-  const needsSignIn = provider === 'claude' && (!syncConfigured || signedOut);
+  // Claude and the free backups both live behind the sign-in; only a local model works without it.
+  const needsSignIn = (provider === 'claude' || (provider === 'auto' && !localModel.trim())) && (!syncConfigured || signedOut);
   const everyday = useBuddy((x) => x.everyday ?? 'haiku');
-  const sub = provider === 'local' ? `Local model${localModel ? ` · ${localModel}` : ''}` : `Claude ${everyday === 'haiku' ? 'Haiku' : 'Sonnet'} · knows your LifeOS`;
+  const sub = provider === 'local' ? `Local model${localModel ? ` · ${localModel}` : ''}`
+    : provider === 'auto' ? `${localModel.trim() ? 'Local model, free services, then Claude' : 'Free services first, Claude last'} · knows your LifeOS`
+    : `Claude ${everyday === 'haiku' ? 'Haiku' : 'Sonnet'} · knows your LifeOS`;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
@@ -97,7 +100,9 @@ export default function BuddyChat() {
                   <T v="small" c="ink2">Let Buddy read my journal</T>
                   <T v="meta" c="mute">
                     {readJournal
-                      ? provider === 'local' ? 'Your last 14 days of entries go to your local model.' : 'Your last 14 days of entries go to Claude with each message.'
+                      ? provider === 'local' ? 'Your last 14 days of entries go to your local model.'
+                        : provider === 'auto' ? 'Your last 14 days of entries go to your local model, or to Claude if that’s off. Never to the free services.'
+                        : 'Your last 14 days of entries go to Claude with each message.'
                       : 'Off: Buddy sees moods and patterns, not your words.'}
                   </T>
                 </View>

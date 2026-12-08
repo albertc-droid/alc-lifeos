@@ -1,0 +1,102 @@
+// Who answers Buddy, in what order, and what to tell the user when a later brain did (v1.25.0, reordered 2026-12-08). Pure, so
+// tests/freebrain.test.ts can check it; the calls themselves are in ai.ts.
+//
+// The order, by the user's choice in Settings → Buddy → "Buddy's AI":
+//   Free first (the default):  the local model (if one is set up) → Groq → Cloudflare → OpenRouter → Claude, last resort
+//   Claude first:              Claude → the local model (if one is set up) → the free backups
+//   Local model:               the local model → the free backups → Claude   (only while "When it doesn't answer, use Claude"
+//                              is on; off means "stay on my computer", so nothing leaves it: no free backup and no Claude)
+// The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
+// Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
+// and their answers matter. And with "Let Buddy read my journal" on, a free brain doesn't go first either (it can't see
+// journal text), so the local model or Claude answers instead.
+import type { ApiMessage } from './buddy';
+
+export type Backup = 'groq' | 'cloudflare' | 'openrouter';
+export const BACKUPS: Backup[] = ['groq', 'cloudflare', 'openrouter'];
+export const BACKUP_NAMES: Record<Backup, string> = { groq: 'Groq', cloudflare: 'Cloudflare', openrouter: 'OpenRouter' };
+export type Brain = 'claude' | 'local' | Backup;
+export type Step = 'claude' | 'local' | 'free';
+export type Mode = 'auto' | 'claude' | 'local';
+
+export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[]; deep?: boolean; journal?: boolean }): Step[] {
+  const allowed = o.free && o.backups.length > 0 && !o.deep;
+  const local: Step[] = o.hasLocal ? ['local'] : [];
+  if (o.provider === 'claude') return ['claude', ...local, ...(allowed ? (['free'] as Step[]) : [])];
+  // Free first: with the journal on, the free brains would have to leave it out, so they sit this one out.
+  const free: Step[] = allowed && !o.journal ? ['free'] : [];
+  if (o.provider === 'local') return o.localFallback ? ['local', ...free, 'claude'] : ['local'];
+  return [...local, ...free, 'claude'];
+}
+
+/**
+ * Why the brains tried before the one that answered didn't. `free`: the free backups as a group were asked and couldn't (used
+ * up / silent) before Claude answered. `passed`: backups asked earlier in the list than the one that answered.
+ */
+export interface Failed { claude?: 'no_credit' | 'busy' | 'other'; local?: 'down' | 'error'; free?: 'used_up' | 'silent'; passed?: Backup[] }
+
+const DIDNT = 'didn’t answer';
+const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** "Claude is out of credit and your local model had a problem" / "Claude and your local model didn’t answer". */
+function whoFailed(f: Failed): string {
+  const list: { who: string; says: string }[] = [];
+  if (f.claude) list.push({ who: 'Claude', says: f.claude === 'no_credit' ? 'is out of credit' : f.claude === 'busy' ? 'was busy' : DIDNT });
+  if (f.local) list.push({ who: 'your local model', says: f.local === 'error' ? 'had a problem' : DIDNT });
+  for (const p of f.passed ?? []) list.push({ who: BACKUP_NAMES[p], says: DIDNT });
+  if (f.free) list.push({ who: 'the free backups', says: f.free === 'used_up' ? 'are used up for now' : DIDNT });
+  const text = list.every((x) => x.says === DIDNT) ? `${joinAnd(list.map((x) => x.who))} ${DIDNT}` : joinAnd(list.map((x) => `${x.who} ${x.says}`));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The faint note under a reply that a later brain answered (never sent to the model). Undefined when the first choice answered. */
+export function replyNote(via: Brain | undefined, failed: Failed | undefined): string | undefined {
+  if (!via || !failed || (!failed.claude && !failed.local && !failed.free && !failed.passed?.length)) return undefined;
+  const who = whoFailed(failed);
+  if (via === 'claude') return who === 'Your local model didn’t answer' ? `${who}, so Claude did.` : `${who}, so Claude answered.`;
+  if (via === 'local') return `${who}, so your local model answered.`;
+  return `${who}, so ${BACKUP_NAMES[via]} (a free backup) answered.`;
+}
+
+/** The server's error code from the "buddy" function → why Claude didn't answer. */
+export const claudeFailure = (code: string | undefined): NonNullable<Failed['claude']> => (code === 'no_credit' ? 'no_credit' : code === 'busy' ? 'busy' : 'other');
+
+/**
+ * The chat for a backup: the last few messages, each cut short, starting with the user's. The free tiers' limits are small
+ * (Groq's free models allow about 6,000 to 12,000 tokens a minute), so this stays well under them.
+ */
+export function trimForFree(messages: ApiMessage[], max = 12, clip = 6000): ApiMessage[] {
+  const tail = messages.slice(-max).map((m) => (m.content.length > clip ? { ...m, content: `${m.content.slice(0, clip - 1).trimEnd()}…` } : m));
+  while (tail.length && tail[0].role !== 'user') tail.shift();
+  return tail;
+}
+
+/** Errors from the "buddy-free" function in plain words. `code` is the function's `error` field. */
+export function freeErrorText(status: number | undefined, code: string | undefined): string {
+  if (status === 404) return 'The free backups’ part of the server isn’t set up yet (the “buddy-free” function isn’t deployed).';
+  switch (code) {
+    case 'signed_out': return 'Your sign-in has run out. Sign in again under Settings → Sync.';
+    case 'no_key': return 'None of the free services has a key on the server yet. See Settings → Buddy → Free backups.';
+    case 'used_up': return 'The free services are used up for now. They reset daily.';
+    case 'unavailable': return 'No free service answered just now.';
+    default: return `The free backups answered with an error${status ? ` (${status})` : ''}.`;
+  }
+}
+
+/** Whether a free-backup failure is worth telling the user about next to the main error (a missing key or offline isn't). */
+export const worthMentioning = (code: string | undefined) => code === 'used_up' || code === 'unavailable';
+
+export type CheckState = 'ready' | 'no_key' | 'bad_key' | 'limited' | 'error';
+export interface CheckResult { state: CheckState; model?: string; detail?: string }
+
+/** One line for Settings → Free backups → Check. */
+export function checkLine(name: string, r: CheckResult | undefined): string {
+  if (!r) return `${name}: not checked`;
+  switch (r.state) {
+    case 'ready': return `${name}: ready${r.model ? ` (${r.model})` : ''}`;
+    case 'no_key': return `${name}: no key on the server yet`;
+    case 'bad_key': return `${name}: the key isn’t accepted. Check it in Supabase → Edge Functions → Secrets.`;
+    case 'limited': return `${name}: today’s free allowance is used up`;
+    default: return `${name}: didn’t answer${r.detail ? ` (${r.detail})` : ''}`;
+  }
+}

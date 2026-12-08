@@ -1,8 +1,9 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { BUDDY_SYSTEM, LOOKUP_RULES, MAX_LOOKUPS, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone } from './buddy';
+import { BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_LOOKUPS, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone } from './buddy';
 import { useBuddy } from './buddyStore';
+import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
 import { addRead, addNote, fileNote, patchNote, turnNote } from './brainActions';
 import { addDays } from './dates';
@@ -13,7 +14,7 @@ import { usePhoneCache } from './phoneEvents';
 export { useBuddy } from './buddyStore';
 
 /** The plain-text snapshot of LifeOS right now (what Buddy knows). Journal text only with the chat's journal switch. */
-export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().readJournal): string {
+export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().readJournal, lean = false): string {
   const s = useStore.getState();
   return buddyContext(
     {
@@ -30,7 +31,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       },
       brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
     },
-    { now: new Date(), day, today: today(), includeEntries },
+    { now: new Date(), day, today: today(), includeEntries, lean },
   );
 }
 
@@ -38,6 +39,14 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
 export function buddySystem(day: string, lookups = lookupsOn()): string {
   const context = lifeSnapshot(day);
   return `${BUDDY_SYSTEM}${lookups ? `\n\n${LOOKUP_RULES}` : ''}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (from the app; read-only):\n\n${context}`;
+}
+
+/**
+ * The short version for the free backup services (v1.25.0): Buddy's personality, a note on what a backup can't do, and a lean
+ * snapshot. No journal text, whatever the chat's journal switch says, and no lookup rules (lookups need Claude's key anyway).
+ */
+export function buddyLeanSystem(day: string): string {
+  return `${BUDDY_SYSTEM}\n\n${LEAN_NOTE}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (short version; read-only):\n\n${lifeSnapshot(day, false, true)}`;
 }
 
 /** Settings → Buddy → Online lookups (on unless switched off). */
@@ -75,7 +84,7 @@ async function runBuddy(day: string): Promise<void> {
     let reply: AiReply;
     for (;;) {
       const canLook = online && lookups.length < MAX_LOOKUPS;
-      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain });
+      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
       const asks = canLook
         ? reply.calls.filter((c) => c.name === 'look_up').map((c) => lookupQuery(c.input)).filter((q): q is string => !!q)
         : [];
@@ -111,15 +120,21 @@ async function runBuddy(day: string): Promise<void> {
     useBuddy.getState().push({
       id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
       lookups: lookups.length ? lookups : undefined,
-      note: reply.fellBack
-        ? reply.fellBackWhy === 'error' ? 'Your local model had a problem, so Claude answered.' : 'Your local model didn’t answer, so Claude did.'
-        : undefined,
+      note: noteFor(reply),
     });
   } catch (e) {
     useBuddy.getState().push({ id: uid(), role: 'buddy', text: '', at: Date.now(), error: e instanceof Error ? e.message : String(e) });
   } finally {
     useBuddy.getState().set({ busy: false, looking: null });
   }
+}
+
+/** The faint note under a reply a fallback answered, plus a word on the journal when it was switched on for this chat. */
+function noteFor(reply: AiReply): string | undefined {
+  const note = replyNote(reply.via, reply.failed);
+  if (!note) return undefined;
+  const backup = reply.via !== 'claude' && reply.via !== 'local';
+  return backup && useBuddy.getState().readJournal ? `${note} Your journal stayed out of it.` : note;
 }
 
 /** The user tapped "Do it" (with the card's text possibly edited) or "Skip". */
