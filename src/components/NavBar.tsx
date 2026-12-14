@@ -1,15 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { useKeyboardOpen } from '@/lib/keyboard';
+import { keyLabel, type ShortcutAction } from '@/lib/shortcuts';
 import { nearestTab, TAB_STEP, TAB_W, tabUnits } from '@/lib/tabPill';
 import { APP_VERSION } from '@/lib/version';
 import { BuddyButton, BuddyFace } from './Buddy';
 import { Glass } from './Glass';
+import { isMac, useShortcutsOn } from './Shortcuts';
 import type { IconName } from './ui';
 
 export const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
@@ -29,6 +31,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   const wide = useWide();
   const evening = useEvening();
   const keyboardOpen = useKeyboardOpen();
+  const shortcutsOn = useShortcutsOn();
 
   const press = (key: string, focused: boolean) => {
     const e = emitter.emit({ type: 'tabPress', target: key, canPreventDefault: true });
@@ -41,6 +44,9 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
   };
 
   if (wide) {
+    const web = Platform.OS === 'web';
+    const keys = web && shortcutsOn;
+    const mac = isMac();
     return (
       <View style={{ paddingTop: insets.top + 20, paddingLeft: insets.left + 20, paddingBottom: 20, backgroundColor: t.ground }}>
         <Glass radius={22} style={{ width: 232, paddingVertical: 14, paddingHorizontal: 10, gap: 2 }}>
@@ -57,76 +63,25 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
               const tab = TABS.find((x) => x.name === r.name);
               if (!tab) return null;
               return (
-                <Pressable key={r.key} onPress={() => press(r.key, focused)} accessibilityRole="tab" aria-selected={focused}
-                  accessibilityLabel={tab.title}
-                  style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-                    { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-                    (focused || pressed || hovered) && { backgroundColor: t.selected },
-                  ]}>
-                  <Ionicons name={iconFor(r.name, focused)} size={18} color={focused ? t.ink : t.ink2} />
-                  <Text style={[focused ? type.smallSemi : type.small, { color: focused ? t.ink : t.ink2 }]}>{tab.title}</Text>
-                </Pressable>
+                <SideRow key={r.key} role="tab" selected={focused} label={tab.title} onPress={() => press(r.key, focused)}
+                  icon={<Ionicons name={iconFor(r.name, focused)} size={18} color={focused ? t.ink : t.ink2} />}
+                  hint={keys ? keyLabel(r.name === 'index' ? 'today' : (r.name as ShortcutAction), mac) : undefined} />
               );
             })}
           </View>
           <View style={{ height: 1, backgroundColor: t.selected, marginVertical: 10, marginHorizontal: 8 }} />
-          <Pressable onPress={openBuddy} accessibilityRole="button" accessibilityLabel="Ask Buddy"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>
-            <Text style={[type.small, { color: t.ink2 }]}>Ask Buddy</Text>
-          </Pressable>
-          <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="add" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>Quick capture</Text>
-            {Platform.OS === 'web' ? <Text style={[type.meta, { color: t.faint, marginLeft: 'auto' }]}>{isMac() ? '⌘K' : 'Ctrl K'}</Text> : null}
-          </Pressable>
-          <Pressable onPress={() => router.push('/time')} accessibilityRole="button" accessibilityLabel="Time"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="time-outline" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>Time</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/people')} accessibilityRole="button" accessibilityLabel="People"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="people-outline" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>People</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/money')} accessibilityRole="button" accessibilityLabel="Money"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="wallet-outline" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>Money</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/notes')} accessibilityRole="button" accessibilityLabel="Notes"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="bulb-outline" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>Notes</Text>
-          </Pressable>
-          <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Settings"
-            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
-              { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
-              (pressed || hovered) && { backgroundColor: t.selected },
-            ]}>
-            <Ionicons name="settings-outline" size={18} color={t.ink2} />
-            <Text style={[type.small, { color: t.ink2 }]}>Settings</Text>
-          </Pressable>
+          <SideRow label="Ask Buddy" onPress={openBuddy} icon={<View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>}
+            hint={keys ? keyLabel('buddy', mac) : undefined} />
+          <SideRow label="Quick capture" onPress={openCapture} icon={<Ionicons name="add" size={18} color={t.ink2} />}
+            hint={web ? keyLabel('capture', mac) : undefined} always />
+          {PAGES.map((p) => (
+            <SideRow key={p.action} label={p.label} onPress={() => router.push(p.href)} icon={<Ionicons name={p.icon} size={18} color={t.ink2} />}
+              hint={keys ? keyLabel(p.action, mac) : undefined} />
+          ))}
+          {web ? (
+            <SideRow label="Keyboard shortcuts" onPress={() => router.push('/shortcuts')} icon={<Ionicons name="keypad-outline" size={18} color={t.ink2} />}
+              hint="?" always={keys} />
+          ) : null}
           <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>Buddy: a LifeOS v{APP_VERSION}</Text>
         </Glass>
       </View>
@@ -309,6 +264,38 @@ function useReduceMotion() {
 /** Gradient fill: backgroundImage on web, experimental_backgroundImage on native (RN 0.76+). */
 const fade = (g: string) => (Platform.OS === 'web' ? { backgroundImage: g } : { experimental_backgroundImage: g }) as object;
 
-function isMac() {
-  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform ?? '');
+/** Pages under the divider in the sidebar, in the order of their number keys. */
+const PAGES: { action: ShortcutAction; label: string; href: Href; icon: IconName }[] = [
+  { action: 'time', label: 'Time', href: '/time', icon: 'time-outline' },
+  { action: 'people', label: 'People', href: '/people', icon: 'people-outline' },
+  { action: 'money', label: 'Money', href: '/money', icon: 'wallet-outline' },
+  { action: 'notes', label: 'Notes', href: '/notes', icon: 'bulb-outline' },
+  { action: 'settings', label: 'Settings', href: '/settings', icon: 'settings-outline' },
+];
+
+/**
+ * One sidebar row. `hint` is its keyboard shortcut, shown faintly at the right end while the row is hovered or
+ * keyboard-focused (`always`: shown all the time, like ⌘K on Quick capture).
+ */
+function SideRow({ label, icon, onPress, hint, always, role = 'button', selected }: {
+  label: string; icon: ReactNode; onPress: () => void; hint?: string; always?: boolean; role?: 'button' | 'tab'; selected?: boolean;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole={role} aria-selected={role === 'tab' ? !!selected : undefined} accessibilityLabel={label}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 38, paddingHorizontal: 10, borderRadius: 10 },
+        (selected || pressed || hovered) && { backgroundColor: t.selected },
+      ]}>
+      {(state: { pressed: boolean; hovered?: boolean; focused?: boolean }) => (
+        <>
+          {icon}
+          <Text style={[selected ? type.smallSemi : type.small, { color: selected ? t.ink : t.ink2 }]}>{label}</Text>
+          {hint ? (
+            <Text style={[type.meta, { color: t.faint, marginLeft: 'auto', opacity: always || state.hovered || state.focused ? 1 : 0 }]}>{hint}</Text>
+          ) : null}
+        </>
+      )}
+    </Pressable>
+  );
 }
