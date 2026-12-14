@@ -277,6 +277,11 @@ export function NoteRow({ n, right }: { n: Note; right?: React.ReactNode }) {
 
 // ---------- Today ----------
 
+/** A fresh note on a full page (v1.26.0). Notes tab: straight into your notes (`filed`), in this area. */
+export function newNote(areaId?: string | null, filed = true) {
+  router.push({ pathname: '/note', params: { new: '1', ...(filed ? { filed: '1' } : {}), ...(areaId ? { areaId } : {}) } });
+}
+
 /** One-line jot with Photo and Voice next to it: everything lands in the Inbox. */
 export function Jot({ autoFocus, onSaved, filed, areaId, placeholder, label }: {
   autoFocus?: boolean; onSaved?: (n: Note) => void;
@@ -289,6 +294,13 @@ export function Jot({ autoFocus, onSaved, filed, areaId, placeholder, label }: {
     const n = addNote(text, media, { filed, areaId });
     if (n) { setText(''); setMedia([]); onSaved?.(n); }
   };
+  const expand = () => {
+    if (!text.trim() && !media.length) { newNote(areaId, !!filed); return; }
+    const n = addNote(text, media, { filed, areaId });
+    if (!n) return;
+    setText(''); setMedia([]);
+    router.push({ pathname: '/note', params: { id: n.id } });
+  };
   return (
     <View style={{ gap: 8 }}>
       <Row>
@@ -299,7 +311,13 @@ export function Jot({ autoFocus, onSaved, filed, areaId, placeholder, label }: {
         <Btn label="Save" icon="arrow-up" onPress={save} disabled={!text.trim() && !media.length} />
       </Row>
       <MediaStrip media={media} size={56} onRemove={(m) => setMedia((x) => x.filter((y) => y.id !== m.id))} />
-      <AttachBar compact onAdd={(m) => { smooth(); setMedia((x) => [...x, ...m]); }} />
+      <Row style={{ gap: 4, alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <AttachBar compact onAdd={(m) => { smooth(); setMedia((x) => [...x, ...m]); }} />
+        </View>
+        {/* v1.26.0: carry on writing on a full page (what's typed so far comes along). */}
+        <Btn small kind="quiet" icon="expand-outline" label="Full page" a11y="Write on a full page" onPress={expand} />
+      </Row>
     </View>
   );
 }

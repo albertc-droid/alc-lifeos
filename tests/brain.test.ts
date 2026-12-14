@@ -69,3 +69,20 @@ test('brain: search, Buddy summary, media helpers', () => {
   assert.deepEqual([...b64ToBytes('data:image/png;base64,aGk=')], [104, 105]);
   assert.equal(fmtSecs(125), '2:05');
 });
+
+test('full-page writer: a note splits into title + body and joins back exactly', async () => {
+  const { splitNote, joinNote } = await import('../src/lib/brain.ts');
+  for (const x of ['', 'Just a title', 'Title\nBody line\n\nmore', '\nBody without a title', 'Title\n', ' spaced \n body ']) {
+    const { title, body } = splitNote(x);
+    assert.ok(!title.includes('\n'));
+    assert.equal(joinNote(title, body), x === 'Title\n' ? 'Title' : x);
+  }
+  assert.deepEqual(splitNote('Groceries\nmilk\neggs'), { title: 'Groceries', body: 'milk\neggs' });
+});
+
+test('full-page writer: only new #words become tags, an area name becomes the area', async () => {
+  const { newHashtags } = await import('../src/lib/brain.ts');
+  assert.deepEqual(newHashtags('', 'Plan #idea and #Idea, #work', areas), { tags: ['idea'], areaId: 'area-work' });
+  assert.deepEqual(newHashtags('old #idea', 'old #idea\nnew #book', areas), { tags: ['book'], areaId: null });
+  assert.deepEqual(newHashtags('', 'no tags, a#b, #', areas), { tags: [], areaId: null });
+});
