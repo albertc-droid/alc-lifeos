@@ -3,9 +3,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { Jot, NoteRow } from '@/components/Brain';
+import { Jot, newNote, NoteRow } from '@/components/Brain';
 import { ActionCard } from '@/components/Buddy';
-import { Btn, Callout, Chip, Empty, Field, Muted, Row, Screen, Section, Segmented, T, Tag } from '@/components/ui';
+import { Btn, Callout, Chip, Empty, Field, GlassIconButton, Muted, Row, Screen, Section, Segmented, T, Tag } from '@/components/ui';
 import { fmtWhere, inboxNotes, kindLabel, liveHighlights, READ_KINDS, searchBrain } from '@/lib/brain';
 import { addRead, fileNote, patchHighlight, smooth, turnNote } from '@/lib/brainActions';
 import { decideSort, sortInbox, useSort } from '@/lib/brainBuddy';
@@ -37,7 +37,7 @@ export default function Notes() {
     { value: 'reading', label: 'Reading' }, { value: 'highlights', label: 'Highlights' },
   ];
   return (
-    <Screen eyebrow="Second brain" title="Notes" back
+    <Screen eyebrow="Second brain" title="Notes" back right={<GlassIconButton icon="create-outline" label="New note" onPress={() => newNote()} />}
       sub={[`${notes.length} note${notes.length === 1 ? '' : 's'}`, `${reads.length} on the reading list`, hl ? `${hl} highlight${hl === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}>
       <Field value={q} onChangeText={setQ} placeholder="Search notes, reading and highlights" accessibilityLabel="Search your second brain" returnKeyType="search" />
       {q.trim() ? <Results q={q} notes={notes} reads={reads} /> : (
@@ -130,7 +130,7 @@ function NotesTab({ notes }: { notes: Note[] }) {
   const inArea = areas.find((a) => a.id === area);
   return (
     <View style={{ gap: 16 }}>
-      <Jot filed areaId={area} label="Write a note" placeholder={inArea ? `A note for ${inArea.name}…` : 'Write a note… #work #idea'} />
+      <NewNoteRow label={inArea ? `New note in ${inArea.name}` : 'New note'} onPress={() => newNote(area)} />
       {used.length || tags.length ? (
         <Row wrap style={{ gap: 6 }}>
           {used.map((a) => <Chip key={a.id} label={a.name} color={a.color} active={area === a.id} onPress={() => { smooth(); setArea(area === a.id ? null : a.id); }} />)}
@@ -139,9 +139,28 @@ function NotesTab({ notes }: { notes: Note[] }) {
       ) : null}
       <Section gap={0}>
         {list.length ? list.map((n) => <NoteRow key={n.id} n={n} />)
-          : <Empty text={notes.length ? 'No notes with that filter.' : 'No notes yet. Write one above: it goes straight in here. (Quick jots on Today or from the + land in the Inbox to sort later.)'} />}
+          : <Empty text={notes.length ? 'No notes with that filter.' : 'No notes yet. Tap New note for a full page to write in. (Quick jots on Today or from the + land in the Inbox to sort later.)'} />}
       </Section>
     </View>
+  );
+}
+
+/** Opens a blank full page, like Apple Notes' compose button. */
+function NewNoteRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, borderRadius: 14,
+        borderWidth: 1, borderColor: t.field, backgroundColor: pressed ? t.selected : t.ground, transform: [{ scale: pressed ? 0.99 : 1 }] })}>
+      <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.ember, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="create-outline" size={17} color="#fff" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <T v="bodyMedium" numberOfLines={1}>{label}</T>
+        <T v="meta" c="mute">A full page to write in</T>
+      </View>
+      <Ionicons name="chevron-forward" size={14} color={t.faint} />
+    </Pressable>
   );
 }
 

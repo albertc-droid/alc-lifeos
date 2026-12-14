@@ -33,6 +33,33 @@ export function noteRest(text: string): string {
   return lines.slice(1).join('\n').trim();
 }
 
+/**
+ * The full-page writer (v1.26.0) shows a note as a title line and a body, like Apple Notes. Stored as one text:
+ * the first line is the title. Exact round trip: join(split(x)) === x.
+ */
+export function splitNote(text: string): { title: string; body: string } {
+  const i = text.indexOf('\n');
+  return i < 0 ? { title: text, body: '' } : { title: text.slice(0, i), body: text.slice(i + 1) };
+}
+export const joinNote = (title: string, body: string): string => (body ? `${title}\n${body}` : title);
+
+/** #words in `after` that weren't in `before`: the full-page writer turns new ones into tags (or an area) on leaving. */
+export function newHashtags(before: string, after: string, areas: AreaRef[]): { tags: string[]; areaId: string | null } {
+  const had = new Set([...before.matchAll(HASH)].map((m) => m[2].toLowerCase()));
+  const tags: string[] = [];
+  let areaId: string | null = null;
+  for (const m of after.matchAll(HASH)) {
+    const tag = m[2].toLowerCase();
+    if (had.has(tag)) continue;
+    had.add(tag);
+    const id = matchArea(tag, areas);
+    if (id && !areaId) areaId = id;
+    else if (!tags.includes(tag)) tags.push(tag);
+  }
+  return { tags, areaId };
+}
+const HASH = /(^|\s)#([\p{L}\p{N}_-]+)(?=\s|$)/gu;
+
 export const isInbox = (n: Note) => !n.deleted && !n.filed;
 export const inboxNotes = (notes: Note[]) => notes.filter(isInbox).sort((a, b) => a.createdAt - b.createdAt);
 

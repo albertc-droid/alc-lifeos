@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.26.0 (2026-12-14)
+- **Notes are now a full page to write in**, like Apple Notes. A big title line on top (press return to drop into the body), then the whole screen to write. Your photos, camera and voice notes sit in a small bar that rides on top of the keyboard, and an orange **✓** puts the keyboard away. Life area, tags, "turn it into", file and delete moved behind the **⋯** button, so the page is just your writing. Everything still saves as you type.
+- **New note:** the pencil button at the top of Notes, or the **New note** row in the Notes tab, opens a blank page. A note you leave empty isn't kept.
+- **Type #tags anywhere** in a note: when you leave the page, new ones become tags (and "#work" or another area name files it under that area).
+- **Started a quick jot and it grew?** Tap **Full page** under the jot line (on Today or in the Inbox) and carry on writing with what you typed so far.
+
 ## 1.25.1 (2026-12-08)
 - **Buddy's chat now shows which AI really answered.** Under the name "Buddy" at the top of the chat, a line says who answered the last reply and with which model, e.g. "Answered by Groq (free)" with `openai/gpt-oss-20b` under it, "Answered by your local model", or "Answered by Claude Haiku 5.5". It follows every reply, so you see straight away when a free service, your local model or Claude took over (the small note under a reply still says why). It's the model that actually answered, not the one in Settings: if Claude's Haiku hands a question to Sonnet on the server, it says Sonnet.
 - If nobody could answer your last message, the line says so, and **Try again** brings it back. A new chat starts with the plan again ("Free services first, Claude last").
