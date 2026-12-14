@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.27.0 (2026-12-14)
+- **A formatting bar for notes, like Apple Notes.** While you type in a note, the bar on the keyboard has: **bulleted list** (press return and the next line gets a bullet too; return on an empty bullet ends the list), **outdent** and **indent**, **move line up** and **move line down**, **quote** (a bar at the start of the line) and a **divider line**. Photo, camera and voice note are at the end of the bar.
+- **Share a note** with the new share button at the top (Messages, WhatsApp, Mail, Apple Notes…). On a computer without a share menu it copies the note instead.
+- Notes stay plain text, so bullets and quotes look the same in search, when Buddy reads them, when you turn a note into a journal entry, and wherever you share it. Cut, copy, paste and select still come from your phone's own text menu.
+
 ## 1.26.0 (2026-12-14)
 - **Notes are now a full page to write in**, like Apple Notes. A big title line on top (press return to drop into the body), then the whole screen to write. Your photos, camera and voice notes sit in a small bar that rides on top of the keyboard, and an orange **✓** puts the keyboard away. Life area, tags, "turn it into", file and delete moved behind the **⋯** button, so the page is just your writing. Everything still saves as you type.
 - **New note:** the pencil button at the top of Notes, or the **New note** row in the Notes tab, opens a blank page. A note you leave empty isn't kept.

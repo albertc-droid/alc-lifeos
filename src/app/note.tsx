@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, type ScrollViewInstance, type TextInputInstance, type TextStyle } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance, type TextInputInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
 import { AttachBar, MediaStrip } from '@/components/Brain';
@@ -10,8 +10,9 @@ import { Btn, Chip, ConfirmBtn, Empty, Field, GlassIconButton, Muted, RemoveX, R
 import { BECAME, joinNote, newHashtags, splitNote } from '@/lib/brain';
 import { fileNote, patchNote, removeNote, smooth, turnNote, type TurnInto } from '@/lib/brainActions';
 import { fmtLong } from '@/lib/dates';
-import { tap } from '@/lib/haptics';
+import { tap, tick } from '@/lib/haptics';
 import { forgetMedia } from '@/lib/media';
+import { continueList, indent, insertDivider, moveLines, outdent, toggleBullet, toggleQuote, type Edit, type Sel } from '@/lib/noteFormat';
 import { selectAreas, uid, useStore } from '@/lib/store';
 import type { Media, Note } from '@/lib/types';
 import { font, PAGE, useTheme } from '@/theme';
@@ -59,6 +60,11 @@ export default function NotePage() {
   const geo = useRef({ viewH: 0, bodyY: 0, y: 0, caretAtEnd: true });
   const [titleH, setTitleH] = useState(0);
   const [viewH, setViewH] = useState(0);
+  // Formatting (v1.27.0): where the cursor is in the body, and a selection to put back after a tool changes the text.
+  const [inBody, setInBody] = useState(false);
+  const sel = useRef<Sel>({ start: 0, end: 0 });
+  const pending = useRef<Sel | null>(null);
+  const [shared, setShared] = useState<string | null>(null);
 
   const write = (nextTitle: string, nextBody: string, media?: Media[]) => {
     setParts({ title: nextTitle, body: nextBody });
@@ -84,6 +90,17 @@ export default function NotePage() {
       el.style.height = '0px';
       el.style.height = `${el.scrollHeight}px`;
     }
+  });
+
+  // Put the cursor back where a formatting tool left it, once the new text is on screen.
+  useEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    sel.current = p;
+    const r = bodyRef.current as unknown as { setSelection?: (a: number, b: number) => void; setSelectionRange?: (a: number, b: number) => void } | null;
+    if (Platform.OS === 'web') r?.setSelectionRange?.(p.start, p.end);
+    else r?.setSelection?.(p.start, p.end);
   });
 
   // Leaving: new #words become tags (the area if one is named), and a note emptied out isn't kept.
@@ -112,6 +129,32 @@ export default function NotePage() {
     write(v.slice(0, i), v.slice(i + 1) + (body ? (v.slice(i + 1) ? '\n' : '') + body : ''));
     bodyRef.current?.focus();
   };
+  const onBody = (v: string) => {
+    // Return on a bullet or quote line starts the next one the same way; return on an empty one ends the list.
+    const c = continueList(body, v, sel.current.start);
+    if (c) { pending.current = c.sel; write(title, c.text); return; }
+    write(title, v);
+  };
+  const apply = (f: (text: string, s: Sel) => Edit) => {
+    const r = f(body, sel.current);
+    tick();
+    if (r.text !== body) write(title, r.text);
+    pending.current = r.sel;
+    bodyRef.current?.focus();
+  };
+  const share = async () => {
+    const text = joinNote(title, body).trim();
+    if (!text) return;
+    try {
+      const nav = Platform.OS === 'web' ? (globalThis as { navigator?: { share?: unknown; clipboard?: { writeText: (x: string) => Promise<void> } } }).navigator : undefined;
+      if (Platform.OS !== 'web' || nav?.share) { await Share.share({ message: text, title: title || undefined }); return; }
+      await nav?.clipboard?.writeText(text);
+      setShared('Copied');
+    } catch {
+      setShared(Platform.OS === 'web' ? 'Couldn\'t copy' : null);
+    }
+    setTimeout(() => setShared(null), 2000);
+  };
   // Typing at the end of a long note: keep the line you're on above the keyboard.
   const follow = (h: number) => {
     const g = geo.current;
@@ -130,6 +173,7 @@ export default function NotePage() {
         <GlassIconButton icon="chevron-back" label="Back" onPress={leave} />
         <View style={{ flex: 1 }} />
         {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Unpin note' : 'Pin note'} onPress={() => { tap(); patchNote(id, { pinned: !n.pinned }); }} /> : null}
+        {n && (title || body) ? <GlassIconButton icon="share-outline" label="Share note" onPress={() => void share()} /> : null}
         {n ? <GlassIconButton icon="ellipsis-horizontal" label="Note options" onPress={() => { done(); setDetails(true); }} /> : null}
         {editing ? (
           <Pressable onPress={done} accessibilityRole="button" accessibilityLabel="Done" hitSlop={6}
@@ -148,16 +192,16 @@ export default function NotePage() {
           <T v="meta" c="mute" style={{ textAlign: 'center', marginBottom: 14 }}>{where ? `${where} · ` : ''}{stamp}</T>
           <TextInput ref={titleRef} value={title} onChangeText={onTitle} multiline scrollEnabled={false} autoFocus={fresh && !title}
             placeholder="Title" placeholderTextColor={t.faint} accessibilityLabel="Note title" autoCapitalize="sentences"
-            onFocus={() => setEditing(true)} onBlur={settle}
+            onFocus={() => { setEditing(true); setInBody(false); }} onBlur={settle}
             onContentSizeChange={(e) => setTitleH(e.nativeEvent.contentSize.height)}
             style={[{ fontFamily: font.serifMedium, fontSize: 30, lineHeight: 36, letterSpacing: -0.4, color: t.ink, padding: 0, paddingVertical: 4 },
               webNoOutline]} />
           <View onLayout={(e) => { geo.current.bodyY = e.nativeEvent.layout.y; }}>
             <TextInput ref={bodyRef} value={body} multiline scrollEnabled={false} autoFocus={fresh && !!title && !body}
               placeholder={title || media.length ? '' : 'Start writing…'} placeholderTextColor={t.faint} accessibilityLabel="Note" autoCapitalize="sentences"
-              onChangeText={(v) => write(title, v)}
-              onFocus={() => setEditing(true)} onBlur={settle}
-              onSelectionChange={(e) => { geo.current.caretAtEnd = e.nativeEvent.selection.end >= body.length - 1; }}
+              onChangeText={onBody}
+              onFocus={() => { setEditing(true); setInBody(true); }} onBlur={settle}
+              onSelectionChange={(e) => { sel.current = e.nativeEvent.selection; geo.current.caretAtEnd = e.nativeEvent.selection.end >= body.length - 1; }}
               onKeyPress={(e) => { if (e.nativeEvent.key === 'Backspace' && !body) titleRef.current?.focus(); }}
               onContentSizeChange={(e) => follow(e.nativeEvent.contentSize.height)}
               textAlignVertical="top"
@@ -178,13 +222,31 @@ export default function NotePage() {
         </View>
       </ScrollView>
 
-      {/* Toolbar: rides on the keyboard while typing, sits above the home bar otherwise. */}
-      <View style={{ borderTopWidth: 1, borderColor: t.lineSoft, paddingHorizontal: 16, paddingTop: 8, paddingBottom: editing ? 8 : Math.max(insets.bottom, 12), backgroundColor: t.ground }}>
+      {/* Toolbar: rides on the keyboard while typing, sits above the home bar otherwise. In the body it's the
+          formatting bar (like Apple Notes), with photo, camera and voice at its end. */}
+      <View style={{ borderTopWidth: 1, borderColor: t.lineSoft, paddingHorizontal: editing && inBody ? 8 : 16, paddingTop: 8, paddingBottom: editing ? 8 : Math.max(insets.bottom, 12), backgroundColor: t.ground }}>
         <View style={{ maxWidth: PAGE, width: '100%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <AttachBar compact onAdd={(m) => { smooth(); write(title, body, [...(useStore.getState().notes[id]?.media ?? []), ...m]); }} />
-          </View>
-          <Muted style={{ fontSize: 12 }}>{n ? wordsLabel(joinNote(title, body)) : ''}</Muted>
+          {editing && inBody ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" style={{ flex: 1 }}
+              contentContainerStyle={{ alignItems: 'center', gap: 2 }}>
+              <Tool label="Bulleted list" onPress={() => apply(toggleBullet)}><Ionicons name="list" size={22} color={t.ink} /></Tool>
+              <Tool label="Outdent" onPress={() => apply(outdent)}><Indent out /></Tool>
+              <Tool label="Indent" onPress={() => apply(indent)}><Indent /></Tool>
+              <Tool label="Move line up" onPress={() => apply((x, s2) => moveLines(x, s2, -1))}><Ionicons name="arrow-up" size={20} color={t.ink} /></Tool>
+              <Tool label="Move line down" onPress={() => apply((x, s2) => moveLines(x, s2, 1))}><Ionicons name="arrow-down" size={20} color={t.ink} /></Tool>
+              <Tool label="Quote" onPress={() => apply(toggleQuote)}><Quote /></Tool>
+              <Tool label="Divider line" onPress={() => apply(insertDivider)}><Ionicons name="remove-outline" size={24} color={t.ink} /></Tool>
+              <View style={{ width: 1, height: 22, backgroundColor: t.line, marginHorizontal: 6 }} />
+              <AttachBar compact onAdd={(m) => { smooth(); write(title, body, [...(useStore.getState().notes[id]?.media ?? []), ...m]); }} />
+            </ScrollView>
+          ) : (
+            <>
+              <View style={{ flex: 1 }}>
+                <AttachBar compact onAdd={(m) => { smooth(); write(title, body, [...(useStore.getState().notes[id]?.media ?? []), ...m]); }} />
+              </View>
+              <Muted style={{ fontSize: 12 }}>{shared ?? (n ? wordsLabel(joinNote(title, body)) : '')}</Muted>
+            </>
+          )}
         </View>
       </View>
 
@@ -196,6 +258,43 @@ export default function NotePage() {
         </Modal>
       ) : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/** A formatting button: 40 × 38, ink icon, instant press feedback. */
+function Tool({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={4}
+      style={({ pressed }) => ({ width: 42, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? t.selected : 'transparent', transform: [{ scale: pressed ? 0.92 : 1 }] })}>
+      {children}
+    </Pressable>
+  );
+}
+
+/** Three lines and a small arrow: indent (arrow left of the lines, pointing in) or outdent (arrow right, pointing out). */
+function Indent({ out }: { out?: boolean }) {
+  const t = useTheme();
+  const arrow = <Ionicons name={out ? 'caret-back' : 'caret-forward'} size={10} color={t.ink} />;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      {out ? null : arrow}
+      <View style={{ gap: 3 }}>
+        {[16, 12, 16].map((w, i) => <View key={i} style={{ width: w, height: 2, borderRadius: 1, backgroundColor: t.ink, alignSelf: out ? 'flex-start' : 'flex-end' }} />)}
+      </View>
+      {out ? arrow : null}
+    </View>
+  );
+}
+
+/** A quote bar beside a block of text. */
+function Quote() {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+      <View style={{ width: 2, height: 16, borderRadius: 1, backgroundColor: t.ink }} />
+      <View style={{ width: 13, height: 12, borderRadius: 3, backgroundColor: t.ink, opacity: 0.85 }} />
+    </View>
   );
 }
 
