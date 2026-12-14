@@ -36,6 +36,8 @@ export interface Settings {
   /** Phone calendar on the day plan (v1.19.0, phones only): on, and which calendars (missing = all) */
   calendarOn?: boolean;
   calendarIds?: string[] | null;
+  /** Keyboard shortcuts on the website (v1.28.0). Missing = on. ⌘K / Ctrl K works either way. */
+  shortcutsOn?: boolean;
   /** Last focus length picked, in minutes */
   focusMins?: number;
   /** App version last opened on this device, for the "Buddy was updated" note */

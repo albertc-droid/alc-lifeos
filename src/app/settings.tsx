@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { nativeGlass } from '@/components/Glass';
+import { useShortcutsOn } from '@/components/Shortcuts';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { AREA_COLORS, selectAreas, today, uid, useStore } from '@/lib/store';
@@ -29,6 +30,7 @@ export default function Settings() {
   return (
     <Screen eyebrow="Buddy: a LifeOS" title="Settings" back>
       <Appearance />
+      <KeyboardShortcuts />
       <Areas />
       <CheckinPopup />
       <Reminders />
@@ -70,6 +72,24 @@ function Appearance() {
             options={[{ value: 'apple', label: "Apple's" }, { value: 'buddy', label: "Buddy's" }]} />
         </>
       ) : null}
+    </Section>
+  );
+}
+
+/** Website only (v1.28.0): the keyboard shortcuts switch and the full list. */
+function KeyboardShortcuts() {
+  const on = useShortcutsOn();
+  const setSettings = useStore((s) => s.setSettings);
+  if (Platform.OS !== 'web') return null;
+  return (
+    <Section label="Keyboard shortcuts" gap={10} hint="On a computer: number keys jump between pages, C captures, B asks Buddy. Press ? anywhere to see them all.">
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Muted>Use keyboard shortcuts</Muted>
+        <Switch value={on} onValueChange={(v) => setSettings({ shortcutsOn: v })} accessibilityLabel="Use keyboard shortcuts" />
+      </Row>
+      <Row>
+        <Btn small kind="ghost" icon="keypad-outline" label="See all shortcuts" onPress={() => router.push('/shortcuts')} />
+      </Row>
     </Section>
   );
 }

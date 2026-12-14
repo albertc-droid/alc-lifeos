@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.28.0 (2026-12-14)
+- **Keyboard shortcuts on the website**, to get around without the mouse. Press **?** anywhere to see the list (or click **Keyboard shortcuts** at the bottom of the sidebar).
+- **Go to:** **1** Today, **2** Tasks, **3** Hub, **4** Goals, **5** Journal, **6** Time, **7** People, **8** Money, **9** Notes, **,** (comma) Settings. Hover over a sidebar row to see its key.
+- **Make something:** **C** (or ⌘K / Ctrl K, as before) quick capture, **T** a new task with all the details, **N** a new note on a full page, **J** write in your journal, **B** ask Buddy.
+- **Anywhere:** **/** jumps to the search box on the page (Tasks, Journal or Notes; elsewhere it opens your tasks' search), **Esc** closes a window or leaves the box you're typing in, so the keys work again.
+- Shortcuts are single keys, so they don't clash with your browser or computer, and they never fire while you're typing. You can switch them off in **Settings → Keyboard shortcuts** (⌘K / Ctrl K keeps working). Phones are unchanged.
+
 ## 1.27.0 (2026-12-14)
 - **A formatting bar for notes, like Apple Notes.** While you type in a note, the bar on the keyboard has: **bulleted list** (press return and the next line gets a bullet too; return on an empty bullet ends the list), **outdent** and **indent**, **move line up** and **move line down**, **quote** (a bar at the start of the line) and a **divider line**. Photo, camera and voice note are at the end of the bar.
 - **Share a note** with the new share button at the top (Messages, WhatsApp, Mail, Apple Notes…). On a computer without a share menu it copies the note instead.

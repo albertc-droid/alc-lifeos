@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { nativeGlass } from '@/components/Glass';
 import { AppleTabs } from '@/components/AppleTabs';
-import { NavBar, openCapture, TABS } from '@/components/NavBar';
+import { NavBar, TABS } from '@/components/NavBar';
 import { dayPart, needsPopup } from '@/lib/checkin';
 import { today, useStore } from '@/lib/store';
 import { useTheme, useWide } from '@/theme';
@@ -15,16 +15,6 @@ export default function TabsLayout() {
   useCheckinPopup();
   // iPhone on iOS 26+: Apple's own tab bar (real Liquid Glass, like WhatsApp), unless switched off in Settings.
   const apple = useStore((st) => nativeGlass && !wide && (st.settings.tabBar ?? 'apple') === 'apple');
-
-  // ⌘K / Ctrl+K opens quick capture on the web.
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCapture(); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, []);
 
   if (apple) return <View style={{ flex: 1, backgroundColor: t.ground }}><AppleTabs /></View>;
 

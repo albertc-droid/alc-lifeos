@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
+import { Shortcuts } from '@/components/Shortcuts';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { fixTelosEscapes, useStore } from '@/lib/store';
@@ -78,9 +79,11 @@ export default function RootLayout() {
           <Stack.Screen name="capture" options={sheet} />
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
+          <Stack.Screen name="shortcuts" options={sheet} />
         </Stack>
       ) : null}
       {ready ? <UpdatedNote /> : null}
+      {ready ? <Shortcuts /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>
           <ActivityIndicator color={t.mute} />
