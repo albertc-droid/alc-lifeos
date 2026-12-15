@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.28.2 (2026-12-15)
+- You can now see at a glance when a note is pinned. On the note's page the pin button turns orange with an orange ring, and "Pinned" shows in orange above the title. In the notes list, a pinned note has a bigger orange pin and a "Pinned" tag.
+
 ## 1.28.1 (2026-12-15)
 - **Fixed: the note pin no longer gets stuck.** Tapping **Unpin** on the pinned note on Today did nothing when it was your only pinned note (and nothing else, like a highlight, could take its place): the note stayed there saying "A note you pinned". Now it leaves Today straight away. The same goes for a note you unpin on its own page, or on another device: it no longer lingers on Today.
 - **On the website**, clicking the pin while you were typing in a note could miss: the click took the cursor out of the note, the orange ✓ disappeared and the buttons slid sideways under the mouse. The cursor now stays put and the buttons stay where they are, so the click always lands.
