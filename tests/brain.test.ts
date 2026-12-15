@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  b64ToBytes, brainSummary, candKey, fmtSecs, inboxNotes, isUrl, kindFromUrl, lastShown, noteTitle, parseNoteLine, parseReadLine,
+  b64ToBytes, brainSummary, candKey, fmtSecs, inboxNotes, isStalePick, isUrl, kindFromUrl, lastShown, noteTitle, parseNoteLine, parseReadLine,
   pickResurface, resurfaceCandidates, searchBrain, titleFromUrl,
 } from '../src/lib/brain.ts';
 import type { Journal, Note, Read } from '../src/lib/types.ts';
@@ -85,4 +85,17 @@ test('full-page writer: only new #words become tags, an area name becomes the ar
   assert.deepEqual(newHashtags('', 'Plan #idea and #Idea, #work', areas), { tags: ['idea'], areaId: 'area-work' });
   assert.deepEqual(newHashtags('old #idea', 'old #idea\nnew #book', areas), { tags: ['book'], areaId: null });
   assert.deepEqual(newHashtags('', 'no tags, a#b, #', areas), { tags: [], areaId: null });
+});
+
+test('brain: unpinning the only pinned note leaves nothing to show, so Today drops it (v1.28.1)', () => {
+  const pinned = note({ id: 'p', text: 'Pinned idea', pinned: true });
+  const pick = { kind: 'note' as const, id: 'p' };
+  assert.equal(isStalePick(pick, resurfaceCandidates([], [pinned])), false);
+  const after = resurfaceCandidates([], [{ ...pinned, pinned: false }]);
+  assert.equal(pickResurface(after, new Map(), '2026-12-15', [candKey(pick)]), null);
+  assert.equal(isStalePick(pick, after), true);
+  // A highlight marked "Not again" is stale too; a deleted note as well.
+  const r = read({ highlights: [{ id: 'h', text: 'Quote', at: 1, hidden: true }] });
+  assert.equal(isStalePick({ kind: 'highlight', id: 'h' }, resurfaceCandidates([r], [])), true);
+  assert.equal(isStalePick(pick, resurfaceCandidates([], [{ ...pinned, deleted: true }])), true);
 });

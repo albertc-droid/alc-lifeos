@@ -171,6 +171,9 @@ export function resurfaceCandidates(reads: Read[], notes: Note[]): Candidate[] {
   return out;
 }
 
+/** Today's pick can't be shown any more: its note was unpinned or deleted, or its highlight marked "Not again". */
+export const isStalePick = (pick: Pick<Candidate, 'kind' | 'id'>, cands: Candidate[]) => !cands.some((c) => candKey(c) === candKey(pick));
+
 /** When each candidate was last shown (or skipped), from the daily check-in records. */
 export function lastShown(journal: Pick<Journal, 'date' | 'resurface' | 'deleted'>[]): Map<string, string> {
   const m = new Map<string, string>();
