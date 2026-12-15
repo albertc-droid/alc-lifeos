@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Btn, Chip, Empty, Field, Screen, Section, TaskRow } from '@/components/ui';
 import { filterTasks, selectAreas, selectGoals, selectTasks, today, useStore, type TaskFilter } from '@/lib/store';
+import { KeyBadge, badgeKey } from '@/components/Shortcuts';
 
 const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -38,7 +39,7 @@ export default function Tasks() {
       eyebrow="Capture fast, sort later"
       title="Tasks"
       sub={`${open.length} open${overdue ? ` · ${overdue} overdue` : ''}`}
-      right={<Btn small label="New" icon="add" onPress={() => router.push('/task')} />}
+      right={<KeyBadge k={badgeKey('task')}><Btn small label="New" icon="add" onPress={() => router.push('/task')} /></KeyBadge>}
     >
       <View style={{ gap: 12 }}>
         <QuickAdd />
@@ -53,7 +54,7 @@ export default function Tasks() {
             <Chip key={a.id} label={a.name} color={a.color} active={area === a.id} onPress={() => setArea(area === a.id ? null : a.id)} />
           ))}
         </ScrollView>
-        <Field value={q} onChangeText={setQ} placeholder="Search tasks" accessibilityLabel="Search tasks" clearButtonMode="while-editing" />
+        <KeyBadge k={badgeKey('search')} at="inside"><Field value={q} onChangeText={setQ} placeholder="Search tasks" accessibilityLabel="Search tasks" clearButtonMode="while-editing" /></KeyBadge>
       </View>
 
       <Section label={label} meta={list.length ? String(list.length) : undefined}>

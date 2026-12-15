@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.30.0 (2026-12-15)
+- **On the website, hold Ctrl (⌘ on a Mac) to see the shortcut keys.** After a moment, each key shows as a small dark badge on the part of the screen it opens: the sidebar rows (1–9, comma for Settings, B for Buddy, C for quick capture, ? for the list), the Hub tiles for Time, People, Money, Notes, Buddy and Settings, **New** on Tasks (T), the new-note button on Notes (N), **Write** on Journal (J) and the search boxes (/). Let go of Ctrl and they fade away; then press the key.
+- A quick Ctrl press, like Ctrl K or Ctrl C, doesn't show them, and nor does holding Ctrl while you're typing in a box (the keys don't work there). Switching the shortcuts off in Settings switches the badges off too. Phones don't change.
+
 ## 1.29.0 (2026-12-15)
 - **The + button opens a menu now**, styled after Slack's: a rounded card just above the tab bar with four choices, each with an icon, a name and a short line under it: **Task** (with a day and details), **Note** (a full page to write on), **Journal** (write about today) and **Focus** (start a focus timer). The wide button at the bottom, **Quick capture**, opens the one-line card the + used to open straight away (task, note, something that bugged you, a spark). Tap outside the card to close it.
 - On the website the keyboard shortcuts are unchanged: C or ⌘K / Ctrl K still opens quick capture directly, and on a computer the menu shows each row's key. The Quick capture widget on your phone also still opens the one-line card directly.

@@ -14,6 +14,7 @@ import { selectAreas, selectNotes, selectReads, useStore } from '@/lib/store';
 import { useSyncStatus } from '@/lib/sync';
 import type { Note, Read } from '@/lib/types';
 import { useTheme } from '@/theme';
+import { KeyBadge, badgeKey } from '@/components/Shortcuts';
 
 type Tab = 'inbox' | 'notes' | 'reading' | 'highlights';
 
@@ -37,9 +38,9 @@ export default function Notes() {
     { value: 'reading', label: 'Reading' }, { value: 'highlights', label: 'Highlights' },
   ];
   return (
-    <Screen eyebrow="Second brain" title="Notes" back right={<GlassIconButton icon="create-outline" label="New note" onPress={() => newNote()} />}
+    <Screen eyebrow="Second brain" title="Notes" back right={<KeyBadge k={badgeKey('note')}><GlassIconButton icon="create-outline" label="New note" onPress={() => newNote()} /></KeyBadge>}
       sub={[`${notes.length} note${notes.length === 1 ? '' : 's'}`, `${reads.length} on the reading list`, hl ? `${hl} highlight${hl === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')}>
-      <Field value={q} onChangeText={setQ} placeholder="Search notes, reading and highlights" accessibilityLabel="Search your second brain" returnKeyType="search" />
+      <KeyBadge k={badgeKey('search')} at="inside"><Field value={q} onChangeText={setQ} placeholder="Search notes, reading and highlights" accessibilityLabel="Search your second brain" returnKeyType="search" /></KeyBadge>
       {q.trim() ? <Results q={q} notes={notes} reads={reads} /> : (
         <>
           <Segmented label="Second brain section" value={tab} options={tabs} onChange={(v) => { smooth(); setTab(v); }} />

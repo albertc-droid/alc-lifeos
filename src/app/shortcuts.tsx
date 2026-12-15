@@ -42,7 +42,7 @@ export default function ShortcutsSheet() {
         </View>
       ))}
       <Muted>
-        They work whenever you’re not typing in a box. Going back a page is your browser’s own: {mac ? '⌘[' : 'Alt ←'}.
+        Hold {mac ? '⌘' : 'Ctrl'} for a moment to see each key on the part of the screen it opens, then let go and press the key. They work whenever you’re not typing in a box. Going back a page is your browser’s own: {mac ? '⌘[' : 'Alt ←'}.
       </Muted>
     </Sheet>
   );
