@@ -6,7 +6,7 @@ import { useKeyboardOpen } from '@/lib/keyboard';
 import { font, useEvening, useTheme } from '@/theme';
 import { BuddyButton } from './Buddy';
 import { Glass } from './Glass';
-import { openBuddy, openCapture, TABS } from './NavBar';
+import { openAdd, openBuddy, TABS } from './NavBar';
 
 /** SF Symbols for each tab (outline / filled when selected). */
 const SF: Record<string, { default: string; selected: string }> = {
@@ -54,7 +54,7 @@ function FloatingButtons() {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', right: 16, bottom: insets.bottom + 78, alignItems: 'center', gap: 12 }}>
       <BuddyButton onPress={openBuddy} size={48} />
-      <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture">
+      <Pressable onPress={openAdd} accessibilityRole="button" accessibilityLabel="Add something">
         <Glass radius={26} interactive style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="add" size={24} color={t.ink} />
         </Glass>
