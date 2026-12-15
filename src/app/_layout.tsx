@@ -77,6 +77,7 @@ export default function RootLayout() {
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="task" options={sheet} />
           <Stack.Screen name="capture" options={sheet} />
+          <Stack.Screen name="add" options={sheet} />
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="shortcuts" options={sheet} />

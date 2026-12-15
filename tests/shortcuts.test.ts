@@ -54,3 +54,17 @@ test('shortcuts: typing targets, labels and the list', () => {
   assert.equal(new Set(keys).size, keys.length);
   for (const s of SHORTCUTS.filter((x) => x.group === 'Go to')) assert.ok(HREF[s.action], s.action);
 });
+
+test('+ menu: rows lead to the same pages as their keyboard shortcuts', async () => {
+  const { PLUS_MAIN, PLUS_ROWS, plusHref } = await import('../src/lib/plusMenu.ts');
+  assert.deepEqual(PLUS_ROWS.map((x) => x.id), ['task', 'note', 'entry', 'focus']);
+  assert.equal(PLUS_MAIN.id, 'capture');
+  for (const x of [...PLUS_ROWS, PLUS_MAIN]) {
+    if (x.shortcut) assert.ok(SHORTCUTS.some((s) => s.action === x.shortcut), x.id);
+  }
+  assert.equal(plusHref('capture', '2026-12-15'), '/capture');
+  assert.equal(plusHref('task', '2026-12-15'), '/task');
+  assert.deepEqual(plusHref('note', '2026-12-15'), { pathname: '/note', params: { new: '1' } });
+  assert.deepEqual(plusHref('entry', '2026-12-15'), { pathname: '/entry', params: { kind: 'free', date: '2026-12-15' } });
+  assert.equal(plusHref('focus', '2026-12-15'), '/focus');
+});

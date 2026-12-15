@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
+import { tap } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { keyLabel, type ShortcutAction } from '@/lib/shortcuts';
 import { nearestTab, TAB_STEP, TAB_W, tabUnits } from '@/lib/tabPill';
@@ -24,6 +25,8 @@ export const TABS: { name: string; title: string; icon: IconName; active: IconNa
 
 export const openCapture = () => router.push('/capture');
 export const openBuddy = () => router.push('/buddy');
+/** The phone + (v1.29.0): opens the + menu (src/app/add.tsx); quick capture is its wide bottom button. */
+export const openAdd = () => { tap(); router.push('/add'); };
 
 /** Custom nav: floating glass bar + capture button on phones, glass sidebar on wide screens. Same on iOS, Android, web. */
 export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
@@ -100,7 +103,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         {/* Buddy floats above the + (a column, so both stay inside the bar's touch area on Android). */}
         <View pointerEvents="box-none" style={{ alignItems: 'center', gap: 12 }}>
           <BuddyButton onPress={openBuddy} />
-          <Pressable onPress={openCapture} accessibilityRole="button" accessibilityLabel="Quick capture">
+          <Pressable onPress={openAdd} accessibilityRole="button" accessibilityLabel="Add something">
             <Glass radius={31} interactive style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="add" size={26} color={t.ink} />
             </Glass>
