@@ -184,7 +184,7 @@ export default function NotePage() {
             these buttons sideways between press and release, so the click missed: the pin looked stuck (v1.28.1). */}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
           {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}>
-        {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Unpin note' : 'Pin note'} onPress={togglePin} /> : null}
+        {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Pinned. Tap to unpin' : 'Pin note'} onPress={togglePin} on={!!n.pinned} /> : null}
         {n && (title || body) ? <GlassIconButton icon="share-outline" label="Share note" onPress={() => void share()} /> : null}
         {n ? <GlassIconButton icon="ellipsis-horizontal" label="Note options" onPress={() => { done(); setDetails(true); }} /> : null}
         {editing ? (
@@ -202,7 +202,17 @@ export default function NotePage() {
         onLayout={(e) => { geo.current.viewH = e.nativeEvent.layout.height; setViewH(e.nativeEvent.layout.height); }}
         contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 40 }}>
         <View style={{ maxWidth: PAGE, width: '100%', alignSelf: 'center' }}>
-          <T v="meta" c="mute" style={{ textAlign: 'center', marginBottom: 14 }}>{where ? `${where} · ` : ''}{stamp}</T>
+          {/* "Pinned" leads the date line in ember while the note is pinned, so it shows without looking at the top bar. */}
+          <Row style={{ justifyContent: 'center', gap: 4, marginBottom: 14 }}>
+            {n?.pinned ? (
+              <>
+                <Ionicons name="pin" size={12} color={t.ember} />
+                <T v="meta" style={{ color: t.ember }}>Pinned</T>
+                <T v="meta" c="mute">·</T>
+              </>
+            ) : null}
+            <T v="meta" c="mute" style={{ textAlign: 'center' }}>{where ? `${where} · ` : ''}{stamp}</T>
+          </Row>
           <TextInput ref={titleRef} value={title} onChangeText={onTitle} multiline scrollEnabled={false} autoFocus={fresh && !title}
             placeholder="Title" placeholderTextColor={t.faint} accessibilityLabel="Note title" autoCapitalize="sentences"
             onFocus={() => { setEditing(true); setInBody(false); }} onBlur={settle}

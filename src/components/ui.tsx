@@ -178,13 +178,25 @@ export function Btn({ label, onPress, kind = 'primary', icon, small, disabled, a
 }
 
 /** Round glass button that floats over the page (settings, back). */
-export function GlassIconButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+/**
+ * A round glass button. Give it `on` to make it a toggle (the note pin): when on it turns into an ember-tinted disc
+ * with an ember ring and icon, so you can tell at a glance (v1.28.2, user: the pin "is not visible enough").
+ */
+export function GlassIconButton({ icon, label, onPress, on }: { icon: IconName; label: string; onPress: () => void; on?: boolean }) {
   const t = useTheme();
+  const toggle = on === undefined ? {} : { 'aria-pressed': on };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
-      <Glass radius={22} interactive style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={20} color={t.ink} />
-      </Glass>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} {...toggle}>
+      {on ? (
+        <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: t.ember + (t.dark ? '33' : '1F'), borderWidth: 1.5, borderColor: t.ember }}>
+          <Ionicons name={icon} size={20} color={t.ember} />
+        </View>
+      ) : (
+        <Glass radius={22} interactive style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name={icon} size={20} color={t.ink} />
+        </Glass>
+      )}
     </Pressable>
   );
 }

@@ -254,15 +254,16 @@ export function NoteRow({ n, right }: { n: Note; right?: React.ReactNode }) {
   const photos = (n.media ?? []).filter((m) => m.kind === 'photo');
   const voices = (n.media ?? []).filter((m) => m.kind === 'voice');
   return (
-    <Pressable onPress={() => router.push({ pathname: '/note', params: { id: n.id } })} accessibilityRole="button" accessibilityLabel={`Note: ${title}`}
+    <Pressable onPress={() => router.push({ pathname: '/note', params: { id: n.id } })} accessibilityRole="button" accessibilityLabel={`${n.pinned ? 'Pinned note' : 'Note'}: ${title}`}
       style={({ pressed }) => ({ flexDirection: 'row', gap: 12, paddingVertical: 12, borderBottomWidth: 1, borderColor: t.lineSoft, backgroundColor: pressed ? t.selected : 'transparent' })}>
       <View style={{ flex: 1, gap: 4 }}>
         <Row style={{ gap: 6 }}>
-          {n.pinned ? <Ionicons name="pin" size={13} color={t.ember} /> : null}
+          {n.pinned ? <Ionicons name="pin" size={15} color={t.ember} accessibilityLabel="Pinned" /> : null}
           <T v="bodyMedium" numberOfLines={2} style={{ flex: 1 }}>{title}</T>
         </Row>
         {rest ? <T v="small" c="mute" numberOfLines={2}>{rest}</T> : null}
         <Row wrap style={{ gap: 6 }}>
+          {n.pinned ? <Tag label="Pinned" color={t.ember} /> : null}
           {voices.length ? <Tag label={`🎙 ${fmtSecs(voices[0].secs ?? 0)}${voices.length > 1 ? ` +${voices.length - 1}` : ''}`} /> : null}
           {area ? <Tag label={area.name} color={area.color} /> : null}
           {(n.tags ?? []).map((x) => <Tag key={x} label={`#${x}`} />)}
