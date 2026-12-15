@@ -17,7 +17,7 @@ export const DEFAULT_CATEGORIES: MoneyCategory[] = [
   { id: 'other', name: 'Other', icon: 'ellipsis-horizontal' },
 ];
 
-export const CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'SGD', 'THB', 'JPY'];
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'SGD', 'IDR', 'THB', 'JPY'];
 
 export const EVERY: { every: BillEvery; label: string; per: string }[] = [
   { every: 'week', label: 'Weekly', per: 'a week' },
@@ -41,14 +41,17 @@ export function moneyOrDefault(m?: MoneySettings | null): MoneySettings {
 // ---------- amounts ----------
 
 /**
- * An amount from what people type: "12.50", "$12.50", "1,250", "1.250,50", "12,5", "฿120", "12k", "1.5m".
+ * An amount from what people type: "12.50", "$12.50", "1,250", "1.250,50", "12,5", "฿120", "12k", "1.5m", "Rp85.000", "85rb", "1.2jt".
  * A comma or dot followed by exactly 1–2 digits at the end is the decimal mark; otherwise it groups thousands.
  */
 export function parseAmount(input: string): number | null {
   let s = input.trim().toLowerCase().replace(/[\s'’_]/g, '');
+  s = s.replace(/^rp\.?/, ''); // rupiah: "Rp85.000", "rp 85k"
   s = s.replace(/^(?:[^\w\s.,]+|[a-z]{3}[^\w\s.,]*)/, '').replace(/(?:[^\w\s.,]+|[a-z]{3})$/, ''); // "$", "฿", "usd" before / after
-  const mult = s.endsWith('k') ? 1000 : s.endsWith('m') ? 1_000_000 : 1;
-  if (mult > 1) s = s.slice(0, -1);
+  // "12k", "1.5m", and the Indonesian "85rb" (ribu, thousand) and "1.2jt" (juta, million), v1.31.0
+  const suffix = s.match(/(k|m|rb|jt)$/)?.[1];
+  const mult = suffix === 'k' || suffix === 'rb' ? 1000 : suffix === 'm' || suffix === 'jt' ? 1_000_000 : 1;
+  if (suffix) s = s.slice(0, -suffix.length);
   if (!/^\d[\d.,]*$/.test(s) && !/^[.,]\d+$/.test(s)) return null;
   const lastSep = Math.max(s.lastIndexOf('.'), s.lastIndexOf(','));
   let n: number;

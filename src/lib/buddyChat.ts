@@ -1,11 +1,14 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_LOOKUPS, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
-import { addRead, addNote, fileNote, patchNote, turnNote } from './brainActions';
+import { addRead, addNote, fileNote, patchNote, removeNote, turnNote } from './brainActions';
+import { getMoney } from './moneyActions';
+import { cancelFocusEnd } from './notifications';
+import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
@@ -107,11 +110,25 @@ async function runBuddy(day: string): Promise<void> {
     }
     reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}) };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, today: today() };
     const actions: ActionItem[] = [];
+    let missed = 0;
+    let acted = 0;
     for (const c of reply.calls) {
       const action = parseAction(c.name, c.input, data);
-      if (action) actions.push({ id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' });
+      if (!action) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
+      const item: ActionItem = { id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' };
+      // Asked for in so many words (v1.31.0): done straight away, with an Undo on its card. A focus timer that would end the
+      // one running, or anything past MAX_ACTS, waits for a tap instead.
+      const canAct = actsNow(c.name, c.input) && acted < MAX_ACTS && !(action.kind === 'start_focus' && (getRunning() || actions.some((a) => a.auto && a.action.kind === 'start_focus')));
+      if (canAct) {
+        if (!acted) tap();
+        item.undo = applyAction(action, day);
+        item.status = 'done';
+        item.auto = true;
+        acted++;
+      }
+      actions.push(item);
     }
     // Ids are for tool calls only; take any that slipped into the text back out.
     let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {})]);
@@ -120,7 +137,7 @@ async function runBuddy(day: string): Promise<void> {
     useBuddy.getState().push({
       id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
       lookups: lookups.length ? lookups : undefined,
-      note: noteFor(reply),
+      note: [noteFor(reply), missed ? `${missed === 1 ? 'One thing Buddy tried to do' : `${missed} things Buddy tried to do`} didn’t fit your data, so nothing changed for ${missed === 1 ? 'it' : 'them'}.` : null].filter(Boolean).join(' ') || undefined,
       route: reply.via ? { via: reply.via, ...(reply.model ? { model: reply.model } : {}) } : undefined,
     });
   } catch (e) {
@@ -145,11 +162,41 @@ export function decide(msgId: string, actionId: string, yes: boolean, day: strin
   if (!msg || !item || item.status !== 'pending') return;
   let action = item.action;
   if (yes && edited?.trim()) action = withText(action, edited.trim());
-  if (yes) { tap(); applyAction(action, day); }
+  let undo: Undo | undefined;
+  if (yes) { tap(); undo = applyAction(action, day); }
   useBuddy.getState().update(msgId, (m: ChatMsg) => ({
     ...m,
-    actions: m.actions?.map((a) => (a.id === actionId ? { ...a, action, status: yes ? 'done' : 'skipped' } : a)),
+    actions: m.actions?.map((a) => (a.id === actionId ? { ...a, action, status: yes ? 'done' : 'skipped', ...(undo ? { undo } : {}) } : a)),
   }));
+}
+
+/** Undo on a done card (v1.31.0): takes the change back and marks the card "Undone". */
+export function undoAction(msgId: string, actionId: string): void {
+  const msg = useBuddy.getState().chat.find((m) => m.id === msgId);
+  const item = msg?.actions?.find((a) => a.id === actionId);
+  if (!item || item.status !== 'done' || !item.undo) return;
+  tap();
+  runUndo(item.undo);
+  useBuddy.getState().update(msgId, (m: ChatMsg) => ({
+    ...m,
+    actions: m.actions?.map((a) => (a.id === actionId ? { ...a, status: 'undone' } : a)),
+  }));
+}
+
+/** Take a change back. Records someone has since deleted stay deleted; a focus that already ended keeps its minutes. */
+export function runUndo(u: Undo): void {
+  const s = useStore.getState();
+  for (const p of u.patch ?? []) {
+    if ((s[p.coll] as Record<string, unknown>)?.[p.id]) s.patch(p.coll, p.id, p.changes as never);
+  }
+  for (const r of u.remove ?? []) {
+    const rec = (s[r.coll] as Record<string, { deleted?: boolean; endedAt?: number | null }>)?.[r.id];
+    if (!rec || rec.deleted) continue;
+    if (r.coll === 'focus' && rec.endedAt) continue;
+    if (r.coll === 'notes') removeNote(r.id); else s.remove(r.coll, r.id);
+  }
+  if (u.focus) void cancelFocusEnd();
+  if (u.big3) s.patchJournal(u.big3.date, { big3: u.big3.items as never });
 }
 
 /** The editable text on a card (task title, goal title, habit name, journal prompt). */
@@ -177,33 +224,56 @@ function withText(a: BuddyAction, text: string): BuddyAction {
   }
 }
 
-export function applyAction(a: BuddyAction, day: string): void {
+/** Make the change. Returns how to undo it (nothing for a journal prompt or sorting a note). */
+export function applyAction(a: BuddyAction, day: string): Undo | undefined {
   const s = useStore.getState();
   const now = Date.now();
   switch (a.kind) {
-    case 'add_task':
+    case 'add_task': {
+      const id = uid();
       s.upsert('tasks', {
-        id: uid(), title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due,
+        id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due,
         priority: a.priority, done: false, createdAt: now, updatedAt: now,
       });
-      return;
+      return { remove: [{ coll: 'tasks', id }] };
+    }
     case 'complete_task':
-      if (s.tasks[a.taskId] && !s.tasks[a.taskId].done) s.patch('tasks', a.taskId, { done: true, doneAt: today() });
-      return;
-    case 'move_task':
-      if (s.tasks[a.taskId]) s.patch('tasks', a.taskId, { due: a.due });
-      return;
-    case 'add_goal':
+      if (!s.tasks[a.taskId] || s.tasks[a.taskId].done) return undefined;
+      s.patch('tasks', a.taskId, { done: true, doneAt: today() });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { done: false, doneAt: null } }] };
+    case 'move_task': {
+      const t = s.tasks[a.taskId];
+      if (!t) return undefined;
+      s.patch('tasks', a.taskId, { due: a.due });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { due: t.due ?? null } }] };
+    }
+    case 'log_spend': {
+      const id = uid();
+      s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'spends', id }] };
+    }
+    case 'start_focus': {
+      const title = a.title ?? (a.taskId ? s.tasks[a.taskId]?.title ?? null : null);
+      const f = startFocus({ mins: a.mins, title, taskId: a.taskId, areaId: a.taskId ? s.tasks[a.taskId]?.areaId ?? null : null });
+      return { remove: [{ coll: 'focus', id: f.id }], focus: true };
+    }
+    case 'add_goal': {
+      const id = uid();
       s.upsert('goals', {
-        id: uid(), title: a.title, why: a.why ?? undefined, areaId: a.areaId, target: a.target, status: 'active', createdAt: now, updatedAt: now,
+        id, title: a.title, why: a.why ?? undefined, areaId: a.areaId, target: a.target, status: 'active', createdAt: now, updatedAt: now,
         milestones: a.steps.map((title) => ({ id: uid(), title, done: false })),
       });
-      return;
-    case 'add_habit':
-      s.upsert('habits', { id: uid(), name: a.name, areaId: a.areaId, log: {}, order: selectHabits(s).length, createdAt: now, updatedAt: now });
-      return;
+      return { remove: [{ coll: 'goals', id }] };
+    }
+    case 'add_habit': {
+      const id = uid();
+      s.upsert('habits', { id, name: a.name, areaId: a.areaId, log: {}, order: selectHabits(s).length, createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'habits', id }] };
+    }
     case 'set_big_three': {
       const date = a.day === 'tomorrow' ? addDays(day, 1) : day;
+      const before = s.journalFor(date).big3 ?? [];
+      const made: string[] = [];
       // Each item links to the task or habit it names; anything new becomes a task for that day (v1.8.0).
       const big3 = [0, 1, 2].map((i) => {
         const title = a.items[i];
@@ -212,35 +282,40 @@ export function applyAction(a: BuddyAction, day: string): void {
         const ref = matchSource(title, selectTasks(st), selectHabits(st));
         if (ref) return { title, done: false, ref };
         const task = st.quickAdd(title, { due: date });
+        if (task) made.push(task.id);
         return task ? { title: task.title, done: false, ref: { kind: 'task' as const, id: task.id } } : { title, done: false, ref: null };
       });
       s.patchJournal(date, { big3 });
-      return;
+      return { big3: { date, items: before }, remove: made.map((id) => ({ coll: 'tasks' as const, id })) };
     }
-    case 'plan_blocks':
+    case 'plan_blocks': {
+      const ids: string[] = [];
       for (const b of a.blocks) {
+        const id = uid();
+        ids.push(id);
         s.upsert('blocks', {
-          id: uid(), date: a.date, start: b.start, mins: b.mins, title: b.title, areaId: b.areaId, focus: b.focus,
+          id, date: a.date, start: b.start, mins: b.mins, title: b.title, areaId: b.areaId, focus: b.focus,
           ref: matchSource(b.title, selectTasks(useStore.getState()), selectHabits(useStore.getState())), createdAt: now, updatedAt: now,
         });
       }
-      return;
+      return { remove: ids.map((id) => ({ coll: 'blocks' as const, id })) };
+    }
     case 'save_note': {
       const n = addNote(a.text);
       if (n && a.areaId) patchNote(n.id, { areaId: a.areaId });
-      return;
+      return n ? { remove: [{ coll: 'notes', id: n.id }] } : undefined;
     }
     case 'file_note':
       if (a.as === 'note') fileNote(a.noteId, a.areaId ?? undefined);
       else turnNote(a.noteId, a.as, { title: a.title, areaId: a.areaId ?? undefined, due: a.due });
-      return;
+      return undefined;
     case 'add_reading': {
       const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });
       if (r) useStore.getState().patch('reads', r.id, { by: a.by, kind: a.readKind });
-      return;
+      return r ? { remove: [{ coll: 'reads', id: r.id }] } : undefined;
     }
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });
-      return;
+      return undefined;
   }
 }
