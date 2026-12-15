@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.31.0 (2026-12-15)
+- **Buddy does what you tell him in chat.** Say “spent 85k on lunch”, “grab 23k yesterday”, “remind me to call Mom Friday”, “I finished the report”, “move the gym class to Thursday”, “focus 25 min on the report”, “save this idea: …” or “add Atomic Habits to my reading list”, and he logs the spend in Money, adds or updates the task, starts the focus timer, saves the note or adds the book straight away. A card under his reply shows what he did, with an **Undo** button; a focus card also has **Open timer**.
+- His own ideas still wait for you: when he suggests something you didn't ask for, it comes as a card with a button to confirm, as before. Goals, habits, the big three, time blocks and journal prompts always wait for your tap. Cards you confirm now have **Undo** too.
+- Amounts are read the way you type them, including rupiah: 85k, 85rb, Rp85.000, 1.2jt. Buddy picks the spend category from what it was for (lunch and kopi go under Food & drink, Grab and parking under Transport) or from what you say. The same amounts now work in Money's own one-line spend box, and IDR is among the currency choices.
+- This works with every brain Buddy uses, the free ones included. Sorting your notes inbox moved fully to **Sort with Buddy** on the Notes page (Buddy's chat only has room for 12 kinds of action).
+
 ## 1.30.0 (2026-12-15)
 - **On the website, hold Ctrl (⌘ on a Mac) to see the shortcut keys.** After a moment, each key shows as a small dark badge on the part of the screen it opens: the sidebar rows (1–9, comma for Settings, B for Buddy, C for quick capture, ? for the list), the Hub tiles for Time, People, Money, Notes, Buddy and Settings, **New** on Tasks (T), the new-note button on Notes (N), **Write** on Journal (J) and the search boxes (/). Let go of Ctrl and they fade away; then press the key.
 - A quick Ctrl press, like Ctrl K or Ctrl C, doesn't show them, and nor does holding Ctrl while you're typing in a box (the keys don't work there). Switching the shortcuts off in Settings switches the badges off too. Phones don't change.

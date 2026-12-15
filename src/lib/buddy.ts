@@ -14,10 +14,10 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
-import { moneySummary, type MoneyData } from './money.ts';
+import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Coll, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -32,7 +32,9 @@ How you answer:
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 
-Suggesting changes: you have tools to add a task, finish or move a task, set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), open a journal prompt, save a note or idea to their notes inbox, sort a note from the inbox (into a task, goal, journal entry, spark, the reading list, or just file it under a life area), and add a book, article, video or podcast to their reading list. A tool call only shows them a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim something is done. Earlier suggestions in this chat end with a note in square brackets saying what they did with it. In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, or add something to their reading list. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+
+Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
 Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
 
@@ -42,33 +44,54 @@ Care: you're a friend and coach, not a therapist or doctor. If they mention self
 export interface ToolDef { name: string; description: string; input_schema: Record<string, unknown> }
 
 const str = (description: string) => ({ type: 'string', description });
+/** Every tool that can act straight away has it (v1.31.0); kept short because it repeats in each tool. */
+const asked = { type: 'boolean', description: 'true if their last message asked for exactly this (done now, with an Undo); false for your own idea (a card to confirm).' };
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object', properties, required, additionalProperties: false });
 
 export const BUDDY_TOOLS: ToolDef[] = [
   {
     name: 'add_task',
-    description: 'Suggest a new task. Shows the user a card; it is added only if they tap "Do it".',
+    description: 'Add a task ("remind me to…" = a task due that day).',
     input_schema: obj({
+      asked,
       title: str('Short task title, starting with a verb, e.g. "Call the dentist".'),
       due: str('Optional due date, YYYY-MM-DD. Leave out for no date.'),
       area: str('Optional: one of the user\'s life area names, exactly as in the snapshot.'),
       priority: { type: 'string', enum: ['high', 'normal', 'low'], description: 'Optional. Default normal.' },
       goal_id: str('Optional: id of the goal this task moves forward (g:… id from the snapshot, without the "g:").'),
       notes: str('Optional extra detail.'),
-    }, ['title']),
+    }, ['asked', 'title']),
   },
   {
-    name: 'complete_task',
-    description: 'Suggest marking an existing open task as done. Use the task id from the snapshot.',
-    input_schema: obj({ task_id: str('Task id from the snapshot (without the "t:").') }, ['task_id']),
-  },
-  {
-    name: 'move_task',
-    description: 'Suggest moving an existing open task to another day, or taking its date off.',
+    name: 'update_task',
+    description: 'Mark an open task done, or move it to another day.',
     input_schema: obj({
+      asked,
       task_id: str('Task id from the snapshot (without the "t:").'),
-      due: str('New due date YYYY-MM-DD, or "none" to remove the date.'),
-    }, ['task_id', 'due']),
+      done: { type: 'boolean', description: 'true to mark it done.' },
+      due: str('Or a new due date YYYY-MM-DD, or "none" to take the date off.'),
+    }, ['asked', 'task_id']),
+  },
+  {
+    name: 'log_spend',
+    description: 'Log money they spent, in their Money hub.',
+    input_schema: obj({
+      asked,
+      amount: str('As they wrote it, e.g. "85k", "12.50", "1.2jt".'),
+      note: str('What for, e.g. "Lunch".'),
+      category: str('Optional: one of SPEND CATEGORIES.'),
+      date: str('Optional: YYYY-MM-DD if not today.'),
+    }, ['asked', 'amount']),
+  },
+  {
+    name: 'start_focus',
+    description: 'Start a focus timer (a deep work session).',
+    input_schema: obj({
+      asked,
+      minutes: { type: 'integer', description: '5 to 180. Default 25.' },
+      title: str('Optional: what on, e.g. "Report".'),
+      task_id: str('Optional: the task (id without "t:").'),
+    }, ['asked']),
   },
   {
     name: 'add_goal',
@@ -117,33 +140,24 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'save_note',
-    description: 'Suggest saving a note or idea to their notes inbox (their second brain), e.g. something they want to remember. Shows a card; saved only if they tap "Save it".',
+    description: 'Save a note or idea to their notes inbox (their second brain).',
     input_schema: obj({
+      asked,
       text: str('The note, in their words where possible. First line reads as its title.'),
       area: str('Optional: one of the user\'s life area names.'),
-    }, ['text']),
-  },
-  {
-    name: 'file_note',
-    description: 'Suggest how to sort one note from their inbox (n:… id from the snapshot): turn it into a task, goal, journal entry, spark or reading-list item, or keep it as a note filed under a life area.',
-    input_schema: obj({
-      note_id: str('Note id from the snapshot (without the "n:").'),
-      as: { type: 'string', enum: ['task', 'goal', 'journal', 'spark', 'reading', 'note'], description: 'What it becomes. "note" keeps it as a note, filed.' },
-      title: str('Optional: a cleaner title for the task, goal, spark or reading item.'),
-      area: str('Optional: one of the user\'s life area names.'),
-      due: str('Optional, tasks only: due date YYYY-MM-DD.'),
-    }, ['note_id', 'as']),
+    }, ['asked', 'text']),
   },
   {
     name: 'add_reading',
-    description: 'Suggest adding a book, article, video or podcast to their reading list.',
+    description: 'Add a book, article, video or podcast to their reading list.',
     input_schema: obj({
+      asked,
       title: str('The title.'),
       by: str('Optional: author or creator.'),
       kind: { type: 'string', enum: ['book', 'article', 'video', 'podcast', 'other'], description: 'Optional. Default book.' },
       url: str('Optional: a link, only if they gave one.'),
       area: str('Optional: one of the user\'s life area names.'),
-    }, ['title']),
+    }, ['asked', 'title']),
   },
   {
     name: 'start_journal',
@@ -151,6 +165,22 @@ export const BUDDY_TOOLS: ToolDef[] = [
     input_schema: obj({ prompt: str('One open question, e.g. "What would make tomorrow feel lighter?"') }, ['prompt']),
   },
 ];
+
+/**
+ * Sorting one inbox note. Not among the chat's tools since v1.31.0 (the server takes at most 12 tools, and the chat needed room for
+ * log_spend and start_focus); the Notes page's "Sort with Buddy" uses it. parseAction still reads it.
+ */
+export const FILE_NOTE_TOOL: ToolDef = {
+  name: 'file_note',
+  description: 'Suggest how to sort one note from their inbox (n:… id from the snapshot): turn it into a task, goal, journal entry, spark or reading-list item, or keep it as a note filed under a life area.',
+  input_schema: obj({
+    note_id: str('Note id from the snapshot (without the "n:").'),
+    as: { type: 'string', enum: ['task', 'goal', 'journal', 'spark', 'reading', 'note'], description: 'What it becomes. "note" keeps it as a note, filed.' },
+    title: str('Optional: a cleaner title for the task, goal, spark or reading item.'),
+    area: str('Optional: one of the user\'s life area names.'),
+    due: str('Optional, tasks only: due date YYYY-MM-DD.'),
+  }, ['note_id', 'as']),
+};
 
 // ---------- online lookups (v1.24.0) ----------
 /**
@@ -177,10 +207,10 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
  * The free backup services get a short request (v1.25.0): their per-minute limits are small, and small models do better with
  * fewer tools. Only the everyday ones; lookups, time blocks, goals and the reading list wait for Claude or the local model.
  */
-export const LEAN_TOOL_NAMES = ['add_task', 'complete_task', 'move_task', 'set_big_three', 'save_note'];
+export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish a task, move a task, set the big three, save a note. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -217,6 +247,8 @@ export type BuddyAction =
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
   | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
   | { kind: 'start_journal'; prompt: string }
+  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string }
+  | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
   | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null };
@@ -230,6 +262,33 @@ export interface ActionData {
   goals: Pick<Goal, 'id'>[];
   /** Notes (Second brain); only unfiled ones can be sorted */
   notes?: Pick<Note, 'id' | 'filed' | 'deleted'>[];
+  /** Money's spend categories (log_spend); the default ones when missing */
+  categories?: { id: string; name: string }[];
+  /** YYYY-MM-DD: a spend can't be logged in the future */
+  today?: string;
+}
+
+/** The tools that can act straight away when the user asked for exactly that (v1.31.0); the rest always wait for a tap. */
+export const ACTS_NOW = ['add_task', 'update_task', 'log_spend', 'start_focus', 'save_note', 'add_reading'];
+/** At most this many changes happen by themselves per reply (the rest become cards). */
+export const MAX_ACTS = 6;
+/** True when the model says the user asked for exactly this, for a tool that may act right away. */
+export const actsNow = (name: string, input: unknown) =>
+  ACTS_NOW.includes(name) && (input as { asked?: unknown } | null)?.asked === true;
+
+/** A spend category from the note when the model gave none: a few everyday words (English and Indonesian). */
+const SPEND_WORDS: [RegExp, string][] = [
+  [/\b(lunch|dinner|breakfast|brunch|coffee|kopi|makan|meal|snack|food|drinks?|cafe|restaurant|gofood|grabfood)\b/i, 'food'],
+  [/\b(groceries|grocery|supermarket|market|pasar|indomaret|alfamart)\b/i, 'groceries'],
+  [/\b(taxi|grab|gojek|gocar|uber|bus|train|krl|mrt|fuel|petrol|gas|bensin|parking|parkir|toll|tol|flight)\b/i, 'transport'],
+  [/\b(bill|electricity|listrik|internet|wifi|phone|pulsa|rent|insurance)\b/i, 'bills'],
+  [/\b(movie|cinema|concert|game|netflix|spotify|bar|party)\b/i, 'fun'],
+  [/\b(doctor|dentist|pharmacy|apotek|medicine|gym|clinic)\b/i, 'health'],
+  [/\b(clothes|shoes|shopping|tokopedia|shopee|amazon|gift)\b/i, 'shopping'],
+];
+export function guessCategory(note: string, cats: { id: string; name: string }[]): string | null {
+  const hit = SPEND_WORDS.find(([re]) => re.test(note));
+  return hit && cats.some((c) => c.id === hit[1]) ? hit[1] : null;
 }
 
 const clean = (v: unknown, max = 200): string | null => {
@@ -273,6 +332,32 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     case 'complete_task': {
       const taskId = openTask(stripPrefix(i.task_id, 't'));
       return taskId ? { kind: 'complete_task', taskId } : null;
+    }
+    case 'update_task': {
+      const taskId = openTask(stripPrefix(i.task_id, 't'));
+      if (!taskId) return null;
+      if (i.done === true) return { kind: 'complete_task', taskId };
+      const raw = clean(i.due, 10);
+      if (raw?.toLowerCase() === 'none') return { kind: 'move_task', taskId, due: null };
+      const due = cleanDate(raw);
+      return due ? { kind: 'move_task', taskId, due } : null;
+    }
+    case 'log_spend': {
+      const amount = typeof i.amount === 'number' ? (isFinite(i.amount) && i.amount > 0 ? Math.round(i.amount * 100) / 100 : null) : parseAmount(clean(i.amount, 40) ?? '');
+      if (amount === null) return null;
+      const cats = data.categories?.length ? data.categories : moneyOrDefault(null).categories;
+      const note = clean(i.note, 120) ?? '';
+      const cat = clean(i.category, 60);
+      const categoryId = (cat ? matchCategory(cat, cats)?.id : null) ?? guessCategory(note, cats) ?? (cats.some((c) => c.id === 'other') ? 'other' : cats[cats.length - 1].id);
+      let date = cleanDate(i.date) ?? data.today ?? null;
+      if (!date) return null;
+      if (data.today && date > data.today) date = data.today;
+      return { kind: 'log_spend', amount, note, categoryId, date };
+    }
+    case 'start_focus': {
+      const m = typeof i.minutes === 'number' ? i.minutes : Number(clean(i.minutes, 6));
+      const mins = isFinite(m) && m > 0 ? Math.min(180, Math.max(5, Math.round(m))) : 25;
+      return { kind: 'start_focus', mins, title: clean(i.title, 80), taskId: openTask(stripPrefix(i.task_id, 't')) };
     }
     case 'move_task': {
       const taskId = openTask(stripPrefix(i.task_id, 't'));
@@ -329,8 +414,21 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
 }
 
 // ---------- chat history ----------
-export type ActionStatus = 'pending' | 'done' | 'skipped';
-export interface ActionItem { id: string; name: string; input: unknown; action: BuddyAction; status: ActionStatus }
+export type ActionStatus = 'pending' | 'done' | 'skipped' | 'undone';
+/** How to take a change back (v1.31.0): records to remove, fields to set back, a big three to restore, a focus to stop. */
+export interface Undo {
+  remove?: { coll: Coll; id: string }[];
+  patch?: { coll: Coll; id: string; changes: Record<string, unknown> }[];
+  big3?: { date: string; items: unknown[] };
+  focus?: boolean;
+}
+export interface ActionItem {
+  id: string; name: string; input: unknown; action: BuddyAction; status: ActionStatus;
+  /** Done straight away because they asked for it (v1.31.0), rather than suggested on a card. */
+  auto?: boolean;
+  /** How to undo it, once done. */
+  undo?: Undo;
+}
 export interface ChatMsg {
   id: string;
   role: 'user' | 'buddy';
@@ -348,7 +446,7 @@ export interface ChatMsg {
 }
 export interface ApiMessage { role: 'user' | 'assistant'; content: string }
 
-const OUTCOME: Record<ActionStatus, string> = { done: 'they tapped Do it, it is done', skipped: 'they skipped it', pending: 'not answered yet' };
+const OUTCOME: Record<ActionStatus, string> = { done: 'they tapped Do it, it is done', skipped: 'they skipped it', pending: 'not answered yet', undone: 'they did it, then undid it' };
 
 /** The action as the model should remember it (after any edits the user made on the card). */
 export function actionNote(a: BuddyAction): string {
@@ -365,7 +463,9 @@ export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
   for (const m of history.slice(-max)) {
     if (m.error) continue;
     const role = m.role === 'user' ? 'user' : 'assistant';
-    const notes = (m.actions ?? []).map((a) => `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`);
+    const notes = (m.actions ?? []).map((a) => (a.auto
+      ? `[Did ${actionNote(a.action)}: ${a.status === 'undone' ? 'they undid it' : 'done right away, as they asked'}]`
+      : `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`));
     const looked = (m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
     const content = [...looked, m.text.trim(), ...notes].filter(Boolean).join('\n');
     if (!content) continue;
@@ -444,6 +544,11 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const hs = lean ? [] : healthSummary(d.health ?? [], today);
   if (hs.length) L.push('', 'HEALTH (from Apple Health; sleep is saved on the morning they woke up):', ...hs);
 
+  if (d.money !== undefined) {
+    const mo = moneyOrDefault(d.money.money);
+    L.push('', `SPEND CATEGORIES (for log_spend): ${mo.categories.map((c) => c.name).join(', ')}. Currency: ${mo.currency || 'not chosen (amounts as typed)'}.`);
+  }
+
   L.push('', `LIFE AREAS (now/target out of 10): ${areas.map((a) => `${a.name} ${a.score}/${targetOf(a)}`).join(', ') || 'none'}`);
   const gaps = biggestGaps(areas);
   if (gaps.length) L.push(`Biggest gaps: ${gaps.map(fmtGap).join('; ')}`);
@@ -456,7 +561,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   L.push('', `BIG THREE today (${day}): ${fmtBig3(day)}`, `BIG THREE tomorrow (${addDays(day, 1)}): ${fmtBig3(addDays(day, 1))}`);
 
   const bs = d.brain && !lean ? brainSummary({ ...d.brain, areas, resurface: d.journal.find((j) => j.date === today)?.resurface }, today) : [];
-  if (bs.length) L.push('', 'SECOND BRAIN (their notes and ideas, the inbox still to sort (n:… ids for file_note), and their reading list with highlights):', ...bs.map((l) => (l.startsWith('  ') ? l : `- ${l}`)));
+  if (bs.length) L.push('', 'SECOND BRAIN (their notes and ideas, the inbox still to sort (Sort with Buddy on the Notes page does that), and their reading list with highlights):', ...bs.map((l) => (l.startsWith('  ') ? l : `- ${l}`)));
   if (d.time && !lean) L.push('', 'TIME & FOCUS (their day plan as time blocks, phone-calendar events, focus sessions, the week\'s plan; times are 24-hour):', ...timeSummary({ ...d.time, areas }, today, minuteOf(now)).map((l) => `- ${l}`));
 
   const open = tasks.filter((t) => !t.done);

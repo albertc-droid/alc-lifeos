@@ -1,10 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
+import { router } from 'expo-router';
 import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
 import { dueLabel, fmtDay } from '@/lib/dates';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
+import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
 import { fmtRange } from '@/lib/time';
 import { font, radius, type, useTheme } from '@/theme';
@@ -104,6 +106,7 @@ function useLook(a: BuddyAction): Look {
   const tasks = useStore((s) => s.tasks);
   const goals = useStore((s) => s.goals);
   const notes = useStore((s) => s.notes);
+  const money = useStore((s) => s.money?.[MONEY_ID]);
   const area = (id: string | null) => (id ? areas[id]?.name : undefined);
   const d = today();
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
@@ -138,14 +141,28 @@ function useLook(a: BuddyAction): Look {
         title: a.title ?? (n ? n.text.split('\n')[0].trim() : 'A note'), editable: a.as !== 'note' && a.as !== 'journal',
         details: [a.as === 'task' ? when(a.due) ?? 'No date' : null, area(a.areaId) ?? (a.as === 'note' ? 'No area' : null), a.title && n ? `From: ${n.text.split('\n')[0].slice(0, 60)}` : null].filter(Boolean) as string[] };
     }
+    case 'log_spend': {
+      const m = moneyOrDefault(money);
+      const cat = m.categories.find((c) => c.id === a.categoryId)?.name;
+      return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
+        details: [cat, a.date !== d ? when(a.date) : null].filter(Boolean) as string[] };
+    }
+    case 'start_focus': {
+      const task = a.taskId ? tasks[a.taskId]?.title : undefined;
+      return { icon: 'timer-outline', label: 'Focus timer', doneLabel: 'Focus started', yes: 'Start', title: a.title ?? task ?? 'Focus', editable: false,
+        details: [`${a.mins} min`, task && task !== a.title ? `↳ ${task}` : null].filter(Boolean) as string[] };
+    }
     case 'add_reading':
       return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,
         doneLabel: 'On your reading list', yes: 'Add it', title: a.title, editable: true, details: [a.by ? `by ${a.by}` : null, area(a.areaId)].filter(Boolean) as string[] };
   }
 }
 
-/** A suggested change: nothing happens until "Do it". Titles can be edited first. */
-export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (yes: boolean, edited?: string) => void }) {
+/**
+ * A change on a card. A suggestion waits for "Do it" (titles can be edited first); something they asked for is already done
+ * (v1.31.0) and shows what happened with an Undo.
+ */
+export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDecide: (yes: boolean, edited?: string) => void; onUndo?: () => void }) {
   const t = useTheme();
   const look = useLook(item.action);
   const [text, setText] = useState(mainText(item.action) ?? '');
@@ -154,7 +171,7 @@ export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (ye
   const titleStyle: TextStyle = prompt ? { fontFamily: font.serif, fontSize: 19, lineHeight: 25 } : type.bodyMedium;
   return (
     <View style={{ borderWidth: 1, borderColor: t.field, borderRadius: radius.l, padding: 14, gap: 8, backgroundColor: t.ground }}
-      accessibilityLabel={`Suggestion: ${look.label}`}>
+      accessibilityLabel={`${item.auto ? 'Done' : 'Suggestion'}: ${look.label}`}>
       <Row style={{ gap: 6 }}>
         <Ionicons name={look.icon} size={16} color={t.ember} />
         <T v="label" c="mute">{look.label}</T>
@@ -182,8 +199,14 @@ export function ActionCard({ item, onDecide }: { item: ActionItem; onDecide: (ye
         </Row>
       ) : (
         <Row style={{ gap: 6 }}>
-          <Ionicons name={item.status === 'done' ? 'checkmark-circle' : 'remove-circle-outline'} size={16} color={t.mute} />
-          <T v="small" c="mute">{item.status === 'done' ? look.doneLabel : 'Skipped'}</T>
+          <Ionicons name={item.status === 'done' ? 'checkmark-circle' : item.status === 'undone' ? 'arrow-undo-outline' : 'remove-circle-outline'} size={16} color={item.status === 'done' && item.auto ? t.ember : t.mute} />
+          <T v="small" c="mute" style={{ flex: 1 }}>{item.status === 'done' ? look.doneLabel : item.status === 'undone' ? 'Undone' : 'Skipped'}</T>
+          {item.status === 'done' && item.action.kind === 'start_focus' ? (
+            <Btn small kind="quiet" label="Open timer" onPress={() => router.push('/focus')} />
+          ) : null}
+          {item.status === 'done' && item.undo && onUndo ? (
+            <Btn small kind="quiet" label="Undo" icon="arrow-undo-outline" onPress={onUndo} />
+          ) : null}
         </Row>
       )}
     </View>

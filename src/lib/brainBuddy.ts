@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { askAI } from './ai';
 import { inboxNotes } from './brain';
-import { BUDDY_TOOLS, parseAction, type ActionItem } from './buddy';
+import { FILE_NOTE_TOOL, parseAction, type ActionItem } from './buddy';
 import { applyAction } from './buddyChat';
 import { addDays } from './dates';
 import { tap } from './haptics';
@@ -45,7 +45,7 @@ export async function sortInbox(): Promise<void> {
     const reply = await askAI({
       system: `${SORT_SYSTEM}\n\n---\n${context}`,
       messages: [{ role: 'user', content: 'Sort my inbox, please.' }],
-      tools: BUDDY_TOOLS.filter((x) => x.name === 'file_note'),
+      tools: [FILE_NOTE_TOOL],
       effort: 'low',
     });
     const s2 = useStore.getState();

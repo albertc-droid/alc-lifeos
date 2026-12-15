@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, openAiTools, parseAction, parseOpenAiReply, starters, stripIds, toApiMessages, type BuddyData, type ChatMsg } from '../src/lib/buddy.ts';
+import { BUDDY_SYSTEM, BUDDY_TOOLS, buddyContext, buddyTools, openAiTools, parseAction, parseOpenAiReply, starters, stripIds, toApiMessages, type BuddyData, type ChatMsg } from '../src/lib/buddy.ts';
 
 const today = '2026-11-30'; // a Monday
 const areas = [
@@ -162,7 +162,7 @@ test('buddy: time blocks card and the TIME snapshot', () => {
   assert.equal(parseAction('plan_blocks', { date: '2026-12-01', blocks: [] }, ad), null);
   assert.equal(parseAction('plan_blocks', { date: 'tomorrow', blocks: [{ title: 'X', start: '9:00', minutes: 30 }] }, ad), null);
   assert.ok(BUDDY_TOOLS.some((t) => t.name === 'plan_blocks'));
-  assert.ok(BUDDY_TOOLS.length <= 12); // the Edge Function accepts up to 12 tools
+  assert.ok(buddyTools(true).length <= 12); // the Edge Functions accept up to 12 tools, look_up included
   const c = buddyContext(data({ time: {
     blocks: [{ id: 'b1', date: today, start: 21 * 60, mins: 30, title: 'Read', createdAt: 1, updatedAt: 1 }],
     focus: [{ id: 'f', date: today, startedAt: 1, planMins: 25, endedAt: 2, mins: 25, areaId: 'area-health', createdAt: 1, updatedAt: 1 }],

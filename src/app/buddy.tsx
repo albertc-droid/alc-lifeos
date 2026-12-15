@@ -8,7 +8,7 @@ import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
 import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
 import { starters, type ChatMsg } from '@/lib/buddy';
-import { decide, retryBuddy, sendToBuddy, useBuddy } from '@/lib/buddyChat';
+import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/buddyChat';
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useSyncStatus } from '@/lib/sync';
@@ -161,7 +161,7 @@ function Welcome({ hour, needsSignIn, onPick }: { hour: number; needsSignIn: boo
       <BuddyFace size={72} />
       <T v="title" style={{ textAlign: 'center' }}>Hey, I’m Buddy.</T>
       <T v="small" c="mute" style={{ textAlign: 'center', maxWidth: 320 }}>
-        I know your tasks, goals, habits and how your days have felt. Ask me anything. If I suggest a change, I’ll ask before doing it.
+        I know your tasks, goals, habits and how your days have felt. Ask me anything, or just tell me: “spent 85k on lunch”, “remind me to call Mom Friday”. I do what you ask straight away (with an Undo), and ask first about my own ideas.
       </T>
       {needsSignIn ? (
         <View style={{ alignItems: 'center', gap: 10, marginTop: 6, padding: 14, borderRadius: radius.l, backgroundColor: t.block }}>
@@ -213,7 +213,7 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
       {m.lookups?.length ? <View style={{ marginLeft: 36 }}><Lookups items={m.lookups} /></View> : null}
       {m.actions?.map((a) => (
         <View key={a.id} style={{ marginLeft: 36 }}>
-          <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} />
+          <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} onUndo={() => undoAction(m.id, a.id)} />
         </View>
       ))}
       {m.note ? <T v="meta" c="faint" style={{ marginLeft: 36 }}>{m.note}</T> : null}
