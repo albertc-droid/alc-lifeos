@@ -12,7 +12,8 @@ import { nearestTab, TAB_STEP, TAB_W, tabUnits } from '@/lib/tabPill';
 import { APP_VERSION } from '@/lib/version';
 import { BuddyButton, BuddyFace } from './Buddy';
 import { Glass } from './Glass';
-import { isMac, useShortcutsOn } from './Shortcuts';
+import { Badge, badgeKey, isMac, useShortcutsOn } from './Shortcuts';
+import { useKeyHints } from '@/lib/keyHints';
 import type { IconName } from './ui';
 
 export const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
@@ -68,22 +69,23 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
               return (
                 <SideRow key={r.key} role="tab" selected={focused} label={tab.title} onPress={() => press(r.key, focused)}
                   icon={<Ionicons name={iconFor(r.name, focused)} size={18} color={focused ? t.ink : t.ink2} />}
-                  hint={keys ? keyLabel(r.name === 'index' ? 'today' : (r.name as ShortcutAction), mac) : undefined} />
+                  hint={keys ? keyLabel(r.name === 'index' ? 'today' : (r.name as ShortcutAction), mac) : undefined}
+                  badge={keys ? badgeKey(r.name === 'index' ? 'today' : (r.name as ShortcutAction)) : undefined} />
               );
             })}
           </View>
           <View style={{ height: 1, backgroundColor: t.selected, marginVertical: 10, marginHorizontal: 8 }} />
           <SideRow label="Ask Buddy" onPress={openBuddy} icon={<View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>}
-            hint={keys ? keyLabel('buddy', mac) : undefined} />
+            hint={keys ? keyLabel('buddy', mac) : undefined} badge={keys ? badgeKey('buddy') : undefined} />
           <SideRow label="Quick capture" onPress={openCapture} icon={<Ionicons name="add" size={18} color={t.ink2} />}
-            hint={web ? keyLabel('capture', mac) : undefined} always />
+            hint={web ? keyLabel('capture', mac) : undefined} always badge={keys ? badgeKey('capture') : undefined} />
           {PAGES.map((p) => (
             <SideRow key={p.action} label={p.label} onPress={() => router.push(p.href)} icon={<Ionicons name={p.icon} size={18} color={t.ink2} />}
-              hint={keys ? keyLabel(p.action, mac) : undefined} />
+              hint={keys ? keyLabel(p.action, mac) : undefined} badge={keys ? badgeKey(p.action) : undefined} />
           ))}
           {web ? (
             <SideRow label="Keyboard shortcuts" onPress={() => router.push('/shortcuts')} icon={<Ionicons name="keypad-outline" size={18} color={t.ink2} />}
-              hint="?" always={keys} />
+              hint="?" always={keys} badge={keys ? '?' : undefined} />
           ) : null}
           <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>Buddy: a LifeOS v{APP_VERSION}</Text>
         </Glass>
@@ -278,12 +280,14 @@ const PAGES: { action: ShortcutAction; label: string; href: Href; icon: IconName
 
 /**
  * One sidebar row. `hint` is its keyboard shortcut, shown faintly at the right end while the row is hovered or
- * keyboard-focused (`always`: shown all the time, like ⌘K on Quick capture).
+ * keyboard-focused (`always`: shown all the time, like ⌘K on Quick capture). `badge`: the key shown as a badge while
+ * Ctrl (⌘) is held (v1.30.0); the faint hint steps aside meanwhile.
  */
-function SideRow({ label, icon, onPress, hint, always, role = 'button', selected }: {
-  label: string; icon: ReactNode; onPress: () => void; hint?: string; always?: boolean; role?: 'button' | 'tab'; selected?: boolean;
+function SideRow({ label, icon, onPress, hint, always, badge, role = 'button', selected }: {
+  label: string; icon: ReactNode; onPress: () => void; hint?: string; always?: boolean; badge?: string; role?: 'button' | 'tab'; selected?: boolean;
 }) {
   const t = useTheme();
+  const hints = useKeyHints((s) => s.on) && !!badge;
   return (
     <Pressable onPress={onPress} accessibilityRole={role} aria-selected={role === 'tab' ? !!selected : undefined} accessibilityLabel={label}
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
@@ -295,8 +299,9 @@ function SideRow({ label, icon, onPress, hint, always, role = 'button', selected
           {icon}
           <Text style={[selected ? type.smallSemi : type.small, { color: selected ? t.ink : t.ink2 }]}>{label}</Text>
           {hint ? (
-            <Text style={[type.meta, { color: t.faint, marginLeft: 'auto', opacity: always || state.hovered || state.focused ? 1 : 0 }]}>{hint}</Text>
+            <Text style={[type.meta, { color: t.faint, marginLeft: 'auto', opacity: !hints && (always || state.hovered || state.focused) ? 1 : 0 }]}>{hint}</Text>
           ) : null}
+          {badge ? <Badge k={badge} at="end" /> : null}
         </>
       )}
     </Pressable>

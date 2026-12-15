@@ -20,6 +20,8 @@ import { reachOut } from '@/lib/people';
 import { selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
+import { Badge, badgeKey } from '@/components/Shortcuts';
+import type { ShortcutAction } from '@/lib/shortcuts';
 
 const PREFS_ID = 'main';
 const GAP = 10;
@@ -145,9 +147,13 @@ function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pin
           {action ? <View style={{ marginTop: 'auto' }}>{action}</View> : null}
         </>
       )}
+      {TILE_KEY[tile.id] ? <Badge k={badgeKey(TILE_KEY[tile.id]!)} /> : null}
     </Pressable>
   );
 }
+
+/** Tiles whose page has a keyboard shortcut: its key shows as a badge while Ctrl (⌘) is held (website, v1.30.0). */
+const TILE_KEY: Partial<Record<HubId, ShortcutAction>> = { time: 'time', notes: 'notes', money: 'money', people: 'people', buddy: 'buddy', settings: 'settings' };
 
 /** Every tile with its live line and quick action, for the day `d`. */
 function useTiles(d: string): Tile[] {

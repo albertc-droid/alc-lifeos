@@ -15,6 +15,7 @@ import { selectAreas, selectEntries, selectGoals, selectHabits, selectTasks, use
 import type { Area, Entry, EntryKind, Journal } from '@/lib/types';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { font, radius, useTheme, useWide } from '@/theme';
+import { KeyBadge, badgeKey } from '@/components/Shortcuts';
 
 const PAGE_DAYS = 14;
 
@@ -59,7 +60,7 @@ export default function JournalTab() {
       <PromptCards day={day} entries={entries} />
       {!wide ? side : null}
       <Section label="Entries" gap={14}>
-        <Field value={q} onChangeText={(v) => { setQ(v); setShown(PAGE_DAYS); }} placeholder="Search your journal" accessibilityLabel="Search your journal" />
+        <KeyBadge k={badgeKey('search')} at="inside"><Field value={q} onChangeText={(v) => { setQ(v); setShown(PAGE_DAYS); }} placeholder="Search your journal" accessibilityLabel="Search your journal" /></KeyBadge>
         {picked ? (
           <Row style={{ justifyContent: 'space-between' }}>
             <T v="small" c="mute">Showing {fmtLong(picked)}</T>
@@ -88,8 +89,10 @@ function WriteButtons({ day, entries }: { day: string; entries: Entry[] }) {
   };
   return (
     <Row wrap style={{ gap: small ? 8 : 10 }}>
-      <Btn small={small} kind={suggested === 'free' ? 'primary' : 'ghost'} icon="create-outline" label="Write" a11y="Write a new entry"
-        onPress={() => openEntry({ kind: 'free', date: day })} />
+      <KeyBadge k={badgeKey('entry')}>
+        <Btn small={small} kind={suggested === 'free' ? 'primary' : 'ghost'} icon="create-outline" label="Write" a11y="Write a new entry"
+          onPress={() => openEntry({ kind: 'free', date: day })} />
+      </KeyBadge>
       {guide('morning', 'Morning', 'sunny-outline')}
       {guide('evening', 'Evening', 'moon-outline')}
     </Row>
