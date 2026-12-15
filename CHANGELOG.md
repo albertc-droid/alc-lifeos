@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.28.1 (2026-12-15)
+- **Fixed: the note pin no longer gets stuck.** Tapping **Unpin** on the pinned note on Today did nothing when it was your only pinned note (and nothing else, like a highlight, could take its place): the note stayed there saying "A note you pinned". Now it leaves Today straight away. The same goes for a note you unpin on its own page, or on another device: it no longer lingers on Today.
+- **On the website**, clicking the pin while you were typing in a note could miss: the click took the cursor out of the note, the orange ✓ disappeared and the buttons slid sideways under the mouse. The cursor now stays put and the buttons stay where they are, so the click always lands.
+- The pin button now always flips what's saved, so two quick taps can't cancel each other out.
+
 ## 1.28.0 (2026-12-14)
 - **Keyboard shortcuts on the website**, to get around without the mouse. Press **?** anywhere to see the list (or click **Keyboard shortcuts** at the bottom of the sidebar).
 - **Go to:** **1** Today, **2** Tasks, **3** Hub, **4** Goals, **5** Journal, **6** Time, **7** People, **8** Money, **9** Notes, **,** (comma) Settings. Hover over a sidebar row to see its key.

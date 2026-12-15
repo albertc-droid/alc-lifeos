@@ -119,6 +119,14 @@ export default function NotePage() {
 
   const media = n?.media ?? [];
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/notes'));
+  // Flip what's stored now, not what this screen last drew: two quick taps (or a sync landing between them) can't
+  // both read the old value and leave the pin where it was.
+  const togglePin = () => {
+    const cur = useStore.getState().notes[id];
+    if (!cur || cur.deleted) return;
+    tap();
+    patchNote(id, { pinned: !cur.pinned });
+  };
   const done = () => { Keyboard.dismiss(); titleRef.current?.blur(); bodyRef.current?.blur(); };
   // Moving from the title to the body blurs one field before the other focuses: don't flash Done in between.
   const settle = () => setTimeout(() => setEditing(!!(titleRef.current?.isFocused() || bodyRef.current?.isFocused())), 60);
@@ -172,7 +180,11 @@ export default function NotePage() {
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <GlassIconButton icon="chevron-back" label="Back" onPress={leave} />
         <View style={{ flex: 1 }} />
-        {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Unpin note' : 'Pin note'} onPress={() => { tap(); patchNote(id, { pinned: !n.pinned }); }} /> : null}
+        {/* Website: a click here must not take the cursor out of the note. It used to, and the blur hid Done, which slid
+            these buttons sideways between press and release, so the click missed: the pin looked stuck (v1.28.1). */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+          {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}>
+        {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Unpin note' : 'Pin note'} onPress={togglePin} /> : null}
         {n && (title || body) ? <GlassIconButton icon="share-outline" label="Share note" onPress={() => void share()} /> : null}
         {n ? <GlassIconButton icon="ellipsis-horizontal" label="Note options" onPress={() => { done(); setDetails(true); }} /> : null}
         {editing ? (
@@ -181,6 +193,7 @@ export default function NotePage() {
             <Ionicons name="checkmark" size={24} color="#fff" />
           </Pressable>
         ) : null}
+        </View>
       </View>
 
       <ScrollView ref={scrollRef} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" keyboardDismissMode={ios ? 'interactive' : 'none'}

@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Image, Modal, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
-import { fmtSecs, fmtWhere, inboxNotes, kindLabel, noteTitle } from '@/lib/brain';
+import { candKey, fmtSecs, fmtWhere, inboxNotes, kindLabel, noteTitle, resurfaceCandidates } from '@/lib/brain';
 import { addNote, ensureResurface, nextResurface, patchHighlight, patchNote, smooth } from '@/lib/brainActions';
 import { tap, tick } from '@/lib/haptics';
 import { addPhotos, addVoice, useMediaUri } from '@/lib/media';
@@ -329,7 +329,8 @@ export function Resurfaced({ d }: { d: string }) {
   const read = useStore((s) => (pick?.readId ? s.reads[pick.readId] : undefined));
   const note = useStore((s) => (pick?.kind === 'note' ? s.notes[pick.id] : undefined));
   const h = pick?.kind === 'highlight' ? read?.highlights?.find((x) => x.id === pick.id) : undefined;
-  if (!pick || (!h && !note) || read?.deleted || note?.deleted) return null;
+  // A note that's no longer pinned, or a highlight marked "Not again", leaves Today at once (even before a new pick).
+  if (!pick || (!h && !note) || read?.deleted || note?.deleted || (note && (!note.pinned || !note.text.trim())) || h?.hidden) return null;
   const text = h ? h.text : noteTitle(note!.text, 400);
   return (
     <View style={{ gap: 10 }}>
@@ -359,13 +360,15 @@ export function BrainCard({ d, compact }: { d: string; compact?: boolean }) {
   const notes = useStore(useShallow(selectNotes));
   const reads = useStore(useShallow(selectReads));
   const hasPick = useStore((s) => !!s.journal[d]?.resurface);
-  const hasCands = reads.some((r) => r.highlights?.some((h) => !h.hidden)) || notes.some((n) => n.pinned);
+  // What may come back on Today, as one string, so pinning or unpinning a note (here or on another device) picks again.
+  const cands = resurfaceCandidates(reads, notes).map(candKey).sort().join(' ');
   // Pick the day's highlight a moment after opening, so a sync can bring in one another device already picked.
+  // With nothing left to show, a pick that's gone stale is cleared (ensureResurface does both).
   useEffect(() => {
-    if (!hasCands) return;
+    if (!cands && !hasPick) return;
     const id = setTimeout(() => ensureResurface(d), hasPick ? 0 : 2000);
     return () => clearTimeout(id);
-  }, [d, hasCands, hasPick, reads.length, notes.length]);
+  }, [d, cands, hasPick]);
   const inbox = inboxNotes(notes);
   const reading = reads.filter((r) => r.status === 'reading');
   const open = (tab?: string) => router.push(tab ? { pathname: '/notes', params: { tab } } : '/notes');

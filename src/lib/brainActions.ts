@@ -1,6 +1,6 @@
 // Second brain (v1.21.0): writes through the normal store, so everything syncs.
 import { LayoutAnimation, Platform } from 'react-native';
-import { candKey, lastShown, noteRest, noteTitle, parseNoteLine, parseReadLine, pickResurface, resurfaceCandidates } from './brain';
+import { candKey, isStalePick, lastShown, noteRest, noteTitle, parseNoteLine, parseReadLine, pickResurface, resurfaceCandidates } from './brain';
 import { tap, tick } from './haptics';
 import { forgetMedia } from './media';
 import { selectAreas, selectNotes, selectReads, today, uid, useStore } from './store';
@@ -159,7 +159,7 @@ export function ensureResurface(date: string): void {
   const s = useStore.getState();
   const cur = s.journal[date]?.resurface;
   const { cands, shown } = candidates();
-  if (cur && cands.some((c) => candKey(c) === candKey(cur))) return;
+  if (cur && !isStalePick(cur, cands)) return;
   // Today's earlier pick doesn't count as "shown" when choosing again.
   if (cur) shown.delete(candKey(cur));
   const pick = pickResurface(cands, shown, date, cur?.skipped ?? []);
@@ -177,7 +177,12 @@ export function nextResurface(date: string): void {
   let pick = pickResurface(cands, shown, date, skipped);
   // Seen them all today: start the round again, leaving out the one on screen.
   if (!pick) pick = pickResurface(cands, shown, date, [candKey(cur)]);
-  if (!pick) return;
+  if (!pick) {
+    // Nothing else to show. If the one on screen can't come back any more (unpinned, "Not again", deleted), take it
+    // off Today instead of leaving it stuck there (v1.28.1: Unpin on the only pinned note did nothing).
+    if (isStalePick(cur, cands)) { smooth(); s.patchJournal(date, { resurface: null }); }
+    return;
+  }
   smooth(); tap();
   s.patchJournal(date, { resurface: { kind: pick.kind, id: pick.id, readId: pick.readId ?? null, skipped: pick && skipped.includes(candKey(pick)) ? [candKey(cur)] : skipped } });
 }
