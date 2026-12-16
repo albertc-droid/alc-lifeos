@@ -6,7 +6,7 @@ import { useKeyboardOpen } from '@/lib/keyboard';
 import { font, useEvening, useTheme } from '@/theme';
 import { BuddyButton } from './Buddy';
 import { Glass } from './Glass';
-import { openAdd, openBuddy, TABS } from './NavBar';
+import { openAdd, openBuddy, SearchButton, TABS } from './NavBar';
 
 /** SF Symbols for each tab (outline / filled when selected). */
 const SF: Record<string, { default: string; selected: string }> = {
@@ -45,7 +45,7 @@ export function AppleTabs() {
   );
 }
 
-/** Buddy above the +, floating over the right edge just above Apple's bar. Hidden while typing. */
+/** Search, then Buddy, above the +, floating over the right edge just above Apple's bar. Hidden while typing. */
 function FloatingButtons() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -53,6 +53,7 @@ function FloatingButtons() {
   if (keyboardOpen) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', right: 16, bottom: insets.bottom + 78, alignItems: 'center', gap: 12 }}>
+      <SearchButton size={48} />
       <BuddyButton onPress={openBuddy} size={48} />
       <Pressable onPress={openAdd} accessibilityRole="button" accessibilityLabel="Add something">
         <Glass radius={26} interactive style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center' }}>

@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AccessibilityInfo, Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
-  type TextInputInstance,
+  type StyleProp, type TextInputInstance, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useShallow } from 'zustand/react/shallow';
@@ -155,7 +155,8 @@ export default function Search() {
   return (
     <View style={{ flex: 1 }}>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: show }}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close} style={{ flex: 1, backgroundColor: t.backdrop }} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
+          style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={native ? 'padding' : undefined} pointerEvents="box-none">
         <View pointerEvents="box-none" style={{
@@ -164,7 +165,8 @@ export default function Search() {
           paddingHorizontal: wide ? 24 : 10, paddingBottom: wide ? 24 : 10,
         }}>
           <Animated.View style={[{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', flexShrink: 1 }, card]}>
-            <Glass strong radius={wide ? 24 : 22} style={{ flexShrink: 1, overflow: 'hidden' }}>
+            {/* Phones get a solid card (v1.33.1): iOS glass came out clear here (it fades in), so the page behind showed through. */}
+            <Panel radius={wide ? 24 : 22} style={{ flexShrink: 1, overflow: 'hidden' }}>
               <View accessibilityViewIsModal style={{ flexShrink: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8, minHeight: wide ? 62 : 56 }}>
                   <Ionicons name="search" size={wide ? 22 : 20} color={t.mute} />
@@ -244,7 +246,7 @@ export default function Search() {
                   </View>
                 ) : null}
               </View>
-            </Glass>
+            </Panel>
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
@@ -307,5 +309,17 @@ function ResultRow({ hit, big, on, index, enterHint, onPress, onHover }: {
       </View>
       {enterHint ? <Kbd small label="↵" /> : null}
     </Pressable>
+  );
+}
+
+/** The search card: glass on the website, a solid surface on phones so nothing behind it shows through. */
+function Panel({ radius, style, children }: { radius: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+  const t = useTheme();
+  if (Platform.OS === 'web') return <Glass strong radius={radius} style={style}>{children}</Glass>;
+  return (
+    <View style={[{ borderRadius: radius, backgroundColor: t.glass.solid, borderWidth: 1, borderColor: t.glass.edge,
+      shadowColor: t.glass.shadow, shadowOpacity: 1, shadowRadius: 20, shadowOffset: { width: 0, height: 8 }, elevation: 6 }, style]}>
+      {children}
+    </View>
   );
 }

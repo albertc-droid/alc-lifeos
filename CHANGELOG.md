@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.33.1 (2026-12-16)
+- **Search is easier to read on phones.** The search window now has a solid card and a near-solid background, so the page behind no longer shows through the box and the results.
+- **The search button moved next to Buddy and the +** on both phones (it was at the top of Today and Hub). On iPhone you can still pull a page down to search.
+
 ## 1.33.0 (2026-12-16)
 - **Search everything in Buddy, like Spotlight.** One box finds your tasks, notes, goals (and their milestones), habits, people, the reading list and its highlights, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks, plus Buddy's own pages (type “money”, “bills”, “dark mode”) and quick actions (“new task”, “focus”, “evening review”). The best match shows on top, then the rest grouped by kind, with the words you typed in bold and a short piece of the note or entry where they were found.
 - Words can come in any order, and capitals and accents don't matter. An amount like “140k” or “85.000” finds the spends, bills and pots of exactly that amount.
