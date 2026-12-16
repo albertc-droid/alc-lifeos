@@ -2,7 +2,7 @@
 // and every outside call mocked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, tidyTranscript, voiceAllowed } from '../src/lib/voiceText.ts';
+import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, soundedSilent, tidyTranscript, voiceAllowed } from '../src/lib/voiceText.ts';
 import { toApiMessages } from '../src/lib/buddy.ts';
 import {
   DEFAULT_STT_MODELS, MAX_BYTES, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript,
@@ -78,6 +78,15 @@ test('readTranscript: Groq and Cloudflare replies, silence and phantom lines dro
   assert.equal(readTranscript({ text: 'Terima kasih telah menonton' }), '');
   assert.equal(readTranscript({ text: '[MUSIC]' }), '');
   assert.equal(readTranscript(null), '');
+  // Silence and room noise (live test 2026-12-16): Whisper's own signals say it made it up.
+  assert.equal(readTranscript({ text: ' The weekend.', segments: [{ text: ' The weekend.', no_speech_prob: 0.7, avg_logprob: -1.3 }] }), '');
+  assert.equal(readTranscript({ text: ' The end of the day is a very good day.', segments: [{ text: ' The end of the day is a very good day.', no_speech_prob: 0.9, avg_logprob: -0.4 }] }), '');
+  assert.equal(readTranscript({ text: 'Lunch lunch lunch lunch lunch lunch lunch lunch', segments: [{ text: 'x', no_speech_prob: 0.1, avg_logprob: -0.3, compression_ratio: 3.1 }] }), '');
+  assert.equal(readTranscript({ text: ' Thank you.' }), '');
+  assert.equal(readTranscript({ text: ' you' }), '');
+  // Someone who really spoke: a fairly sure "speech" with a good log-probability stays.
+  assert.equal(readTranscript({ text: ' Spent 85,000 on lunch.', segments: [{ text: ' Spent 85,000 on lunch.', no_speech_prob: 0.65, avg_logprob: -0.2, compression_ratio: 1.1 }] }), 'Spent 85,000 on lunch.');
+  assert.equal(readTranscript({ text: ' Thank you, add milk to the list.' }), 'Thank you, add milk to the list.');
 });
 
 test('classifyStt, errorMessage and model lists', () => {
@@ -169,7 +178,8 @@ test('transcribe: Groq turbo answers first, with the recording as a file and the
   assert.equal(file.name, 'voice.m4a');
   assert.equal(file.size, 1000);
   assert.equal(c.form!.get('response_format'), 'verbose_json');
-  assert.match(String(c.form!.get('prompt')), /85k/);
+  // No example sentences go to Whisper: in silence it read them back (live test, 2026-12-16).
+  assert.equal(c.form!.get('prompt'), null);
 });
 
 test('transcribe: Groq used up → its second model → Cloudflare, which gets base64 JSON', async () => {
@@ -184,11 +194,12 @@ test('transcribe: Groq used up → its second model → Cloudflare, which gets b
   assert.equal(cf.auth, 'Bearer ck');
   assert.equal(cf.json!.audio, body.audio);
   assert.equal(cf.json!.vad_filter, true);
+  assert.equal(cf.json!.initial_prompt, undefined);
 });
 
 test('transcribe: a bad Groq key skips Groq’s second model', async () => {
   setKeys(ALL);
-  script = (c) => (isGroq(c) ? err(401, 'Invalid API Key') : Response.json({ result: { text: 'Hi' } }));
+  script = (c) => (isGroq(c) ? err(401, 'Invalid API Key') : Response.json({ result: { text: 'Hi there' } }));
   const r = await post(body);
   assert.equal(r.json.provider, 'cloudflare');
   assert.equal(calls.length, 2);
@@ -216,4 +227,12 @@ test('transcribe: silence comes back as empty text, not an error', async () => {
   const r = await post(body);
   assert.equal(r.status, 200);
   assert.equal(r.json.text, '');
+});
+
+test('soundedSilent: too short or never louder than a still room is not sent', () => {
+  assert.equal(soundedSilent(0.3, -20), true);
+  assert.equal(soundedSilent(3, -62), true);
+  assert.equal(soundedSilent(3, -28), false);
+  assert.equal(soundedSilent(3, undefined), false);
+  assert.equal(soundedSilent(0, undefined), false);
 });

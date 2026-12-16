@@ -8,7 +8,7 @@ import { ActivityIndicator, Animated, Platform, Pressable, View } from 'react-na
 import { fmtSecs } from '@/lib/brain';
 import { tap, tick } from '@/lib/haptics';
 import { forgetRecording, transcribe, VoiceError } from '@/lib/voice';
-import { MAX_VOICE_SECS } from '@/lib/voiceText';
+import { MAX_VOICE_SECS, soundedSilent } from '@/lib/voiceText';
 import { useTheme } from '@/theme';
 import { T } from './ui';
 
@@ -16,7 +16,8 @@ const native = Platform.OS !== 'web';
 
 /** Speech only needs a small file: mono, 32 kbps. Browsers record MP4/AAC where they can, else WebM (both are read by Whisper). */
 function speechOptions(): { opts: RecordingOptions; ext: string } {
-  const base: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 32000 };
+  // Levels on, so a silent recording is caught on the device (soundedSilent) and never sent.
+  const base: RecordingOptions = { ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 32000, isMeteringEnabled: true };
   if (native) return { opts: base, ext: 'm4a' };
   const MR = (globalThis as { MediaRecorder?: { isTypeSupported?: (t: string) => boolean } }).MediaRecorder;
   const mp4 = !!MR?.isTypeSupported?.('audio/mp4');
@@ -48,6 +49,7 @@ export function useVoice(onText: (text: string) => void): Voice {
   const [canRetry, setCanRetry] = useState(false);
   const recording = useRef(false);
   const file = useRef<string | null>(null);
+  const loudest = useRef<number | undefined>(undefined);
   const alive = useRef(true);
   const textCb = useRef(onText);
   textCb.current = onText;
@@ -103,6 +105,7 @@ export function useVoice(onText: (text: string) => void): Voice {
       await rec.prepareToRecordAsync();
       if (!alive.current) return;
       rec.record();
+      loudest.current = undefined;
       recording.current = true;
       setPhase('recording');
       tick();
@@ -115,6 +118,7 @@ export function useVoice(onText: (text: string) => void): Voice {
   const finish = async () => {
     if (!recording.current) return;
     recording.current = false;
+    const heard = st.durationMillis / 1000;
     try {
       await rec.stop();
       release();
@@ -125,6 +129,8 @@ export function useVoice(onText: (text: string) => void): Voice {
       fail('That recording didn’t save. Try again?', false);
       return;
     }
+    // Nothing said (too short, or never louder than a still room): don't send it, or the service may make something up.
+    if (soundedSilent(heard, loudest.current)) { fail('I didn’t hear anything. Try again, a little closer to the mic?', false); return; }
     await send();
   };
 
@@ -136,6 +142,8 @@ export function useVoice(onText: (text: string) => void): Voice {
   };
 
   const secs = phase === 'recording' ? st.durationMillis / 1000 : 0;
+  const level = phase === 'recording' && typeof st.metering === 'number' && Number.isFinite(st.metering) ? st.metering : undefined;
+  useEffect(() => { if (level !== undefined && (loudest.current === undefined || level > loudest.current)) loudest.current = level; }, [level]);
   useEffect(() => { if (phase === 'recording' && secs >= MAX_VOICE_SECS) void finish(); }, [phase === 'recording' && secs >= MAX_VOICE_SECS]);
 
   return { phase, secs, problem, canRetry, start: () => void start(), finish: () => void finish(), retry: () => void send(), cancel };

@@ -20,11 +20,9 @@ export const DEFAULT_STT_MODELS: Record<SttProvider, string[]> = {
   cloudflare: ['@cf/openai/whisper-large-v3-turbo'],
 };
 
-/**
- * A spelling hint for Whisper (Groq allows 224 tokens): the kind of thing people say to Buddy, written the way the app
- * reads it (85k, 1.2jt, Rp). It guides spelling and style only.
- */
-export const VOICE_HINT = 'Spent 85k on lunch. Paid Rp 1.2jt for rent. Remind me to call Mom on Friday. Mark the report done. Focus 25 minutes on the deck. Save a note: idea for the weekend.';
+// No spelling hint ("prompt") is sent to Whisper: in silence or room noise it "hears" the hint back (the live test on
+// 2026-12-16 got "The weekend." and "The end of the day is a very good day." from a hint of example sentences), and
+// Buddy acts on what's said straight away. Buddy reads "85,000" or "85 thousand" just as well as "85k".
 
 export interface VoiceBody { audio: Uint8Array; b64: string; ext: string; mime: string }
 
@@ -57,10 +55,28 @@ export function modelList(secret: string | undefined, fallback: string[]): strin
 /** Things Whisper is known to "hear" in silence or noise (it was trained on subtitled video). Nobody says these to Buddy. */
 const PHANTOMS = [
   /^thanks? (you )?for watching[.!]*$/i, /^please subscribe[.!]*$/i, /^subtitles? by .*$/i, /^(subtitled|transcribed) by .*$/i,
-  /^terima kasih telah menonton[.!]*$/i, /^\[?(music|silence|blank_audio|no speech)\]?$/i, /^\.+$/,
+  /^terima kasih telah menonton[.!]*$/i, /^\[?(music|silence|blank_audio|no speech)\]?$/i, /^[.,!? ]*$/,
+  // Whisper's most common words for an empty recording; said alone they'd give Buddy nothing to do anyway.
+  /^(thank you|thanks|you|bye|okay|ok)[.!]*$/i,
 ];
 
-interface Segment { text?: unknown; no_speech_prob?: unknown }
+interface Segment { text?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown; compression_ratio?: unknown }
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+
+/**
+ * Did Whisper make this part up? Whisper's own rule (no_speech_threshold 0.6 with logprob_threshold -1), plus a very sure
+ * "no speech", plus text that repeats itself (a high compression ratio is Whisper looping, not someone talking).
+ */
+export function madeUp(s: Segment): boolean {
+  const ns = num(s.no_speech_prob);
+  const lp = num(s.avg_logprob);
+  const cr = num(s.compression_ratio);
+  if (ns !== undefined && ns > 0.8) return true;
+  if (ns !== undefined && lp !== undefined && ns > 0.6 && lp < -1) return true;
+  if (cr !== undefined && cr > 2.4) return true;
+  return false;
+}
 
 /**
  * The text out of a Whisper reply (Groq's verbose_json or Cloudflare's result), with silence dropped: segments Whisper
@@ -72,7 +88,8 @@ export function readTranscript(json: unknown): string {
   let text = typeof r.text === 'string' ? r.text : '';
   if (Array.isArray(r.segments) && r.segments.length) {
     const segs = r.segments as Segment[];
-    const spoken = segs.filter((s) => !(typeof s.no_speech_prob === 'number' && s.no_speech_prob > 0.8));
+    const spoken = segs.filter((s) => !madeUp(s));
+    if (!spoken.length) return '';
     if (spoken.length < segs.length && spoken.every((s) => typeof s.text === 'string')) text = spoken.map((s) => s.text as string).join(' ');
   }
   text = text.replace(/\s+/g, ' ').trim();

@@ -12,7 +12,7 @@
 // Deployed with "Verify JWT" off like the other functions: the caller's login is checked here by asking Supabase Auth.
 
 import {
-  DEFAULT_STT_MODELS, VOICE_HINT, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript, validAccountId,
+  DEFAULT_STT_MODELS, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript, validAccountId,
   type SttProvider, type VoiceBody,
 } from './parse.ts';
 
@@ -64,14 +64,13 @@ async function ask(p: SttProvider, v: VoiceBody, tried: string[]): Promise<Resul
       form.append('model', model);
       form.append('response_format', 'verbose_json');
       form.append('temperature', '0');
-      form.append('prompt', VOICE_HINT);
       res = await call('https://api.groq.com/openai/v1/audio/transcriptions', {
         method: 'POST', headers: { authorization: `Bearer ${env('GROQ_API_KEY')}` }, body: form,
       });
     } else {
       res = await call(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {
         method: 'POST', headers: { authorization: `Bearer ${env('CLOUDFLARE_API_TOKEN')}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ audio: v.b64, initial_prompt: VOICE_HINT, vad_filter: true }),
+        body: JSON.stringify({ audio: v.b64, vad_filter: true }),
       });
     }
     if (typeof res === 'string') { tried.push(`${p} ${model}: ${res === 'slow' ? 'too slow' : 'not reachable'}`); continue; }

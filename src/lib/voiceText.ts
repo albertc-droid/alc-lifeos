@@ -4,6 +4,18 @@
 /** Longest voice message. Long enough for a list of things to log, short enough to stay well inside the free allowance. */
 export const MAX_VOICE_SECS = 120;
 
+/**
+ * Was nothing said? Checked on the phone before anything is sent, because speech-to-text can make up a sentence from
+ * silence and Buddy acts on what's said. `loudest` is the loudest mic level heard (dBFS: 0 is the loudest, -160 none);
+ * undefined when the device gave no levels, and then only the length counts. -50 is quieter than a soft voice at arm's
+ * length (about -35 to -20) but not quieter than a still room (about -60 and below).
+ */
+export const SILENT_DB = -50;
+export function soundedSilent(secs: number, loudest: number | undefined): boolean {
+  if (secs > 0 && secs < 0.5) return true; // 0 = the device didn't say how long
+  return loudest !== undefined && loudest < SILENT_DB;
+}
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /** Bytes → base64 without btoa (works the same in browsers, Hermes and Node). */
