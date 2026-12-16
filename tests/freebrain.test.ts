@@ -26,10 +26,16 @@ test('brain order, free first (the default): local model, then the free services
   assert.deepEqual(brainOrder({ ...auto, backups: [] }), ['claude']);
 });
 
-test('brain order: a chosen local model goes first, then the free services, then Claude; the fallback switch off keeps everything on the computer', () => {
+test('brain order: a chosen local model goes first, then the free services, then Claude; the fallback switch only leaves Claude out', () => {
   assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true }), ['local', 'free', 'claude']);
   assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, free: false }), ['local', 'claude']);
-  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, localFallback: false }), ['local']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, localFallback: false }), ['local', 'free']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, localFallback: false, free: false }), ['local'], 'free services off + Claude off: stays on the computer');
+  // v1.33.2, the user's report: Local model, phone off Tailscale, journal switch on → the free services still come second
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, journal: true, lean: true }), ['local', 'free', 'claude']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, journal: true, lean: true, localFallback: false }), ['local', 'free']);
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, deep: true, lean: true }), ['local', 'free', 'claude'], 'a planning chat too');
+  assert.deepEqual(brainOrder({ ...base, provider: 'local', hasLocal: true, deep: true, localFallback: false }), ['local'], 'the coach and the Why draft have no short version');
 });
 
 test('brain order: heavy jobs never use the free services, and neither does a chat with the journal on (unless Claude is first anyway)', () => {
@@ -473,8 +479,9 @@ test('brain order (v1.31.1): a chat always asks the free services, last when the
   assert.deepEqual(brainOrder({ ...auto, hasLocal: true }), ['local', 'free', 'claude']);
   assert.deepEqual(brainOrder({ ...auto, hasLocal: true, journal: true }), ['local', 'claude', 'free']);
   assert.deepEqual(brainOrder({ ...auto, hasLocal: true, deep: true }), ['local', 'claude', 'free']);
-  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, journal: true }), ['local', 'claude', 'free']);
-  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, localFallback: false, journal: true }), ['local']);
+  // v1.33.2: with Local model chosen the free services come second, as Settings says, Claude allowed or not.
+  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, journal: true }), ['local', 'free', 'claude']);
+  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, localFallback: false, journal: true }), ['local', 'free']);
   assert.deepEqual(brainOrder({ ...auto, provider: 'claude', deep: true }), ['claude', 'free']);
   assert.deepEqual(brainOrder({ ...auto, free: false, journal: true }), ['claude']);
   // No short version (the Why draft, the weekly coach): kept off the free services, as before.

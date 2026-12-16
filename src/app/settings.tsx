@@ -532,7 +532,7 @@ function BuddySettings() {
           ? 'Order: your local model (if you set one up below), then Groq, Cloudflare and OpenRouter, and Claude only as the last resort. Keeps Claude’s cost down.'
           : provider === 'claude'
             ? 'Order: Claude, then your local model (if set up), then the free services.'
-            : 'Order: your local model, then the free services, then Claude (if you leave “When it doesn’t answer, use Claude” on).'}
+            : 'Order: your local model, then the free services, then Claude (if you leave “When it doesn’t answer, use Claude” on). To keep everything on your computer, also turn the free services off below.'}
       </Muted>
       <BriefingSwitch />
       <LookupsSwitch />

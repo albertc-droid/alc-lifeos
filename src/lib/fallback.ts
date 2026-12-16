@@ -4,8 +4,9 @@
 // The order, by the user's choice in Settings → Buddy → "Buddy's AI":
 //   Free first (the default):  the local model (if one is set up) → Groq → Cloudflare → OpenRouter → Claude, last resort
 //   Claude first:              Claude → the local model (if one is set up) → the free backups
-//   Local model:               the local model → the free backups → Claude   (only while "When it doesn't answer, use Claude"
-//                              is on; off means "stay on my computer", so nothing leaves it: no free backup and no Claude)
+//   Local model:               the local model → the free backups → Claude   (Claude only while "When it doesn't answer, use
+//                              Claude" is on. Since v1.33.2 the free backups come second either way, journal switch on too,
+//                              as Settings says; switching the free services off keeps everything on the computer)
 // The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
 // Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
 // and their answers matter. With "Let Buddy read my journal" on (or a planning chat), a free brain doesn't go first either (it
@@ -30,7 +31,12 @@ export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback
   const last: Step[] = on && !first && o.lean ? ['free'] : [];
   if (o.provider === 'claude') return ['claude', ...local, ...(on && (!o.deep || o.lean) ? (['free'] as Step[]) : [])];
   const free: Step[] = first ? ['free'] : [];
-  if (o.provider === 'local') return o.localFallback ? ['local', ...free, 'claude', ...last] : ['local'];
+  // v1.33.2 (user's report: Local model, iPhone off Tailscale, journal switch on → only "Couldn't reach your local model"):
+  // Local model means "on my computer first, then the free services", so they come second for every chat, with the short
+  // prompt and no journal text, whether or not Claude is allowed after them.
+  // A job with no short version (the coach, the Why draft) still keeps them out, and so does one carrying journal text.
+  const freeOk = on && (o.lean || (!o.deep && !o.journal));
+  if (o.provider === 'local') return ['local', ...(freeOk ? (['free'] as Step[]) : []), ...(o.localFallback ? (['claude'] as Step[]) : [])];
   return [...local, ...free, 'claude', ...last];
 }
 
