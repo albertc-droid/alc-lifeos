@@ -280,9 +280,11 @@ export function ConfirmBtn({ label, confirmLabel = 'Tap again to delete', onConf
  * Text input. `box` (default): hairline box. `bare`: no chrome, for Notion-style inline editing.
  * `line`: underline only, serif italic, for evening prompts.
  */
-export function Field(props: TextInputProps & { label?: string; look?: 'box' | 'bare' | 'line' }) {
+/** Text box. `big` (v1.34.2, the user found the boxes too small): a roomier box with larger text, for the main
+ * line of a sheet (quick capture, a task's name, what to focus on). */
+export function Field(props: TextInputProps & { label?: string; look?: 'box' | 'bare' | 'line'; big?: boolean }) {
   const t = useTheme();
-  const { label, style, look = 'box', ...rest } = props;
+  const { label, style, look = 'box', big, ...rest } = props;
   const looks: Record<string, TextStyle> = {
     box: { ...type.body, minHeight: 44, borderWidth: 1, borderColor: t.field, borderRadius: radius.m, paddingHorizontal: 12, backgroundColor: t.ground },
     bare: { ...type.body, minHeight: 40, paddingHorizontal: 0, paddingVertical: 8 },
@@ -297,7 +299,8 @@ export function Field(props: TextInputProps & { label?: string; look?: 'box' | '
         {...rest}
         style={[
           looks[look], { color: t.ink },
-          rest.multiline && look === 'box' && { minHeight: 88, textAlignVertical: 'top', paddingTop: 11, paddingBottom: 11 },
+          big && look === 'box' && bigBox,
+          rest.multiline && look === 'box' && { minHeight: big ? 132 : 88, textAlignVertical: 'top', paddingTop: big ? 15 : 11, paddingBottom: big ? 15 : 11 },
           webNoOutline, style as StyleProp<TextStyle>,
         ]}
       />
@@ -305,6 +308,7 @@ export function Field(props: TextInputProps & { label?: string; look?: 'box' | '
   );
 }
 const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
+const bigBox: TextStyle = { fontSize: 18, lineHeight: 25, minHeight: 56, paddingHorizontal: 16, borderRadius: radius.l + 2 };
 
 /** Pill used for filters, choices and habits. Active = ink fill. */
 export function Chip({ label, active, onPress, color, count, accessibilityRole = 'button' }: {

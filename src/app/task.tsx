@@ -58,7 +58,7 @@ export default function TaskEditor() {
         </Row>
       }
     >
-      <Field label="Task" value={title} onChangeText={setTitle} placeholder="What needs doing?" autoFocus={!existing} onSubmitEditing={save} />
+      <Field big label="Task" value={title} onChangeText={setTitle} placeholder="What needs doing?" autoFocus={!existing} onSubmitEditing={save} />
 
       <Prop label="Due">
         <Row wrap>
@@ -105,7 +105,7 @@ export default function TaskEditor() {
         </Prop>
       ) : null}
 
-      <Field label="Notes" value={notes} onChangeText={setNotes} placeholder="Links, details, next step…" multiline />
+      <Field big label="Notes" value={notes} onChangeText={setNotes} placeholder="Links, details, next step…" multiline />
     </Sheet>
   );
 }

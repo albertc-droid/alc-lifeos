@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { LayoutAnimation, Platform, Pressable, Text, View, type TextStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { GrowInput } from '@/components/Buddy';
 import { closeSheet, Sheet } from '@/components/Sheet';
-import { Btn, Field, Row, Tag, type IconName } from '@/components/ui';
+import { Btn, Row, Tag, type IconName } from '@/components/ui';
 import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { useBuddy } from '@/lib/buddyStore';
 import { useSyncStatus } from '@/lib/sync';
@@ -18,7 +19,7 @@ import { parseQuickAdd } from '@/lib/quickAdd';
 import { selectAreas, today, useStore } from '@/lib/store';
 import type { Area } from '@/lib/types';
 import { parseFriction, parseSpark } from '@/lib/why';
-import { radius, type, useTheme } from '@/theme';
+import { font, radius, type, useTheme } from '@/theme';
 
 type Kind = 'task' | 'note' | 'friction' | 'spark';
 
@@ -28,6 +29,10 @@ const KINDS: { value: Kind; label: string; icon: IconName; iconOn: IconName; pla
   { value: 'friction', label: 'Bugged', icon: 'flash-outline', iconOn: 'flash', placeholder: 'What bugged you?', example: 'One line. It shows up in Sunday’s review.', done: 'Log', a11y: 'Something bugged me' },
   { value: 'spark', label: 'Spark', icon: 'sparkles-outline', iconOn: 'sparkles', placeholder: 'What lights you up?', example: 'One spark comes back on Today each day.', done: 'Save', a11y: 'New spark' },
 ];
+
+/** Capture is one line, so a pasted or typed line break becomes a space. */
+const oneLine = (v: string) => v.replace(/[ \t]*[\r\n]+[ \t]*/g, ' ');
+const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
 
 const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity')); };
 
@@ -85,12 +90,14 @@ export default function Capture() {
   const canTalk = useBuddy((x) => voiceAllowed(x)) && syncConfigured && !signedOut;
   const voice = useVoice((said) => setText((cur) => appendSpoken(cur, said)));
 
+  // Enter can arrive twice on the website (key press and submit), so save once.
+  const saved = useRef(false);
   const submit = () => {
-    if (!ready) return;
+    if (!ready || saved.current) return;
     const s = useStore.getState();
     const ok = kind === 'task' ? s.quickAdd(text) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(text) : addNote(text))
       : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
-    if (ok) { tap(); closeSheet(); }
+    if (ok) { saved.current = true; tap(); closeSheet(); }
   };
 
   return (
@@ -129,22 +136,36 @@ export default function Capture() {
         {voiceBusy(voice) ? (
           <Row style={{ alignItems: 'center' }}><VoiceBar v={voice} doneLabel="Done talking" doneIcon="checkmark" /></Row>
         ) : (
-          <Row style={{ alignItems: 'center', gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <Field
-                key={kind}
-                autoFocus
-                value={text}
-                onChangeText={setText}
-                onSubmitEditing={submit}
-                returnKeyType="done"
-                submitBehavior="submit"
-                placeholder={k.placeholder}
-                accessibilityLabel={k.a11y}
-              />
-            </View>
-            {canTalk ? <MicButton quiet size={44} onPress={voice.start} label={`Say the ${k.label.toLowerCase()}`} /> : null}
-          </Row>
+          // v1.34.2 (the user: "the typing spaces … too small"): a roomy box, two lines tall to start, larger
+          // text, growing as you type; the mic sits inside it at the bottom right. Return still saves.
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', borderWidth: 1, borderColor: t.field, borderRadius: radius.l + 6,
+            backgroundColor: t.ground, paddingLeft: 16, paddingRight: canTalk ? 8 : 16 }}>
+            <GrowInput
+              key={kind}
+              min={76}
+              max={176}
+              autoFocus
+              value={text}
+              onChangeText={(v) => setText(oneLine(v))}
+              onSubmitEditing={submit}
+              onKeyPress={(e) => {
+                // Website: Enter saves (Shift+Enter too: capture is one line).
+                const ne = e.nativeEvent as unknown as { key: string; isComposing?: boolean };
+                if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.isComposing) {
+                  (e as unknown as { preventDefault: () => void }).preventDefault();
+                  submit();
+                }
+              }}
+              returnKeyType="done"
+              submitBehavior="submit"
+              placeholder={k.placeholder}
+              placeholderTextColor={t.faint}
+              accessibilityLabel={k.a11y}
+              maxFontSizeMultiplier={1.4}
+              style={[{ flex: 1, fontFamily: font.sans, fontSize: 18, lineHeight: 25, color: t.ink, paddingTop: 13, paddingBottom: 13, textAlignVertical: 'top' }, webNoOutline]}
+            />
+            {canTalk ? <View style={{ paddingBottom: 8 }}><MicButton quiet size={44} onPress={voice.start} label={`Say the ${k.label.toLowerCase()}`} /></View> : null}
+          </View>
         )}
         {chips.length ? (
           <View accessibilityLabel={`Will be saved as: ${chips.map((c) => c.label).join(', ')}`}

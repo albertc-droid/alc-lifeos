@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.34.2 (2026-12-16)
+- **Quick capture is now the top row of the + menu**, in the same style as Task, Note, Journal and Focus, instead of a different-looking button at the bottom. It's the fastest way to jot something down, so it sits where your thumb lands first.
+- **Roomier typing boxes.** Quick capture's box is two lines tall with larger text and grows as you type, with the mic inside it. The task editor's name and notes boxes and the focus timer's "what to focus on" box are bigger too. Pressing return in quick capture still saves.
+
 ## 1.34.1 (2026-12-16)
 - **Search opens and closes smoothly on phones.** The dimmed page now comes in first and the search card a moment later (and the other way round when you close it), so the page's text no longer shows through the card halfway.
 - **The search card keeps its size.** It opens already sized to sit above the keyboard, instead of opening tall and shrinking as the keyboard slides up, and it no longer grows while closing.
