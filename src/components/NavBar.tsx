@@ -106,8 +106,9 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 130, ...fade(`linear-gradient(to bottom, ${t.ground}00, ${t.ground}${t.dark ? 'D9' : 'B3'})`) }} />
       <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
         <TabPill routes={state.routes} index={state.index} onPick={(i) => press(state.routes[i].key, i === state.index)} iconFor={iconFor} />
-        {/* Buddy floats above the + (a column, so both stay inside the bar's touch area on Android). */}
+        {/* Search and Buddy float above the + (a column, so all three stay inside the bar's touch area on Android). */}
         <View pointerEvents="box-none" style={{ alignItems: 'center', gap: 12 }}>
+          <SearchButton size={52} />
           <BuddyButton onPress={openBuddy} />
           <Pressable onPress={openAdd} accessibilityRole="button" accessibilityLabel="Add something">
             <Glass radius={31} interactive style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
@@ -121,6 +122,18 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
 }
 
 const native = Platform.OS !== 'web';
+
+/** The phone search button (v1.33.1): a glass circle above Buddy and the +, opening search. */
+export function SearchButton({ size }: { size: number }) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={() => { tap(); openSearch(); }} accessibilityRole="button" accessibilityLabel="Search" hitSlop={4}>
+      <Glass radius={size / 2} interactive style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name="search" size={Math.round(size * 0.42)} color={t.ink} />
+      </Glass>
+    </Pressable>
+  );
+}
 
 /**
  * The phone tab bar (v1.18.0, after WhatsApp's): the selection pill slides between tabs on a soft spring. Press and it

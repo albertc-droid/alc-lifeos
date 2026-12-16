@@ -12,7 +12,7 @@ import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
 import {
-  Btn, Callout, Check, Chip, Divider, Empty, Field, GlassIconButton, Muted, openSearch, RemoveX, Row, Scale, Screen, Section, T, TaskRow, Toggle,
+  Btn, Callout, Check, Chip, Divider, Empty, Field, GlassIconButton, Muted, RemoveX, Row, Scale, Screen, Section, T, TaskRow, Toggle,
 } from '@/components/ui';
 import { Wheel, WheelLegend } from '@/components/Wheel';
 import { big3DoneCount, big3TaskIds, matchSource, resolveBig3 } from '@/lib/bigThree';
@@ -56,13 +56,8 @@ function useDay(d: string) {
   return { j, due, doneToday, sub };
 }
 
-// Phones: search (v1.32.0, like Spotlight) and Settings, top right.
-const settingsBtn = (
-  <View style={{ flexDirection: 'row', gap: 10 }}>
-    <GlassIconButton icon="search" label="Search" onPress={openSearch} />
-    <GlassIconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
-  </View>
-);
+// Phones: Settings, top right. Search sits with Buddy and the + since v1.33.1.
+const settingsBtn = <GlassIconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />;
 
 function Morning({ d }: { d: string }) {
   const wide = useWide();
