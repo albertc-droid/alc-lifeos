@@ -5,6 +5,11 @@ import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { closeSheet, Sheet } from '@/components/Sheet';
 import { Btn, Field, Row, Tag, type IconName } from '@/components/ui';
+import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
+import { useBuddy } from '@/lib/buddyStore';
+import { useSyncStatus } from '@/lib/sync';
+import { syncConfigured } from '@/lib/supabase';
+import { appendSpoken, voiceAllowed } from '@/lib/voiceText';
 import { isUrl, parseNoteLine, parseReadLine } from '@/lib/brain';
 import { addNote, addRead } from '@/lib/brainActions';
 import { dueLabel } from '@/lib/dates';
@@ -75,6 +80,10 @@ export default function Capture() {
   // Narrow screens or big text: drop the little icons before any word gets cut.
   const [pickerW, setPickerW] = useState(0);
   const icons = pickerW === 0 || pickerW >= 318;
+  // Voice (v1.34.0): what's said is added to the line, so the chips show how it'll be saved before Add.
+  const signedOut = useSyncStatus((s) => s.status === 'signed-out');
+  const canTalk = useBuddy((x) => voiceAllowed(x)) && syncConfigured && !signedOut;
+  const voice = useVoice((said) => setText((cur) => appendSpoken(cur, said)));
 
   const submit = () => {
     if (!ready) return;
@@ -117,17 +126,26 @@ export default function Capture() {
         })}
       </View>
       <View style={{ gap: 10 }}>
-        <Field
-          key={kind}
-          autoFocus
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={submit}
-          returnKeyType="done"
-          submitBehavior="submit"
-          placeholder={k.placeholder}
-          accessibilityLabel={k.a11y}
-        />
+        {voiceBusy(voice) ? (
+          <Row style={{ alignItems: 'center' }}><VoiceBar v={voice} doneLabel="Done talking" doneIcon="checkmark" /></Row>
+        ) : (
+          <Row style={{ alignItems: 'center', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                key={kind}
+                autoFocus
+                value={text}
+                onChangeText={setText}
+                onSubmitEditing={submit}
+                returnKeyType="done"
+                submitBehavior="submit"
+                placeholder={k.placeholder}
+                accessibilityLabel={k.a11y}
+              />
+            </View>
+            {canTalk ? <MicButton quiet size={44} onPress={voice.start} label={`Say the ${k.label.toLowerCase()}`} /> : null}
+          </Row>
+        )}
         {chips.length ? (
           <View accessibilityLabel={`Will be saved as: ${chips.map((c) => c.label).join(', ')}`}
             style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, minHeight: 22 }}>

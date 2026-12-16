@@ -233,10 +233,11 @@ export function GrowInput({ min, max, value, style, border = 0, ...rest }: TextI
 }
 
 /** Floating Buddy button (phones), above the round + button. */
-export function BuddyButton({ onPress, size = 52 }: { onPress: () => void; size?: number }) {
+export function BuddyButton({ onPress, onLongPress, size = 52 }: { onPress: () => void; onLongPress?: () => void; size?: number }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Talk to Buddy" hitSlop={4}
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} accessibilityRole="button" accessibilityLabel="Talk to Buddy"
+      accessibilityHint={onLongPress ? 'Hold to start talking straight away' : undefined} hitSlop={4}
       style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: '#1F1E1C', opacity: pressed ? 0.85 : 1,
         shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6,

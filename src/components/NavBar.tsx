@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, Text, View, type ViewInstance } from 'react-native';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
-import { tap } from '@/lib/haptics';
+import { tap, tick } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { keyLabel, type ShortcutAction } from '@/lib/shortcuts';
 import { nearestTab, TAB_STEP, TAB_W, tabUnits } from '@/lib/tabPill';
@@ -26,6 +26,8 @@ export const TABS: { name: string; title: string; icon: IconName; active: IconNa
 
 export const openCapture = () => router.push('/capture');
 export const openBuddy = () => router.push('/buddy');
+/** Hold the Buddy button (v1.34.0): opens the chat already listening, for talking on the go. */
+export const talkToBuddy = () => { tick(); router.push({ pathname: '/buddy', params: { voice: '1' } }); };
 /** The phone + (v1.29.0): opens the + menu (src/app/add.tsx); quick capture is its wide bottom button. */
 export const openAdd = () => { tap(); router.push('/add'); };
 
@@ -109,7 +111,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
         {/* Search and Buddy float above the + (a column, so all three stay inside the bar's touch area on Android). */}
         <View pointerEvents="box-none" style={{ alignItems: 'center', gap: 12 }}>
           <SearchButton size={52} />
-          <BuddyButton onPress={openBuddy} />
+          <BuddyButton onPress={openBuddy} onLongPress={talkToBuddy} />
           <Pressable onPress={openAdd} accessibilityRole="button" accessibilityLabel="Add something">
             <Glass radius={31} interactive style={{ width: 62, height: 62, alignItems: 'center', justifyContent: 'center' }}>
               <Ionicons name="add" size={26} color={t.ink} />

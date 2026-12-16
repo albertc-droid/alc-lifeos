@@ -31,6 +31,7 @@ How you answer:
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
+- A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
 Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, or add something to their reading list. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
 
@@ -464,6 +465,8 @@ export interface ChatMsg {
   role: 'user' | 'buddy';
   text: string;
   at: number;
+  /** Said with the mic (v1.34.0): the text is what speech-to-text heard. Shown with a small mic; the model gets it marked "(spoken)". */
+  voice?: boolean;
   actions?: ActionItem[];
   /** Shown in the chat, never sent to the model. */
   error?: string;
@@ -497,7 +500,8 @@ export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
       ? `[Did ${actionNote(a.action)}: ${a.status === 'undone' ? 'they undid it' : 'done right away, as they asked'}]`
       : `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`));
     const looked = (m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
-    const content = [...looked, m.text.trim(), ...notes].filter(Boolean).join('\n');
+    const said = m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.text.trim();
+    const content = [...looked, said, ...notes].filter(Boolean).join('\n');
     if (!content) continue;
     const last = out[out.length - 1];
     if (last && last.role === role) last.content += `\n\n${content}`;

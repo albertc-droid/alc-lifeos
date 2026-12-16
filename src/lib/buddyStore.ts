@@ -29,6 +29,8 @@ interface BuddyState {
   free: boolean;
   /** Which free services may be asked (the server skips one that has no key). Missing = all three. */
   backups: Backup[];
+  /** Voice input (v1.34.0): the mic in Buddy's chat and quick capture. Missing = on, except Local model with the free services off (voiceAllowed). */
+  voice?: boolean;
   chat: ChatMsg[];
   /** "Let Buddy read my journal" for this chat: off by default, reset by New chat. */
   readJournal: boolean;
@@ -37,7 +39,7 @@ interface BuddyState {
   /** The question Buddy is looking up online right now, for "Looking up …" (not saved). */
   looking: string | null;
 
-  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'free' | 'backups' | 'readJournal' | 'busy' | 'looking'>>): void;
+  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'free' | 'backups' | 'voice' | 'readJournal' | 'busy' | 'looking'>>): void;
   push(m: ChatMsg): void;
   update(id: string, fn: (m: ChatMsg) => ChatMsg): void;
   drop(id: string): void;
@@ -76,7 +78,7 @@ export const useBuddy = create<BuddyState>()(
         return (version < 1 && s.provider === 'claude' ? { ...s, provider: 'auto' } : s) as unknown as BuddyState;
       },
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, chat, readJournal }),
+      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, voice, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, voice, chat, readJournal }),
     },
   ),
 );
