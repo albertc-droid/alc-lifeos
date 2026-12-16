@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import * as Linking from 'expo-linking';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,13 +14,17 @@ import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/bud
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useSyncStatus } from '@/lib/sync';
-import { voiceAllowed } from '@/lib/voiceText';
+import { isTalkLink, TALK_LINK_WAIT_MS, voiceAllowed } from '@/lib/voiceText';
 import { radius, type, useTheme, useWide } from '@/theme';
 
 /**
  * Buddy, the assistant: a chat that knows your LifeOS. Phones: a tall bottom sheet; wide screens: a panel on the right.
  * Opened from the Buddy button (phones) or the sidebar (desktop).
  */
+// When listening last started from a voice link: two Buddy screens (an open one and one a link pushes on top) never
+// both start the mic for the same tap.
+let lastLinkStart = 0;
+
 export default function BuddyChat() {
   const t = useTheme();
   const wide = useWide();
@@ -72,9 +77,32 @@ export default function BuddyChat() {
   // Speech-to-text runs on the server, so the mic needs the sign-in even when a local model answers.
   const canTalk = voiceOn && syncConfigured && !signedOut;
 
+  // Start listening for `voice=1` (v1.34.0), also when the app was closed (v1.35.0: the iPhone widget or a Shortcut opens
+  // lifeos://buddy?voice=1). On a cold start the sign-in and settings load a moment after this screen does, so the wish
+  // waits for them (up to TALK_LINK_WAIT_MS) instead of being checked once. A talk link that arrives while Buddy is
+  // already open starts it again. Only the screen in front starts the mic.
+  const nav = useNavigation();
+  const wantVoice = useRef(listenNow === '1' ? Date.now() : 0);
+  const [voiceAsk, setVoiceAsk] = useState(0);
   useEffect(() => {
-    if (listenNow === '1' && canTalk) { const id = setTimeout(voice.start, 250); return () => clearTimeout(id); }
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      if (isTalkLink(url)) { wantVoice.current = Date.now(); setVoiceAsk((n) => n + 1); }
+    });
+    return () => sub.remove();
   }, []);
+  useEffect(() => {
+    if (!canTalk || !wantVoice.current) return;
+    const id = setTimeout(() => {
+      const at = wantVoice.current;
+      if (!at || Date.now() - at > TALK_LINK_WAIT_MS) { wantVoice.current = 0; return; }
+      wantVoice.current = 0;
+      // Behind another Buddy screen (that one starts), already busy with the mic, or already started for this tap.
+      if (!nav.isFocused() || listening || lastLinkStart >= at) return;
+      lastLinkStart = Date.now();
+      voice.start();
+    }, 300);
+    return () => clearTimeout(id);
+  }, [canTalk, voiceAsk]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>

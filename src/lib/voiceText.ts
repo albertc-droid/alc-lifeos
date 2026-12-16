@@ -76,3 +76,17 @@ export function appendSpoken(existing: string, spoken: string): string {
   if (!b) return existing;
   return a ? `${a} ${b}` : b;
 }
+
+/** How long a talk link waits for the sign-in and settings to load (a cold start from the widget) before it gives up. */
+export const TALK_LINK_WAIT_MS = 10_000;
+
+/**
+ * Is this a "talk to Buddy" link (lifeos://buddy?voice=1), as the iPhone widget and a Shortcut open? (v1.35.0)
+ * Any scheme, so it also holds for development builds.
+ */
+export function isTalkLink(url: string): boolean {
+  const m = /^[a-z][a-z0-9+.-]*:\/\/\/?([^?#]*)\?([^#]*)/i.exec((url || '').trim());
+  if (!m) return false;
+  const path = m[1].replace(/^--\//, '').replace(/\/+$/, '');
+  return /(^|\/)buddy$/.test(path) && m[2].split('&').includes('voice=1');
+}
