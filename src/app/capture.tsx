@@ -61,13 +61,13 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
   }, [kind, text, areas, d]);
 }
 
-/** Quick capture from anywhere: the glass + button, or ⌘K on the web. */
+/** Quick capture from anywhere: the + menu, C on the website, or a Capture row in search (`text` fills the line in). */
 export default function Capture() {
   const t = useTheme();
   // `kind` comes from the Quick capture widget (lifeos://capture?kind=note).
-  const params = useLocalSearchParams<{ kind?: string }>();
+  const params = useLocalSearchParams<{ kind?: string; text?: string }>();
   const [kind, setKind] = useState<Kind>(KINDS.some((x) => x.value === params.kind) ? (params.kind as Kind) : 'task');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(typeof params.text === 'string' ? params.text : '');
   const areas = useStore(useShallow(selectAreas));
   const k = KINDS.find((x) => x.value === kind)!;
   const chips = useChips(kind, text, areas);

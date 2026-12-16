@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.33.0 (2026-12-16)
+- **Search everything in Buddy, like Spotlight.** One box finds your tasks, notes, goals (and their milestones), habits, people, the reading list and its highlights, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks, plus Buddy's own pages (type “money”, “bills”, “dark mode”) and quick actions (“new task”, “focus”, “evening review”). The best match shows on top, then the rest grouped by kind, with the words you typed in bold and a short piece of the note or entry where they were found.
+- Words can come in any order, and capitals and accents don't matter. An amount like “140k” or “85.000” finds the spends, bills and pots of exactly that amount.
+- Under the results: **New task “…”**, **Capture “…”** and **Ask Buddy “…”**, to start something from what you typed. With nothing typed it shows quick actions and what you changed lately.
+- **On phones:** tap the magnifier next to Settings on Today or the Hub. On an iPhone you can also pull Today, Tasks, Hub, Goals or Journal down from the top and let go, like Spotlight on the home screen.
+- **On the website:** press **⌘K** (Ctrl K on Windows), or click **Search** at the top of the sidebar. ↑ ↓ move, Enter opens, Esc clears and then closes, ⌘K again closes. **Quick capture moved to the C key** (it used to be ⌘K), and it's also a row in search.
+
 ## 1.32.0 (2026-12-16)
 - **Keys for the Tasks lists on the website.** On the Tasks page, press **D** for Today, **U** for Next 14 days, **I** for Inbox, **A** for All open and **X** for Done. Hold Ctrl (⌘ on a Mac) for a moment and each list shows its key, like the rest of the page. They're in the shortcuts list (press ?) too. Phones see no change.
 

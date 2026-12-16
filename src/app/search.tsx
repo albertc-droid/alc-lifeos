@@ -1,0 +1,311 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, type Href } from 'expo-router';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo, Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
+  type TextInputInstance,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useShallow } from 'zustand/react/shallow';
+import { Glass } from '@/components/Glass';
+import { closeSheet } from '@/components/Sheet';
+import { Kbd } from '@/components/Shortcuts';
+import type { IconName } from '@/components/ui';
+import { tick } from '@/lib/haptics';
+import { MONEY_ID, moneyOrDefault } from '@/lib/money';
+import { flatRows, GROUP_LIMIT, markParts, searchAll, type Hit, type HitKind, type Range, type SearchData } from '@/lib/search';
+import { today, useStore } from '@/lib/store';
+import { font, radius, type, useTheme, useWide } from '@/theme';
+
+const native = Platform.OS !== 'web';
+const web = Platform.OS === 'web';
+/** A computer with a mouse (not a phone browser), where the keyboard hints make sense. */
+const hasMouse = () => web && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches;
+
+/** Everything search looks through, from the store (each table only changes when something in it does). */
+function useSearchData(): SearchData {
+  const s = useStore(useShallow((x) => ({
+    areas: x.areas, tasks: x.tasks, goals: x.goals, habits: x.habits, notes: x.notes, reads: x.reads, people: x.people, entries: x.entries,
+    sparks: x.sparks, spends: x.spends, bills: x.bills, pots: x.pots, wants: x.wants, blocks: x.blocks, money: x.money,
+  })));
+  const d = today();
+  return useMemo(() => {
+    const v = <T extends { deleted?: boolean }>(o: Record<string, T> | undefined) => Object.values(o ?? {}).filter((x) => !x.deleted);
+    const m = moneyOrDefault(s.money?.[MONEY_ID]);
+    return {
+      today: d, areas: v(s.areas), tasks: v(s.tasks), goals: v(s.goals), habits: v(s.habits), notes: v(s.notes), reads: v(s.reads),
+      people: v(s.people), entries: v(s.entries), sparks: v(s.sparks), spends: v(s.spends), bills: v(s.bills), pots: v(s.pots),
+      wants: v(s.wants), blocks: v(s.blocks), categories: m.categories, currency: m.currency, web,
+    };
+  }, [s, d]);
+}
+
+/**
+ * Search, like Spotlight on a Mac or an iPhone (v1.32.0). One box that finds anything in Buddy: pages and quick
+ * actions, tasks, goals, habits, notes, the reading list and highlights, people, journal entries, sparks, money and
+ * time blocks (what it matches and how is in src/lib/search.ts). The best match shows on top, then the rest by kind.
+ *
+ * Opens with ⌘K / Ctrl K on the website (again to close), Search at the top of the desktop sidebar, the search
+ * button on Today and the Hub on phones, or by pulling a tab page down on an iPhone. ↑ ↓ move, Enter opens,
+ * Esc clears what's typed and then closes.
+ */
+export default function Search() {
+  const t = useTheme();
+  const wide = useWide();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const data = useSearchData();
+  const [q, setQ] = useState('');
+  const query = useDeferredValue(q);
+  const [sel, setSel] = useState(0);
+  const [open, setOpen] = useState<Set<HitKind>>(new Set());
+  const keys = hasMouse();
+  const input = useRef<TextInputInstance>(null);
+  const show = useRef(new Animated.Value(0)).current;
+  const leaving = useRef(false);
+  const [still, setStill] = useState(false);
+
+  const result = useMemo(() => searchAll(query, data), [query, data]);
+  const rows = useMemo(() => flatRows(result, open), [result, open]);
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  const qRef = useRef(q);
+  qRef.current = q;
+
+  // A new search starts at the top again, with every group folded.
+  useEffect(() => { setSel(0); setOpen(new Set()); }, [query]);
+
+  useEffect(() => {
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().then((v) => {
+      if (!live) return;
+      setStill(v);
+      if (v) show.setValue(1);
+      else Animated.spring(show, { toValue: 1, useNativeDriver: native, speed: 22, bounciness: 4 }).start();
+    }).catch(() => show.setValue(1));
+    return () => { live = false; };
+  }, [show]);
+
+  const close = () => {
+    if (leaving.current) return;
+    leaving.current = true;
+    Keyboard.dismiss();
+    if (still) { closeSheet(); return; }
+    Animated.timing(show, { toValue: 0, duration: 110, useNativeDriver: native }).start(() => closeSheet());
+  };
+
+  const openHit = (h: Hit | undefined) => {
+    if (!h || leaving.current) return;
+    leaving.current = true;
+    tick();
+    Keyboard.dismiss();
+    if (h.tab) {
+      // A tab: close search (and anything under it) and show the tab, so Back doesn't lead through a trail.
+      if (router.canDismiss()) router.dismissAll();
+      router.navigate(h.href as Href);
+    } else {
+      // Swap search for what was picked, so Back from it leads to the page underneath.
+      router.replace(h.href as Href);
+    }
+  };
+
+  // Website keys: ↑ ↓ move, Enter opens, Esc clears and then closes. (⌘K again closes it too: src/components/Shortcuts.tsx.)
+  useEffect(() => {
+    if (!web || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      const n = rowsRef.current.length;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); e.stopPropagation();
+        if (!n) return;
+        const next = (selRef.current + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+        setSel(next);
+        document.getElementById(`search-row-${next}`)?.scrollIntoView?.({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); e.stopPropagation();
+        openHit(rowsRef.current[selRef.current]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (qRef.current) { setQ(''); setTimeout(() => input.current?.focus(), 0); }
+        else close();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const card = {
+    opacity: show,
+    transform: [
+      { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
+      { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+    ],
+  };
+
+  const empty = !query.trim();
+  let i = 0; // the row's place in the arrow-key order
+  const row = (h: Hit, big = false) => {
+    const n = i++;
+    return <ResultRow key={h.key} hit={h} big={big} index={n} on={n === sel} enterHint={keys && n === sel}
+      onPress={() => openHit(h)} onHover={() => setSel(n)} />;
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: show }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close} style={{ flex: 1, backgroundColor: t.backdrop }} />
+      </Animated.View>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={native ? 'padding' : undefined} pointerEvents="box-none">
+        <View pointerEvents="box-none" style={{
+          flex: 1, alignItems: 'center',
+          paddingTop: wide ? Math.max(insets.top + 24, Math.round(height * 0.13)) : insets.top + 8,
+          paddingHorizontal: wide ? 24 : 10, paddingBottom: wide ? 24 : 10,
+        }}>
+          <Animated.View style={[{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', flexShrink: 1 }, card]}>
+            <Glass strong radius={wide ? 24 : 22} style={{ flexShrink: 1, overflow: 'hidden' }}>
+              <View accessibilityViewIsModal style={{ flexShrink: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8, minHeight: wide ? 62 : 56 }}>
+                  <Ionicons name="search" size={wide ? 22 : 20} color={t.mute} />
+                  <TextInput
+                    ref={input}
+                    autoFocus
+                    value={q}
+                    onChangeText={setQ}
+                    placeholder="Search Buddy"
+                    placeholderTextColor={t.faint}
+                    accessibilityLabel="Search everything in Buddy"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType="go"
+                    submitBehavior="submit"
+                    onSubmitEditing={native ? () => openHit(rows[0]) : undefined}
+                    style={[{ flex: 1, fontFamily: font.sans, fontSize: wide ? 21 : 18, color: t.ink, paddingVertical: 12 },
+                      web ? ({ outlineStyle: 'none' } as object) : null]}
+                  />
+                  {q ? (
+                    <Pressable onPress={() => { setQ(''); input.current?.focus(); }} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}
+                      style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="close-circle" size={20} color={t.faint} />
+                    </Pressable>
+                  ) : null}
+                  {!wide ? (
+                    <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Cancel" hitSlop={8} style={{ paddingHorizontal: 8, paddingVertical: 8 }}>
+                      <Text style={[type.bodyMedium, { color: t.ink }]}>Cancel</Text>
+                    </Pressable>
+                  ) : keys ? <View style={{ paddingRight: 8 }}><Kbd small label="esc" /></View> : null}
+                </View>
+                <View style={{ height: 1, backgroundColor: t.line }} />
+                <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 8, paddingBottom: 12 }}
+                  keyboardShouldPersistTaps="always" keyboardDismissMode="on-drag">
+                  {!empty && !result.top ? (
+                    <Text style={[type.small, { color: t.mute, paddingHorizontal: 12, paddingVertical: 14 }]} accessibilityLiveRegion="polite">
+                      No results for “{query.trim()}”.
+                    </Text>
+                  ) : null}
+                  {result.top ? (
+                    <View>
+                      <GroupLabel label="Top hit" />
+                      {row(result.top, true)}
+                    </View>
+                  ) : null}
+                  {result.groups.map((g) => {
+                    const expanded = open.has(g.kind);
+                    const shown = expanded ? g.hits : g.hits.slice(0, GROUP_LIMIT);
+                    const more = g.total - shown.length;
+                    return (
+                      <View key={g.label} accessibilityRole="list" aria-label={g.label}>
+                        <GroupLabel label={g.label} count={empty ? undefined : g.total} />
+                        {shown.map((h) => row(h))}
+                        {more > 0 ? (
+                          <Pressable onPress={() => { tick(); setOpen((o) => new Set(o).add(g.kind)); }} accessibilityRole="button"
+                            accessibilityLabel={`Show ${more} more ${g.label.toLowerCase()}`}
+                            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
+                              marginLeft: 52, paddingHorizontal: 8, paddingVertical: 6, alignSelf: 'flex-start', borderRadius: radius.m,
+                              backgroundColor: pressed || hovered ? t.selected : 'transparent',
+                            })}>
+                            <Text style={[type.smallMedium, { color: t.mute }]}>Show {more} more</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  {result.extra.length ? (
+                    <View>
+                      <GroupLabel label="Do something with it" />
+                      {result.extra.map((h) => row(h))}
+                    </View>
+                  ) : null}
+                </ScrollView>
+                {keys && wide ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 18, paddingVertical: 9, borderTopWidth: 1, borderTopColor: t.line }}>
+                    <Hint k="↑ ↓" label="move" /><Hint k="↵" label="open" /><Hint k="esc" label={q ? 'clear' : 'close'} />
+                  </View>
+                ) : null}
+              </View>
+            </Glass>
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function Hint({ k, label }: { k: string; label: string }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <Kbd small label={k} />
+      <Text style={[type.meta, { color: t.mute }]}>{label}</Text>
+    </View>
+  );
+}
+
+function GroupLabel({ label, count }: { label: string; count?: number }) {
+  const t = useTheme();
+  return (
+    <Text accessibilityRole="header" style={[type.label, { color: t.mute, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 6 }]}>
+      {label}{count !== undefined && count > GROUP_LIMIT ? ` · ${count}` : ''}
+    </Text>
+  );
+}
+
+/** A line with the found words in bold. */
+function Marked({ text, marks, base, boldColor, lines = 1 }: { text: string; marks?: Range[]; base: object; boldColor: string; lines?: number }) {
+  const parts = markParts(text, marks);
+  return (
+    <Text numberOfLines={lines} maxFontSizeMultiplier={1.3} style={base}>
+      {parts.map((p, k) => (p.bold ? <Text key={k} style={{ fontFamily: font.sansSemi, color: boldColor }}>{p.text}</Text> : p.text))}
+    </Text>
+  );
+}
+
+function ResultRow({ hit, big, on, index, enterHint, onPress, onHover }: {
+  hit: Hit; big?: boolean; on: boolean; index: number; enterHint: boolean; onPress: () => void; onHover: () => void;
+}) {
+  const t = useTheme();
+  const disc = big ? 44 : 34;
+  return (
+    <Pressable nativeID={`search-row-${index}`} onPress={onPress} onHoverIn={web ? onHover : undefined}
+      accessibilityRole="button" accessibilityLabel={[hit.title, hit.sub].filter(Boolean).join(', ')} aria-selected={on}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, paddingVertical: big ? 10 : 7, borderRadius: 14,
+        minHeight: big ? 64 : 50, backgroundColor: on || pressed ? t.selected : 'transparent',
+      })}>
+      <View style={{ width: disc, height: disc, borderRadius: big ? 13 : 10, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: hit.color ? hit.color + (t.dark ? '33' : '1F') : t.block }}>
+        <Ionicons name={hit.icon as IconName} size={big ? 22 : 17} color={hit.color ?? t.ink2} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Marked text={hit.title} marks={hit.marks} boldColor={t.ink}
+          base={{ fontFamily: big ? font.sansMedium : font.sans, fontSize: big ? 17 : 15, lineHeight: big ? 22 : 20, color: t.ink }} />
+        {hit.snippet ? (
+          <Marked text={hit.snippet.text} marks={hit.snippet.marks} boldColor={t.ink2} base={[type.meta, { color: t.mute }]} lines={big ? 2 : 1} />
+        ) : null}
+        {hit.sub ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.meta, { color: t.faint }]}>{hit.sub}</Text> : null}
+      </View>
+      {enterHint ? <Kbd small label="↵" /> : null}
+    </Pressable>
+  );
+}

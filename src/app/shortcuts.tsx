@@ -1,5 +1,4 @@
 import { router } from 'expo-router';
-import { Fragment } from 'react';
 import { Text, View } from 'react-native';
 import { Sheet } from '@/components/Sheet';
 import { isMac, Kbd, useShortcutsOn } from '@/components/Shortcuts';
@@ -16,7 +15,7 @@ export default function ShortcutsSheet() {
     <Sheet title="Keyboard shortcuts">
       {on ? null : (
         <View style={{ gap: 10 }}>
-          <Muted>Shortcuts are switched off on this device, apart from {mac ? '⌘K' : 'Ctrl K'} for quick capture.</Muted>
+          <Muted>Shortcuts are switched off on this device, apart from {mac ? '⌘K' : 'Ctrl K'} for search.</Muted>
           <Btn small kind="ghost" icon="settings-outline" label="Turn them on in Settings" onPress={() => router.replace('/settings')} />
         </View>
       )}
@@ -29,13 +28,7 @@ export default function ShortcutsSheet() {
                 borderBottomWidth: i < all.length - 1 ? 1 : 0, borderBottomColor: t.line }}>
               <Text style={[type.small, { color: t.ink, flex: 1 }]}>{s.label}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                {s.action === 'capture' ? (
-                  <Fragment>
-                    <Kbd label="C" />
-                    <Text style={[type.meta, { color: t.mute }]}>or</Text>
-                    <Kbd label={keyLabel('capture', mac)} />
-                  </Fragment>
-                ) : <Kbd label={keyLabel(s.action, mac)} />}
+                <Kbd label={keyLabel(s.action, mac)} />
               </View>
             </View>
           ))}

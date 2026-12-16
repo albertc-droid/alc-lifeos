@@ -33,6 +33,12 @@ export const useScrollLock = create<{ locked: boolean }>(() => ({ locked: false 
  * A page: eyebrow, serif title, sub line, then sections on a white ground.
  * On wide screens `aside` becomes a side column; on phones it follows the main column.
  */
+/** Search, like Spotlight (v1.32.0): ⌘K on the website, the search button or a pull down on phones. */
+export const openSearch = () => router.push('/search');
+
+/** How far past the top an iPhone page has to be pulled to open search, like the home screen's Spotlight. */
+const PULL_FOR_SEARCH = 80;
+
 export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
   eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
 }) {
@@ -56,6 +62,8 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
         paddingHorizontal: wide ? 32 : 22,
       }}
       keyboardShouldPersistTaps="handled"
+      // iPhone: pull a tab page down past the top and let go to open search, like Spotlight on the home screen.
+      onScrollEndDrag={Platform.OS === 'ios' && !back ? (e) => { if (e.nativeEvent.contentOffset.y < -PULL_FOR_SEARCH) { tick(); openSearch(); } } : undefined}
     >
       <View style={{ maxWidth: max, width: '100%', alignSelf: 'center', gap: 28 }}>
         {back ? (

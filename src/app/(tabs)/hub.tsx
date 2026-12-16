@@ -6,7 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useMoney } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
-import { GlassIconButton, Screen, T, type IconName } from '@/components/ui';
+import { GlassIconButton, openSearch, Screen, T, type IconName } from '@/components/ui';
 import { inboxNotes } from '@/lib/brain';
 import { useClock } from '@/lib/clock';
 import { addDays, fmtLong } from '@/lib/dates';
@@ -72,7 +72,12 @@ export default function Hub() {
 
   return (
     <Screen eyebrow={fmtLong(d)} title="Hub" sub="Everything in one place. Hold a tile to pin it."
-      right={wide ? undefined : <GlassIconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />}>
+      right={wide ? undefined : (
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <GlassIconButton icon="search" label="Search" onPress={openSearch} />
+          <GlassIconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
+        </View>
+      )}>
       {pinned.length ? (
         <View style={{ gap: 10 }} accessibilityLabel="Pinned">
           {pinned.map((id) => <TileView key={id} tile={byId(id)} big pinned onPin={() => pin(id)} />)}

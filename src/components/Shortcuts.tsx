@@ -7,11 +7,11 @@ import { today, useStore } from '@/lib/store';
 import { radius, type, useTheme } from '@/theme';
 
 /** Routes shown as a sheet over the page: a new sheet replaces them instead of stacking on top. */
-const SHEETS = ['/add', '/capture', '/task', '/buddy', '/block', '/shortcuts'];
+const SHEETS = ['/add', '/capture', '/task', '/buddy', '/block', '/shortcuts', '/search'];
 
 export const isMac = () => typeof navigator !== 'undefined' && isMacLike(navigator.platform);
 
-/** Shortcuts on/off (Settings → Keyboard shortcuts). ⌘K / Ctrl K always works. Missing = on. */
+/** Shortcuts on/off (Settings → Keyboard shortcuts). ⌘K / Ctrl K (search) always works. Missing = on. */
 export const useShortcutsOn = () => useStore((s) => s.settings.shortcutsOn !== false);
 
 const PAGE_KEY_EVENT = 'buddy-page-key';
@@ -69,7 +69,7 @@ export function Shortcuts() {
       }
       const action = matchShortcut(e, typing);
       if (!action) return;
-      if (action !== 'capture' && action !== 'blur' && useStore.getState().settings.shortcutsOn === false) return;
+      if (action !== 'spotlight' && action !== 'blur' && useStore.getState().settings.shortcutsOn === false) return;
       if (action !== 'blur') e.preventDefault();
       run(action, pathRef.current);
     };
@@ -97,6 +97,7 @@ function run(action: ShortcutAction, path: string) {
   const href = HREF[action];
   if (href) { go(href, path); return; }
   switch (action) {
+    case 'spotlight': if (path === '/search') closeSearch(); else open('/search', path); break;
     case 'capture': open('/capture', path); break;
     case 'task': open('/task', path); break;
     case 'buddy': open('/buddy', path); break;
@@ -114,6 +115,9 @@ function go(href: string, path: string) {
   if (router.canDismiss()) router.dismissAll();
   router.navigate(href as Href);
 }
+
+/** ⌘K again closes search, like Spotlight. */
+function closeSearch() { if (router.canGoBack()) router.back(); else router.replace('/'); }
 
 /** Open a sheet or a new page over the current one (a sheet already open is swapped for it). */
 function open(href: Href, path: string) {
@@ -155,9 +159,9 @@ export function Kbd({ label, small }: { label: string; small?: boolean }) {
   );
 }
 
-/** The single key that runs an action ("1", "C", "/"), for the hold-Ctrl badges (Quick capture shows C, not ⌘K). */
+/** The single key that runs an action ("1", "C", "/"), for the hold-Ctrl badges. Search shows K: with Ctrl (⌘) held, K opens it. */
 export function badgeKey(action: ShortcutAction): string {
-  return action === 'capture' ? 'C' : keyLabel(action, false);
+  return action === 'spotlight' ? 'K' : keyLabel(action, false);
 }
 
 /**

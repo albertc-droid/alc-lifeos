@@ -3,14 +3,15 @@
  * The listener that runs them is `useShortcuts` in src/components/Shortcuts.tsx; the list the user sees is /shortcuts.
  *
  * Single keys (no Ctrl / ⌘ / Alt), so they never clash with the browser or the computer, and never while you're
- * typing in a box. The one exception is ⌘K / Ctrl K (quick capture), which works everywhere, as it always has.
+ * typing in a box. The one exception is ⌘K / Ctrl K, which works everywhere: since v1.32.0 it opens search (like
+ * Spotlight); before that it opened quick capture, which is now C (and a row in search).
  */
 
 export type ShortcutAction =
   | 'today' | 'tasks' | 'hub' | 'goals' | 'journal'
   | 'time' | 'people' | 'money' | 'notes' | 'settings'
   | 'capture' | 'task' | 'note' | 'entry' | 'buddy'
-  | 'search' | 'help' | 'blur';
+  | 'spotlight' | 'search' | 'help' | 'blur';
 
 export type ShortcutGroup = 'Go to' | 'Make something' | 'Anywhere';
 
@@ -38,6 +39,7 @@ export const SHORTCUTS: Shortcut[] = [
   { action: 'note', keys: ['n'], label: 'New note on a full page', group: 'Make something' },
   { action: 'entry', keys: ['j'], label: 'Write in your journal', group: 'Make something' },
   { action: 'buddy', keys: ['b'], label: 'Ask Buddy', group: 'Make something' },
+  { action: 'spotlight', keys: [], label: 'Search everything in Buddy', group: 'Anywhere' },
   { action: 'search', keys: ['/'], label: 'Search this page (or your tasks)', group: 'Anywhere' },
   { action: 'help', keys: ['?'], label: 'Show these shortcuts', group: 'Anywhere' },
   { action: 'blur', keys: ['Escape'], label: 'Close a window, or leave the box you’re typing in', group: 'Anywhere' },
@@ -53,7 +55,7 @@ export const HREF: Partial<Record<ShortcutAction, string>> = {
 
 /** The key a shortcut shows in the sidebar or the list ("1", "C", "⌘K"). */
 export function keyLabel(action: ShortcutAction, mac: boolean): string {
-  if (action === 'capture') return mac ? '⌘K' : 'Ctrl K';
+  if (action === 'spotlight') return mac ? '⌘K' : 'Ctrl K';
   const k = SHORTCUTS.find((x) => x.action === action)?.keys[0] ?? '';
   return k === 'Escape' ? 'Esc' : k.length === 1 ? k.toUpperCase() : k;
 }
@@ -88,12 +90,12 @@ export interface KeyPress {
 
 /**
  * Which shortcut a key press is, or null.
- * `typing`: the focus is in a text box (then only ⌘K / Ctrl K and Escape count).
+ * `typing`: the focus is in a text box (then only ⌘K / Ctrl K and Escape count). ⌘K / Ctrl K is search.
  */
 export function matchShortcut(e: KeyPress, typing: boolean): ShortcutAction | null {
   if (e.isComposing || e.key === 'Process' || e.key === 'Dead') return null; // writing with an input method
   const mod = !!(e.ctrlKey || e.metaKey);
-  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') return e.repeat ? null : 'capture';
+  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') return e.repeat ? null : 'spotlight';
   if (e.key === 'Escape') return typing ? 'blur' : null; // outside a box, open windows close themselves on Escape
   if (typing || mod || e.altKey || e.repeat) return null;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
