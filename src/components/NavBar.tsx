@@ -14,7 +14,7 @@ import { BuddyButton, BuddyFace } from './Buddy';
 import { Glass } from './Glass';
 import { Badge, badgeKey, isMac, useShortcutsOn } from './Shortcuts';
 import { useKeyHints } from '@/lib/keyHints';
-import type { IconName } from './ui';
+import { openSearch, type IconName } from './ui';
 
 export const TABS: { name: string; title: string; icon: IconName; active: IconName }[] = [
   { name: 'index', title: 'Today', icon: 'sunny-outline', active: 'sunny' },
@@ -61,6 +61,10 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
             </Pressable>
             <Text style={[type.bodyMedium, { fontFamily: font.sansSemi, fontSize: 15, color: t.ink }]}>Buddy: a LifeOS</Text>
           </View>
+          {/* Search (v1.32.0), like Spotlight: ⌘K / Ctrl K works on the website even with the other keys switched off. */}
+          <SideRow label="Search" onPress={openSearch} icon={<Ionicons name="search" size={18} color={t.ink2} />}
+            hint={web ? keyLabel('spotlight', mac) : undefined} always badge={keys ? badgeKey('spotlight') : undefined} />
+          <View style={{ height: 6 }} />
           <View accessibilityRole="tablist" style={{ gap: 2 }}>
             {state.routes.map((r, i) => {
               const focused = i === state.index;
@@ -78,7 +82,7 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
           <SideRow label="Ask Buddy" onPress={openBuddy} icon={<View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>}
             hint={keys ? keyLabel('buddy', mac) : undefined} badge={keys ? badgeKey('buddy') : undefined} />
           <SideRow label="Quick capture" onPress={openCapture} icon={<Ionicons name="add" size={18} color={t.ink2} />}
-            hint={web ? keyLabel('capture', mac) : undefined} always badge={keys ? badgeKey('capture') : undefined} />
+            hint={keys ? keyLabel('capture', mac) : undefined} badge={keys ? badgeKey('capture') : undefined} />
           {PAGES.map((p) => (
             <SideRow key={p.action} label={p.label} onPress={() => router.push(p.href)} icon={<Ionicons name={p.icon} size={18} color={t.ink2} />}
               hint={keys ? keyLabel(p.action, mac) : undefined} badge={keys ? badgeKey(p.action) : undefined} />
@@ -280,7 +284,7 @@ const PAGES: { action: ShortcutAction; label: string; href: Href; icon: IconName
 
 /**
  * One sidebar row. `hint` is its keyboard shortcut, shown faintly at the right end while the row is hovered or
- * keyboard-focused (`always`: shown all the time, like ⌘K on Quick capture). `badge`: the key shown as a badge while
+ * keyboard-focused (`always`: shown all the time, like ⌘K on Search). `badge`: the key shown as a badge while
  * Ctrl (⌘) is held (v1.30.0); the faint hint steps aside meanwhile.
  */
 function SideRow({ label, icon, onPress, hint, always, badge, role = 'button', selected }: {

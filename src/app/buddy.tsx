@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -30,7 +30,9 @@ export default function BuddyChat() {
   const localModel = useBuddy((s) => s.localModel);
   const readJournal = useBuddy((s) => s.readJournal);
   const signedOut = useSyncStatus((s) => s.status === 'signed-out');
-  const [text, setText] = useState('');
+  // `q`: from search's "Ask Buddy" row (v1.32.0): typed in, not sent, so it can be changed first.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [text, setText] = useState(typeof q === 'string' ? q : '');
   const scroll = useRef<ScrollViewInstance>(null);
   const close = () => closeSheet();
 
@@ -125,6 +127,7 @@ export default function BuddyChat() {
                   placeholder={needsSignIn ? 'Sign in first (Settings)' : 'Ask Buddy anything…'}
                   placeholderTextColor={t.faint}
                   accessibilityLabel="Message Buddy"
+                  autoFocus={!!q}
                   editable={!needsSignIn}
                   onKeyPress={(e) => {
                     // Web: Enter sends, Shift+Enter makes a new line.

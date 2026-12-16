@@ -81,6 +81,7 @@ export default function RootLayout() {
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="shortcuts" options={sheet} />
+          <Stack.Screen name="search" options={sheet} />
         </Stack>
       ) : null}
       {ready ? <UpdatedNote /> : null}

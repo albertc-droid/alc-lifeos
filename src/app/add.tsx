@@ -21,7 +21,7 @@ const hasMouse = () => Platform.OS === 'web' && typeof window !== 'undefined' &&
  * The + menu (v1.29.0, after Slack's, from the user's screenshot): a floating glass card just above the tab bar,
  * grown out of the + on the right. Four rows (icon tile, bold name, a grey line under it) open the full pages;
  * the wide pill at the bottom opens quick capture, the one-line card the + opened on its own before.
- * Backdrop tap, Escape (web) and Android's Back close it. ⌘K / C and the widget still open quick capture directly.
+ * Backdrop tap, Escape (web) and Android's Back close it. C and the widget still open quick capture directly.
  */
 export default function AddMenu() {
   const t = useTheme();

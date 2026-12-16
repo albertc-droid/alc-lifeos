@@ -26,9 +26,9 @@ test('shortcuts: never while typing, never with Ctrl / ⌘ / Alt, never on key r
   assert.equal(matchShortcut({ key: 'n', isComposing: true }, false), null);
 });
 
-test('shortcuts: ⌘K / Ctrl K captures even while typing; Escape leaves a text box', () => {
-  assert.equal(matchShortcut({ key: 'k', metaKey: true }, true), 'capture');
-  assert.equal(matchShortcut({ key: 'K', ctrlKey: true }, false), 'capture');
+test('shortcuts: ⌘K / Ctrl K opens search even while typing; Escape leaves a text box', () => {
+  assert.equal(matchShortcut({ key: 'k', metaKey: true }, true), 'spotlight');
+  assert.equal(matchShortcut({ key: 'K', ctrlKey: true }, false), 'spotlight');
   assert.equal(matchShortcut({ key: 'k', ctrlKey: true, shiftKey: true }, false), null);
   assert.equal(matchShortcut({ key: 'Escape' }, true), 'blur');
   assert.equal(matchShortcut({ key: 'Escape' }, false), null);
@@ -42,8 +42,9 @@ test('shortcuts: typing targets, labels and the list', () => {
   assert.equal(isTypingTarget({ tagName: 'DIV', isContentEditable: true }), true);
   assert.equal(isTypingTarget({ tagName: 'DIV' }), false);
   assert.equal(isTypingTarget(null), false);
-  assert.equal(keyLabel('capture', true), '⌘K');
-  assert.equal(keyLabel('capture', false), 'Ctrl K');
+  assert.equal(keyLabel('spotlight', true), '⌘K');
+  assert.equal(keyLabel('spotlight', false), 'Ctrl K');
+  assert.equal(keyLabel('capture', true), 'C');
   assert.equal(keyLabel('buddy', false), 'B');
   assert.equal(keyLabel('today', false), '1');
   assert.equal(keyLabel('blur', false), 'Esc');
