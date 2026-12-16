@@ -100,7 +100,7 @@ const sheet = {
   animation: 'fade' as const,
   contentStyle: { backgroundColor: 'transparent' },
 };
-/** Search draws its own fade (page first, then the card), so the screen itself doesn't fade on top of it (v1.33.3). */
+/** Search draws its own fade (page first, then the card), so the screen itself doesn't fade on top of it (v1.34.1). */
 const searchSheet = { ...sheet, animation: 'none' as const };
 
 /**

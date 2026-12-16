@@ -21,7 +21,7 @@ const native = Platform.OS !== 'web';
 const web = Platform.OS === 'web';
 /** A computer with a mouse (not a phone browser), where the keyboard hints make sense. */
 const hasMouse = () => web && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches;
-/** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.33.3). */
+/** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
 let lastKeyboard = 0;
 
 /** Everything search looks through, from the store (each table only changes when something in it does). */
@@ -66,7 +66,7 @@ export default function Search() {
   const show = useRef(new Animated.Value(0)).current;
   const leaving = useRef(false);
   const [still, setStill] = useState(false);
-  // Phones: room left for the keyboard (v1.33.3). Search knows the keyboard's height before it shows (from the last
+  // Phones: room left for the keyboard (v1.34.1). Search knows the keyboard's height before it shows (from the last
   // time, or a guess), so the card doesn't open tall and then shrink when the keyboard arrives, or grow while closing.
   const [kb, setKb] = useState(() => (native ? lastKeyboard || Math.round(height * 0.45) : 0));
   useEffect(() => {
@@ -161,7 +161,7 @@ export default function Search() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The dimmed page comes in first and the card a moment later (and the other way round when closing), so the
-  // card is never see-through over the page (v1.33.3).
+  // card is never see-through over the page (v1.34.1).
   const card = {
     opacity: show.interpolate({ inputRange: [0, 0.25, 0.7], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
     transform: [
