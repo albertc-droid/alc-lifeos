@@ -1,0 +1,104 @@
+// Pure helpers for the "transcribe" Edge Function (no Deno APIs), so Node can test them (tests/voice.test.ts).
+//
+// "transcribe" (v1.34.0) turns a short voice recording from Buddy's mic into text, with the free speech-to-text of
+// Groq (Whisper) first and Cloudflare Workers AI (Whisper) as the backup. Only the recording comes here: no chat,
+// no LifeOS data. The text goes back to the app, which then treats it as if it had been typed.
+
+export type SttProvider = 'groq' | 'cloudflare';
+
+/** Containers the phones and browsers record in (expo-audio: m4a on phones, mp4 or webm in browsers). */
+export const EXTS: Record<string, string> = {
+  m4a: 'audio/mp4', mp4: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg', wav: 'audio/wav', mp3: 'audio/mpeg',
+};
+
+/** 2 minutes at the app's 32 kbps is about 0.5 MB; this leaves room for a browser that records at a higher rate. */
+export const MAX_BYTES = 6 * 1024 * 1024;
+
+export const DEFAULT_STT_MODELS: Record<SttProvider, string[]> = {
+  // Groq limits each model separately, so the second one is a spare when the first is used up for the day.
+  groq: ['whisper-large-v3-turbo', 'whisper-large-v3'],
+  cloudflare: ['@cf/openai/whisper-large-v3-turbo'],
+};
+
+/**
+ * A spelling hint for Whisper (Groq allows 224 tokens): the kind of thing people say to Buddy, written the way the app
+ * reads it (85k, 1.2jt, Rp). It guides spelling and style only.
+ */
+export const VOICE_HINT = 'Spent 85k on lunch. Paid Rp 1.2jt for rent. Remind me to call Mom on Friday. Mark the report done. Focus 25 minutes on the deck. Save a note: idea for the weekend.';
+
+export interface VoiceBody { audio: Uint8Array; b64: string; ext: string; mime: string }
+
+/** { audio: base64, ext } → the decoded recording, or a sentence saying what's wrong. */
+export function parseVoiceBody(raw: unknown): VoiceBody | string {
+  const b = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const ext = typeof b.ext === 'string' ? b.ext.toLowerCase().replace(/^\./, '') : '';
+  if (!EXTS[ext]) return `ext must be one of ${Object.keys(EXTS).join(', ')}`;
+  if (typeof b.audio !== 'string' || !b.audio) return 'audio must be the recording as base64';
+  const b64 = b.audio.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return 'audio is not valid base64';
+  if ((b64.length * 3) / 4 > MAX_BYTES) return 'too_big';
+  let audio: Uint8Array;
+  try {
+    const bin = atob(b64);
+    audio = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) audio[i] = bin.charCodeAt(i);
+  } catch {
+    return 'audio is not valid base64';
+  }
+  if (audio.length < 200) return 'the recording is empty';
+  return { audio, b64, ext, mime: EXTS[ext] };
+}
+
+export function modelList(secret: string | undefined, fallback: string[]): string[] {
+  const own = (secret ?? '').split(',').map((m) => m.trim()).filter((m) => /^[@a-z0-9/._\-:]+$/i.test(m));
+  return own.length ? own : fallback;
+}
+
+/** Things Whisper is known to "hear" in silence or noise (it was trained on subtitled video). Nobody says these to Buddy. */
+const PHANTOMS = [
+  /^thanks? (you )?for watching[.!]*$/i, /^please subscribe[.!]*$/i, /^subtitles? by .*$/i, /^(subtitled|transcribed) by .*$/i,
+  /^terima kasih telah menonton[.!]*$/i, /^\[?(music|silence|blank_audio|no speech)\]?$/i, /^\.+$/,
+];
+
+interface Segment { text?: unknown; no_speech_prob?: unknown }
+
+/**
+ * The text out of a Whisper reply (Groq's verbose_json or Cloudflare's result), with silence dropped: segments Whisper
+ * itself thinks hold no speech, and the well-known phantom lines. Empty string = nothing was said.
+ */
+export function readTranscript(json: unknown): string {
+  const j = (json && typeof json === 'object' ? json : {}) as { text?: unknown; segments?: unknown; result?: unknown };
+  const r = (j.result && typeof j.result === 'object' ? j.result : j) as { text?: unknown; segments?: unknown };
+  let text = typeof r.text === 'string' ? r.text : '';
+  if (Array.isArray(r.segments) && r.segments.length) {
+    const segs = r.segments as Segment[];
+    const spoken = segs.filter((s) => !(typeof s.no_speech_prob === 'number' && s.no_speech_prob > 0.8));
+    if (spoken.length < segs.length && spoken.every((s) => typeof s.text === 'string')) text = spoken.map((s) => s.text as string).join(' ');
+  }
+  text = text.replace(/\s+/g, ' ').trim();
+  if (PHANTOMS.some((re) => re.test(text))) return '';
+  return text.slice(0, 4000);
+}
+
+export type SttFailure = 'bad_key' | 'limited' | 'next';
+
+/** What an error reply means for what to try next. */
+export function classifyStt(status: number, body: string): SttFailure {
+  if (status === 401 || status === 403) return 'bad_key';
+  if (status === 429 || /rate.?limit|quota|exceeded/i.test(body)) return 'limited';
+  return 'next';
+}
+
+/** The short message inside an error reply (OpenAI-style, Cloudflare-style or plain). */
+export function errorMessage(body: string): string {
+  try {
+    const j = JSON.parse(body) as { error?: { message?: string } | string; errors?: { message?: string }[]; message?: string };
+    if (typeof j.error === 'object' && j.error?.message) return j.error.message;
+    if (typeof j.error === 'string') return j.error;
+    if (Array.isArray(j.errors) && j.errors[0]?.message) return j.errors[0].message;
+    if (typeof j.message === 'string') return j.message;
+  } catch { /* not JSON */ }
+  return body.replace(/\s+/g, ' ').trim();
+}
+
+export const validAccountId = (id: string) => /^[a-f0-9]{32}$/i.test(id);

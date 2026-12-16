@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, ty
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionCard, BuddyFace, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
 import { Glass } from '@/components/Glass';
+import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { closeSheet } from '@/components/Sheet';
 import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
 import { starters, type ChatMsg } from '@/lib/buddy';
@@ -12,6 +13,7 @@ import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/bud
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useSyncStatus } from '@/lib/sync';
+import { voiceAllowed } from '@/lib/voiceText';
 import { radius, type, useTheme, useWide } from '@/theme';
 
 /**
@@ -31,7 +33,8 @@ export default function BuddyChat() {
   const readJournal = useBuddy((s) => s.readJournal);
   const signedOut = useSyncStatus((s) => s.status === 'signed-out');
   // `q`: from search's "Ask Buddy" row (v1.32.0): typed in, not sent, so it can be changed first.
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  // `voice=1`: opened from the + menu's "Talk to Buddy" or a long press on the Buddy button (v1.34.0): starts listening at once.
+  const { q, voice: listenNow } = useLocalSearchParams<{ q?: string; voice?: string }>();
   const [text, setText] = useState(typeof q === 'string' ? q : '');
   const scroll = useRef<ScrollViewInstance>(null);
   const close = () => closeSheet();
@@ -50,6 +53,11 @@ export default function BuddyChat() {
     void sendToBuddy(msg, day);
   };
 
+  // Voice (v1.34.0): what was said goes straight to Buddy, like pressing Send (anything he does has an Undo).
+  const voiceOn = useBuddy((x) => voiceAllowed(x));
+  const voice = useVoice((said) => { if (!useBuddy.getState().busy) void sendToBuddy(said, day, { voice: true }); });
+  const listening = voiceBusy(voice);
+
   // Claude and the free backups both live behind the sign-in; only a local model works without it.
   const needsSignIn = (provider === 'claude' || (provider === 'auto' && !localModel.trim())) && (!syncConfigured || signedOut);
   const everyday = useBuddy((x) => x.everyday ?? 'haiku');
@@ -61,6 +69,12 @@ export default function BuddyChat() {
   const lastReply = [...chat].reverse().find((m) => m.role === 'buddy');
   const route = lastReply && !lastReply.error ? lastReply.route : undefined;
   const lastFailed = !!lastReply?.error;
+  // Speech-to-text runs on the server, so the mic needs the sign-in even when a local model answers.
+  const canTalk = voiceOn && syncConfigured && !signedOut;
+
+  useEffect(() => {
+    if (listenNow === '1' && canTalk) { const id = setTimeout(voice.start, 250); return () => clearTimeout(id); }
+  }, []);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
@@ -117,6 +131,9 @@ export default function BuddyChat() {
                   accessibilityLabel="Let Buddy read my journal" trackColor={{ true: t.ink, false: t.field }} thumbColor={t.ground}
                   {...(Platform.OS === 'web' ? { activeThumbColor: t.ground } : {})} />
               </Row>
+              {listening ? (
+                <Row style={{ alignItems: 'flex-end', gap: 8 }}><VoiceBar v={voice} /></Row>
+              ) : (
               <Row style={{ alignItems: 'flex-end', gap: 8 }}>
                 <GrowInput
                   min={44}
@@ -124,7 +141,7 @@ export default function BuddyChat() {
                   border={1}
                   value={text}
                   onChangeText={setText}
-                  placeholder={needsSignIn ? 'Sign in first (Settings)' : 'Ask Buddy anything…'}
+                  placeholder={needsSignIn ? 'Sign in first (Settings)' : canTalk ? 'Ask Buddy, or tap the mic…' : 'Ask Buddy anything…'}
                   placeholderTextColor={t.faint}
                   accessibilityLabel="Message Buddy"
                   autoFocus={!!q}
@@ -142,13 +159,19 @@ export default function BuddyChat() {
                     paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, backgroundColor: t.ground,
                   }, webNoOutline]}
                 />
+                {/* An empty box shows the mic in the send button's place, like a messaging app. */}
+                {canTalk && !text.trim() && !needsSignIn ? (
+                  <MicButton onPress={voice.start} disabled={busy} label="Talk to Buddy" />
+                ) : (
                 <Pressable onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
                   aria-disabled={!text.trim() || busy || needsSignIn}
                   style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
                     backgroundColor: t.ink, opacity: !text.trim() || busy || needsSignIn ? 0.3 : pressed ? 0.8 : 1 })}>
                   <Ionicons name="arrow-up" size={20} color={t.onInk} />
                 </Pressable>
+                )}
               </Row>
+              )}
             </View>
           </View>
         </Glass>
@@ -187,7 +210,12 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
   if (m.role === 'user') {
     return (
       <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.block, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
-        <T selectable>{m.text}</T>
+        {m.voice ? (
+          <Row style={{ gap: 6, alignItems: 'flex-start' }}>
+            <Ionicons name="mic" size={13} color={t.mute} style={{ marginTop: 5 }} accessibilityLabel="Said aloud" />
+            <T selectable style={{ flexShrink: 1 }}>{m.text}</T>
+          </Row>
+        ) : <T selectable>{m.text}</T>}
       </View>
     );
   }

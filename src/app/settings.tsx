@@ -21,6 +21,7 @@ import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, checkBackups, listLocalModels, needsHttps } from '@/lib/ai';
 import { BACKUPS, BACKUP_NAMES, checkLine, type Backup, type CheckResult } from '@/lib/fallback';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
+import { voiceAllowed } from '@/lib/voiceText';
 import { useTheme } from '@/theme';
 import { refreshWidgets, appGroupInfo, widgetsError, widgetsShared, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
 
@@ -436,6 +437,25 @@ function LookupsSwitch() {
   );
 }
 
+/** Talking to Buddy (v1.34.0): the mic in Buddy's chat and quick capture. Off by default only in "Local model" with the free services off. */
+function VoiceSwitch() {
+  const on = useBuddy(voiceAllowed);
+  const set = useBuddy((s) => s.set);
+  return (
+    <View style={{ gap: 4 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Muted>Talk to Buddy</Muted>
+        <Switch value={on} onValueChange={(v) => set({ voice: v })} accessibilityLabel="Talk to Buddy" />
+      </Row>
+      <Muted style={{ fontSize: 13 }}>
+        {on
+          ? 'A mic in Buddy’s chat and in quick capture. Hold the Buddy button to start talking straight away. Your recording goes to Groq’s free speech-to-text (Cloudflare’s if Groq is busy) only to turn it into words, and isn’t kept. Needs you signed in.'
+          : 'Off: no mic, and nothing you say leaves this device.'}
+      </Muted>
+    </View>
+  );
+}
+
 const BACKUP_NOTES: Record<Backup, string> = {
   groq: 'Fast, with a free daily allowance.',
   cloudflare: 'A free daily allowance too.',
@@ -536,6 +556,7 @@ function BuddySettings() {
       </Muted>
       <BriefingSwitch />
       <LookupsSwitch />
+      <VoiceSwitch />
       {provider === 'claude' ? (
         <>
           <Muted>Claude, through your Supabase server, where your Anthropic key is kept (never in the app). Works on every device once you’re signed in.</Muted>

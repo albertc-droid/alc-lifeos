@@ -55,11 +55,11 @@ export function buddyLeanSystem(day: string): string {
 /** Settings → Buddy → Online lookups (on unless switched off). */
 export const lookupsOn = () => useBuddy.getState().lookups !== false;
 
-export async function sendToBuddy(text: string, day: string): Promise<void> {
+export async function sendToBuddy(text: string, day: string, opts?: { voice?: boolean }): Promise<void> {
   const b = useBuddy.getState();
   const msg = text.trim();
   if (!msg || b.busy) return;
-  b.push({ id: uid(), role: 'user', text: msg, at: Date.now() });
+  b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}) });
   await runBuddy(day);
 }
 

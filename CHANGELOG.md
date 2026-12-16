@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.34.0 (2026-12-16)
+- **Talk to Buddy.** In Buddy's chat, the send button is a **mic** while the box is empty: tap it, say what you want (“spent 85k on lunch”, “remind me to call Mom Friday”), tap the arrow, and it goes to Buddy as if you'd typed it. Buddy then does it, as with a typed message, with Undo on the card.
+- **Hold the Buddy button** (above the +) to open the chat already listening, for when you're on the go.
+- **Quick capture has a mic too:** what you say fills the line, and “hashtag money” becomes #money.
+- Recordings stop by themselves after 2 minutes. If the network drops, Try again sends the same recording.
+- Your recording goes to Groq's free speech-to-text (Cloudflare's if Groq is busy) only to be turned into words; it isn't kept, and the phone's copy is deleted. Needs you signed in. Settings → Buddy → **Talk to Buddy** switches the mic off (it starts off if you keep Buddy on your own computer with the free services off).
+
 ## 1.33.2 (2026-12-16)
 - **Fix: with “Local model” chosen, Buddy now asks the free AIs when your computer can't be reached.** Before, a chat with “Let Buddy read my journal” on (or with “When it doesn't answer, use Claude” off) stopped at “Couldn't reach your local model”. Now the order is what Settings says: your local model, then Groq, Cloudflare and OpenRouter, then Claude (only if that switch is on). The free AIs get the short version of the chat and never your journal text; the note under the reply says so.
 - If nobody can answer, the error lists each AI Buddy asked and why it couldn't help.
