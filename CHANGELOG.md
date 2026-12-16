@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.34.1 (2026-12-16)
+- **Search opens and closes smoothly on phones.** The dimmed page now comes in first and the search card a moment later (and the other way round when you close it), so the page's text no longer shows through the card halfway.
+- **The search card keeps its size.** It opens already sized to sit above the keyboard, instead of opening tall and shrinking as the keyboard slides up, and it no longer grows while closing.
+- **Fix: the search card no longer disappears** when a keyboard such as SwiftKey reports its size oddly. The card always keeps room for the search line.
+
 ## 1.34.0 (2026-12-16)
 - **Talk to Buddy.** In Buddy's chat, the send button is a **mic** while the box is empty: tap it, say what you want (“spent 85k on lunch”, “remind me to call Mom Friday”), tap the arrow, and it goes to Buddy as if you'd typed it. Buddy then does it, as with a typed message, with Undo on the card.
 - **Hold the Buddy button** (above the +) to open the chat already listening, for when you're on the go.

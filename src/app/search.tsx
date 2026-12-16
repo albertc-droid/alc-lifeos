@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, Animated, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
+  AccessibilityInfo, Animated, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
   type StyleProp, type TextInputInstance, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,17 @@ const native = Platform.OS !== 'web';
 const web = Platform.OS === 'web';
 /** A computer with a mouse (not a phone browser), where the keyboard hints make sense. */
 const hasMouse = () => web && typeof window !== 'undefined' && !!window.matchMedia?.('(hover: hover)').matches;
+/** How much of the screen a keyboard covers (v1.34.1). Measured from where it starts (screenY), which some keyboards
+ *  (SwiftKey, other third-party ones) report more reliably than their height, and never more than 60 % of the screen,
+ *  so a strange report can't leave the card no room (user's screenshot: keyboard up, no search card). */
+function keyboardRoom(end: { screenY: number; height: number }, screen: number): number {
+  const fromTop = end.screenY > 0 && end.screenY < screen ? screen - end.screenY : end.height;
+  const h = Number.isFinite(fromTop) ? fromTop : 0;
+  return Math.round(Math.max(0, Math.min(h, screen * 0.6)));
+}
+
+/** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
+let lastKeyboard = 0;
 
 /** Everything search looks through, from the store (each table only changes when something in it does). */
 function useSearchData(): SearchData {
@@ -64,6 +75,31 @@ export default function Search() {
   const show = useRef(new Animated.Value(0)).current;
   const leaving = useRef(false);
   const [still, setStill] = useState(false);
+  // Phones: room left for the keyboard (v1.34.1). Search knows the keyboard's height before it shows (from the last
+  // time, or a guess), so the card doesn't open tall and then shrink when the keyboard arrives, or grow while closing.
+  const [kb, setKb] = useState(() => (native ? lastKeyboard || Math.round(height * 0.45) : 0));
+  const screenRef = useRef(height);
+  screenRef.current = height;
+  useEffect(() => {
+    if (!native) return;
+    const ios = Platform.OS === 'ios';
+    const move = (h: number, duration?: number) => {
+      if (leaving.current) return; // closing: keep the card as it is while the keyboard slides away
+      setKb((old) => {
+        if (Math.abs(old - h) > 1 && ios) {
+          LayoutAnimation.configureNext({ duration: duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
+        }
+        return h;
+      });
+    };
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      const h = keyboardRoom(e.endCoordinates, screenRef.current);
+      lastKeyboard = h;
+      move(h, e.duration);
+    });
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => move(0, e?.duration));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
 
   const result = useMemo(() => searchAll(query, data), [query, data]);
   const rows = useMemo(() => flatRows(result, open), [result, open]);
@@ -93,7 +129,7 @@ export default function Search() {
     leaving.current = true;
     Keyboard.dismiss();
     if (still) { closeSheet(); return; }
-    Animated.timing(show, { toValue: 0, duration: 110, useNativeDriver: native }).start(() => closeSheet());
+    Animated.timing(show, { toValue: 0, duration: 160, useNativeDriver: native }).start(() => closeSheet());
   };
 
   const openHit = (h: Hit | undefined) => {
@@ -136,8 +172,10 @@ export default function Search() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The dimmed page comes in first and the card a moment later (and the other way round when closing), so the
+  // card is never see-through over the page (v1.34.1).
   const card = {
-    opacity: show,
+    opacity: show.interpolate({ inputRange: [0, 0.25, 0.7], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
     transform: [
       { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
       { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
@@ -154,19 +192,21 @@ export default function Search() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: show }}>
+      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+        opacity: show.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={native ? 'padding' : undefined} pointerEvents="box-none">
+      <View style={{ flex: 1 }} pointerEvents="box-none">
         <View pointerEvents="box-none" style={{
           flex: 1, alignItems: 'center',
           paddingTop: wide ? Math.max(insets.top + 24, Math.round(height * 0.13)) : insets.top + 8,
-          paddingHorizontal: wide ? 24 : 10, paddingBottom: wide ? 24 : 10,
+          paddingHorizontal: wide ? 24 : 10, paddingBottom: (wide ? 24 : 10) + kb,
         }}>
-          <Animated.View style={[{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', flexShrink: 1 }, card]}>
+          <Animated.View style={[{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', minHeight: wide ? 63 : 57, flexShrink: 1 }, card]}>
             {/* Phones get a solid card (v1.33.1): iOS glass came out clear here (it fades in), so the page behind showed through. */}
-            <Panel radius={wide ? 24 : 22} style={{ flexShrink: 1, overflow: 'hidden' }}>
+            {/* minHeight: Yoga lets a shrinking card go down to nothing, so the search line always keeps its room (v1.34.1). */}
+            <Panel radius={wide ? 24 : 22} style={{ flexShrink: 1, minHeight: wide ? 63 : 57, overflow: 'hidden' }}>
               <View accessibilityViewIsModal style={{ flexShrink: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 18, paddingRight: 8, minHeight: wide ? 62 : 56 }}>
                   <Ionicons name="search" size={wide ? 22 : 20} color={t.mute} />
@@ -249,7 +289,7 @@ export default function Search() {
             </Panel>
           </Animated.View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }
