@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.32.0 (2026-12-16)
+- **Keys for the Tasks lists on the website.** On the Tasks page, press **D** for Today, **U** for Next 14 days, **I** for Inbox, **A** for All open and **X** for Done. Hold Ctrl (⌘ on a Mac) for a moment and each list shows its key, like the rest of the page. They're in the shortcuts list (press ?) too. Phones see no change.
+
 ## 1.31.1 (2026-12-16)
 - **Buddy asks the free AIs before giving up.** In a chat with “Let Buddy read my journal” switched on, or one about planning your day, the free services (Groq, Cloudflare, OpenRouter) were skipped, so with your PC off and Claude out of credit nobody answered. Now they're asked last in those chats (without your journal), so Buddy still answers.
 - **When nobody can answer, Buddy says who he tried and why** each couldn't, one line each (your local model, Groq, Cloudflare, OpenRouter, Claude), instead of only Claude's error.
