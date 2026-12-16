@@ -60,6 +60,28 @@ export function keyLabel(action: ShortcutAction, mac: boolean): string {
   return k === 'Escape' ? 'Esc' : k.length === 1 ? k.toUpperCase() : k;
 }
 
+/** A key that only counts on one page (v1.32.0), like Tasks' filter tabs. Never one of the keys in SHORTCUTS. */
+export interface PageKey { id: string; key: string; label: string }
+
+/** Page keys by route. Tasks: the filter tabs along the top (`id` is the filter). */
+export const PAGE_KEYS: Record<string, PageKey[]> = {
+  '/tasks': [
+    { id: 'today', key: 'd', label: 'Today' },
+    { id: 'upcoming', key: 'u', label: 'Next 14 days' },
+    { id: 'inbox', key: 'i', label: 'Inbox' },
+    { id: 'all', key: 'a', label: 'All open' },
+    { id: 'done', key: 'x', label: 'Done' },
+  ],
+};
+
+/** The pages with their own keys, and their names for the shortcuts list. */
+export const PAGE_NAMES: Record<string, string> = { '/tasks': 'On the Tasks page' };
+
+/** The key for one of a page's own keys, as shown ("D"), or '' if it has none. */
+export function pageKeyLabel(path: string, id: string): string {
+  return (PAGE_KEYS[path]?.find((x) => x.id === id)?.key ?? '').toUpperCase();
+}
+
 export interface KeyPress {
   key: string;
   ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean; shiftKey?: boolean;
@@ -79,6 +101,14 @@ export function matchShortcut(e: KeyPress, typing: boolean): ShortcutAction | nu
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const hit = SHORTCUTS.find((x) => x.action !== 'blur' && x.keys.includes(k));
   return hit ? hit.action : null;
+}
+
+/** Which of the page's own keys a press is (its `id`), or null. Same rules as the single keys above. */
+export function matchPageKey(e: KeyPress, typing: boolean, path: string): string | null {
+  const list = PAGE_KEYS[path];
+  if (!list || typing || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  return list.find((x) => x.key === k)?.id ?? null;
 }
 
 /** Is this element somewhere you type? (an input, a text area, a select or editable text) */

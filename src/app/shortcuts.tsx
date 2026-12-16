@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Sheet } from '@/components/Sheet';
 import { isMac, Kbd, useShortcutsOn } from '@/components/Shortcuts';
 import { Btn, Muted } from '@/components/ui';
-import { GROUPS, keyLabel, SHORTCUTS } from '@/lib/shortcuts';
+import { GROUPS, keyLabel, PAGE_KEYS, PAGE_NAMES, SHORTCUTS } from '@/lib/shortcuts';
 import { type, useTheme } from '@/theme';
 
 /** The keyboard shortcuts list (v1.28.0): press ? anywhere on the website, or Keyboard shortcuts in the sidebar. */
@@ -30,6 +30,19 @@ export default function ShortcutsSheet() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Kbd label={keyLabel(s.action, mac)} />
               </View>
+            </View>
+          ))}
+        </View>
+      ))}
+      {Object.entries(PAGE_KEYS).map(([path, keys]) => (
+        <View key={path} style={{ gap: 2 }} accessibilityRole="list" aria-label={PAGE_NAMES[path]}>
+          <Text accessibilityRole="header" style={[type.label, { color: t.mute, marginBottom: 6 }]}>{PAGE_NAMES[path]}</Text>
+          {keys.map((k, i) => (
+            <View key={k.id} accessibilityRole="listitem"
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 38,
+                borderBottomWidth: i < keys.length - 1 ? 1 : 0, borderBottomColor: t.line }}>
+              <Text style={[type.small, { color: t.ink, flex: 1 }]}>Show {k.label}</Text>
+              <Kbd label={k.key.toUpperCase()} />
             </View>
           ))}
         </View>
