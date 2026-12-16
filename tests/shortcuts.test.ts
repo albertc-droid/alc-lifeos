@@ -68,3 +68,20 @@ test('+ menu: rows lead to the same pages as their keyboard shortcuts', async ()
   assert.deepEqual(plusHref('entry', '2026-12-15'), { pathname: '/entry', params: { kind: 'free', date: '2026-12-15' } });
   assert.equal(plusHref('focus', '2026-12-15'), '/focus');
 });
+
+test('shortcuts: page keys switch Tasks filter tabs, only on Tasks and never clash', async () => {
+  const { PAGE_KEYS, matchPageKey, pageKeyLabel } = await import('../src/lib/shortcuts.ts');
+  assert.equal(matchPageKey({ key: 'd' }, false, '/tasks'), 'today');
+  assert.equal(matchPageKey({ key: 'X' }, false, '/tasks'), 'done');
+  assert.equal(matchPageKey({ key: 'u' }, false, '/'), null);
+  assert.equal(matchPageKey({ key: 'i' }, true, '/tasks'), null);
+  assert.equal(matchPageKey({ key: 'a', ctrlKey: true }, false, '/tasks'), null); // select all
+  assert.equal(matchPageKey({ key: 'a', repeat: true }, false, '/tasks'), null);
+  assert.equal(pageKeyLabel('/tasks', 'inbox'), 'I');
+  assert.equal(pageKeyLabel('/tasks', 'nope'), '');
+  const global = new Set(SHORTCUTS.flatMap((s) => s.keys));
+  for (const [path, list] of Object.entries(PAGE_KEYS)) {
+    assert.equal(new Set(list.map((x) => x.key)).size, list.length, path);
+    for (const k of list) assert.ok(!global.has(k.key), `${path}: ${k.key}`);
+  }
+});

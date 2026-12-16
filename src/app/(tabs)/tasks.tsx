@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { QuickAdd } from '@/components/QuickAdd';
 import { Btn, Chip, Empty, Field, Screen, Section, TaskRow } from '@/components/ui';
 import { filterTasks, selectAreas, selectGoals, selectTasks, today, useStore, type TaskFilter } from '@/lib/store';
-import { KeyBadge, badgeKey } from '@/components/Shortcuts';
+import { KeyBadge, badgeKey, usePageKey } from '@/components/Shortcuts';
+import { pageKeyLabel } from '@/lib/shortcuts';
 
 const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -14,6 +15,11 @@ const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'all', label: 'All open' },
   { key: 'done', label: 'Done' },
 ];
+
+/** On the website, room above and right of the chips for their key badges, without moving the row. */
+const BADGE_ROOM = Platform.OS === 'web'
+  ? { style: { marginTop: -10 }, content: { paddingTop: 10, paddingRight: 10 } }
+  : { style: undefined, content: undefined };
 
 export default function Tasks() {
   const d = today();
@@ -24,6 +30,8 @@ export default function Tasks() {
   const [filter, setFilter] = useState<TaskFilter>('today');
   const [area, setArea] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  // Website: D, U, I, A, X switch the filter tabs (v1.32.0); holding Ctrl shows them on the chips.
+  usePageKey('/tasks', (id) => { if (FILTERS.some((f) => f.key === id)) setFilter(id as TaskFilter); });
 
   const query = q.trim().toLowerCase();
   const list = filterTasks(tasks, filter, d)
@@ -43,9 +51,11 @@ export default function Tasks() {
     >
       <View style={{ gap: 12 }}>
         <QuickAdd />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={BADGE_ROOM.style} contentContainerStyle={[{ gap: 8 }, BADGE_ROOM.content]}>
           {FILTERS.map((f) => (
-            <Chip key={f.key} label={f.label} active={filter === f.key} onPress={() => setFilter(f.key)} count={filterTasks(tasks, f.key, d).length} />
+            <KeyBadge key={f.key} k={pageKeyLabel('/tasks', f.key)}>
+              <Chip label={f.label} active={filter === f.key} onPress={() => setFilter(f.key)} count={filterTasks(tasks, f.key, d).length} />
+            </KeyBadge>
           ))}
         </ScrollView>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>

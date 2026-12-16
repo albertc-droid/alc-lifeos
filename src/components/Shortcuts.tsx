@@ -2,7 +2,7 @@ import { router, usePathname, type Href } from 'expo-router';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Platform, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { HINT_DELAY_MS, hintOnKeyDown, useKeyHints } from '@/lib/keyHints';
-import { HREF, isMacLike, isTypingTarget, keyLabel, matchShortcut, type ShortcutAction } from '@/lib/shortcuts';
+import { HREF, isMacLike, isTypingTarget, keyLabel, matchPageKey, matchShortcut, type ShortcutAction } from '@/lib/shortcuts';
 import { today, useStore } from '@/lib/store';
 import { radius, type, useTheme } from '@/theme';
 
@@ -13,6 +13,23 @@ export const isMac = () => typeof navigator !== 'undefined' && isMacLike(navigat
 
 /** Shortcuts on/off (Settings → Keyboard shortcuts). ⌘K / Ctrl K always works. Missing = on. */
 export const useShortcutsOn = () => useStore((s) => s.settings.shortcutsOn !== false);
+
+const PAGE_KEY_EVENT = 'buddy-page-key';
+
+/** Run `fn(id)` when one of this page's own keys (PAGE_KEYS in src/lib/shortcuts.ts) is pressed on the website. */
+export function usePageKey(path: string, fn: (id: string) => void) {
+  const ref = useRef(fn);
+  ref.current = fn;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ path: string; id: string }>).detail;
+      if (d?.path === path) ref.current(d.id);
+    };
+    window.addEventListener(PAGE_KEY_EVENT, on);
+    return () => window.removeEventListener(PAGE_KEY_EVENT, on);
+  }, [path]);
+}
 
 /**
  * The website's keyboard shortcuts (v1.28.0): one listener for the whole app, mounted in the root layout.
@@ -42,6 +59,14 @@ export function Shortcuts() {
           wait = setTimeout(() => { wait = undefined; useKeyHints.getState().set(true); }, HINT_DELAY_MS);
         }
       } else if (hint === 'stop') hide();
+      // A key of the page in front (Tasks' filter tabs): the page itself listens through usePageKey.
+      const page = matchPageKey(e, typing, pathRef.current);
+      if (page) {
+        if (useStore.getState().settings.shortcutsOn === false) return;
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent(PAGE_KEY_EVENT, { detail: { path: pathRef.current, id: page } }));
+        return;
+      }
       const action = matchShortcut(e, typing);
       if (!action) return;
       if (action !== 'capture' && action !== 'blur' && useStore.getState().settings.shortcutsOn === false) return;
