@@ -5,7 +5,7 @@
 //   Free first (the default):  the local model (if one is set up) → Groq → Cloudflare → OpenRouter → Claude, last resort
 //   Claude first:              Claude → the local model (if one is set up) → the free backups
 //   Local model:               the local model → the free backups → Claude   (Claude only while "When it doesn't answer, use
-//                              Claude" is on. Since v1.33.1 the free backups come second either way, journal switch on too,
+//                              Claude" is on. Since v1.33.2 the free backups come second either way, journal switch on too,
 //                              as Settings says; switching the free services off keeps everything on the computer)
 // The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
 // Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
@@ -31,7 +31,7 @@ export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback
   const last: Step[] = on && !first && o.lean ? ['free'] : [];
   if (o.provider === 'claude') return ['claude', ...local, ...(on && (!o.deep || o.lean) ? (['free'] as Step[]) : [])];
   const free: Step[] = first ? ['free'] : [];
-  // v1.33.1 (user's report: Local model, iPhone off Tailscale, journal switch on → only "Couldn't reach your local model"):
+  // v1.33.2 (user's report: Local model, iPhone off Tailscale, journal switch on → only "Couldn't reach your local model"):
   // Local model means "on my computer first, then the free services", so they come second for every chat, with the short
   // prompt and no journal text, whether or not Claude is allowed after them.
   // A job with no short version (the coach, the Why draft) still keeps them out, and so does one carrying journal text.

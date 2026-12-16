@@ -4,7 +4,7 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.33.1 (2026-12-16)
+## 1.33.2 (2026-12-16)
 - **Fix: with “Local model” chosen, Buddy now asks the free AIs when your computer can't be reached.** Before, a chat with “Let Buddy read my journal” on (or with “When it doesn't answer, use Claude” off) stopped at “Couldn't reach your local model”. Now the order is what Settings says: your local model, then Groq, Cloudflare and OpenRouter, then Claude (only if that switch is on). The free AIs get the short version of the chat and never your journal text; the note under the reply says so.
 - If nobody can answer, the error lists each AI Buddy asked and why it couldn't help.
 - To keep everything on your computer, turn the free services off as well (Settings → Buddy).
