@@ -81,7 +81,7 @@ export default function RootLayout() {
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="shortcuts" options={sheet} />
-          <Stack.Screen name="search" options={sheet} />
+          <Stack.Screen name="search" options={searchSheet} />
         </Stack>
       ) : null}
       {ready ? <UpdatedNote /> : null}
@@ -100,6 +100,8 @@ const sheet = {
   animation: 'fade' as const,
   contentStyle: { backgroundColor: 'transparent' },
 };
+/** Search draws its own fade (page first, then the card), so the screen itself doesn't fade on top of it (v1.33.3). */
+const searchSheet = { ...sheet, animation: 'none' as const };
 
 /**
  * If a screen ever throws, show a way out instead of a blank page (Expo Router renders this in place of the layout).
