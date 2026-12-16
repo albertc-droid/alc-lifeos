@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUDDY_TOOLS, LEAN_TOOL_NAMES, buddyContext, buddyTools, leanTools, type BuddyData } from '../src/lib/buddy.ts';
-import { BACKUPS, brainOrder, checkLine, claudeFailure, claudeName, freeErrorText, replyNote, routeParts, routeText, trimForFree, worthMentioning } from '../src/lib/fallback.ts';
+import { BACKUPS, brainOrder, checkLine, claudeFailure, claudeName, freeErrorText, freeReasons, nobodyAnswered, replyNote, triedWhy, routeParts, routeText, trimForFree, worthMentioning } from '../src/lib/fallback.ts';
 import {
   DEFAULT_MODELS, chatBody, classify, errorMessage, modelList, parseBody, pickFreeOpenRouter, readChat, validAccountId,
 } from '../supabase/functions/buddy-free/parse.ts';
@@ -466,4 +466,37 @@ test('buddy-free function: the check leaves a thinking model room to answer (it 
   assert.equal(r.json.providers.groq.state, 'ready');
   assert.equal(r.json.providers.groq.model, 'g1');
   assert.ok((calls[0].body?.max_tokens as number) <= 400, 'still a small request');
+});
+
+test('brain order (v1.31.1): a chat always asks the free services, last when they can\'t go first', () => {
+  const auto = { ...base, provider: 'auto' as const, lean: true };
+  assert.deepEqual(brainOrder({ ...auto, hasLocal: true }), ['local', 'free', 'claude']);
+  assert.deepEqual(brainOrder({ ...auto, hasLocal: true, journal: true }), ['local', 'claude', 'free']);
+  assert.deepEqual(brainOrder({ ...auto, hasLocal: true, deep: true }), ['local', 'claude', 'free']);
+  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, journal: true }), ['local', 'claude', 'free']);
+  assert.deepEqual(brainOrder({ ...auto, provider: 'local', hasLocal: true, localFallback: false, journal: true }), ['local']);
+  assert.deepEqual(brainOrder({ ...auto, provider: 'claude', deep: true }), ['claude', 'free']);
+  assert.deepEqual(brainOrder({ ...auto, free: false, journal: true }), ['claude']);
+  // No short version (the Why draft, the weekly coach): kept off the free services, as before.
+  assert.deepEqual(brainOrder({ ...auto, lean: false, hasLocal: true, deep: true }), ['local', 'claude']);
+});
+
+test('nobody answered (v1.31.1): each free service says why, in plain words', () => {
+  const tried = [
+    'groq openai/gpt-oss-20b: 429 Rate limit reached for model on tokens per day',
+    'cloudflare @cf/meta/llama-3.3-70b-instruct-fp8-fast: too slow',
+    'cloudflare @cf/openai/gpt-oss-120b: 400 tool call validation failed',
+  ];
+  assert.deepEqual(freeReasons(tried, BACKUPS, 'used_up'), [
+    { who: 'Groq', why: 'its free allowance is used up for now' },
+    { who: 'Cloudflare', why: 'refused the request (400: tool call validation failed)' },
+    { who: 'OpenRouter', why: 'not set up on the server (no key)' },
+  ]);
+  assert.deepEqual(freeReasons([], ['groq'], 'no_key'), [{ who: 'Groq', why: 'not set up on the server (no key)' }]);
+  assert.equal(triedWhy('401 Invalid API Key'), 'didn’t accept the key saved on the server');
+  assert.equal(triedWhy('503 Service unavailable'), 'had a problem on its side (503)');
+  assert.equal(triedWhy('empty answer'), 'gave an empty answer');
+  assert.equal(freeReasons(['openrouter: no model to try'], ['openrouter'], 'unavailable')[0].why, 'had no free model to use');
+  const text = nobodyAnswered([{ who: 'Your local model', why: 'couldn’t be reached' }, { who: 'Groq', why: 'its free allowance is used up for now' }, { who: 'Claude', why: 'out of credit' }]);
+  assert.match(text, /^Nobody could answer\. What each one said:\n• Your local model: couldn’t be reached\n• Groq: .*\n• Claude: out of credit$/);
 });

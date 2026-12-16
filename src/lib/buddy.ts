@@ -5,7 +5,7 @@
 // - toApiMessages(): the chat history as user/assistant text, with what happened to each suggestion.
 // - parseAction(): checks a suggested change against the user's data before it is shown.
 import { resolveBig3 } from './bigThree.ts';
-import { addDays, daysBetween, fmtDay, isValidYmd, weekStart } from './dates.ts';
+import { addDays, daysBetween, fmtDay, isValidYmd, toDate, weekStart } from './dates.ts';
 import { moodPatterns, weekInsights } from './insights.ts';
 import { checkInWritten, entryText, isEmptyEntry, journalStreak, KIND_LABEL, SLEEP } from './journal.ts';
 import type { Route } from './fallback.ts';
@@ -80,7 +80,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
       amount: str('As they wrote it, e.g. "85k", "12.50", "1.2jt".'),
       note: str('What for, e.g. "Lunch".'),
       category: str('Optional: one of SPEND CATEGORIES.'),
-      date: str('Optional: YYYY-MM-DD if not today.'),
+      date: str('Optional, for a past day: as they said it ("yesterday", "monday") or YYYY-MM-DD.'),
     }, ['asked', 'amount']),
   },
   {
@@ -266,6 +266,14 @@ export interface ActionData {
   categories?: { id: string; name: string }[];
   /** YYYY-MM-DD: a spend can't be logged in the future */
   today?: string;
+  /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
+  said?: string;
+}
+
+/** The one day named in a message ("yesterday", "monday"), or null when there's none or more than one. */
+export function dayWordIn(text: string | undefined): string | null {
+  const found = new Set((text ?? '').toLowerCase().match(/\b(yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g) ?? []);
+  return found.size === 1 ? [...found][0] : null;
 }
 
 /** The tools that can act straight away when the user asked for exactly that (v1.31.0); the rest always wait for a tap. */
@@ -305,6 +313,29 @@ const stripPrefix = (v: unknown, p: string) => {
   const s = clean(v, 60);
   return s ? s.replace(new RegExp(`^${p}:`), '') : null;
 };
+
+const WEEKDAYS: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+
+/**
+ * The day a spend happened (v1.31.1): spends are in the past, so "monday" is the last Monday (today if it's Monday),
+ * "yesterday" is yesterday, and a date up to a week ahead (a model that picked next week's Monday) moves back a week.
+ * Anything else in the future, or nothing, is today.
+ */
+export function spendDate(v: unknown, today: string): string {
+  const raw = (clean(v, 30) ?? '').toLowerCase().replace(/^(on|last|this|past)\s+/, '').replace(/[.,]$/, '');
+  if (!raw || raw === 'today') return today;
+  if (raw === 'yesterday') return addDays(today, -1);
+  const wd = /^(sun|mon|tue|wed|thu|fri|sat)[a-z]*$/.test(raw) ? WEEKDAYS[raw.slice(0, 3)] : undefined;
+  if (wd !== undefined) {
+    const back = (toDate(today).getDay() - wd + 7) % 7;
+    return addDays(today, -back);
+  }
+  const d = cleanDate(raw);
+  if (!d) return today;
+  if (d <= today) return d;
+  const ahead = daysBetween(today, d);
+  return ahead <= 7 ? addDays(d, -7) : today;
+}
 
 /** An area name from the model → the area's id: exact name first, then a name that starts with it. */
 export function areaIdFor(name: unknown, areas: Pick<Area, 'id' | 'name'>[]): string | null {
@@ -349,9 +380,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const note = clean(i.note, 120) ?? '';
       const cat = clean(i.category, 60);
       const categoryId = (cat ? matchCategory(cat, cats)?.id : null) ?? guessCategory(note, cats) ?? (cats.some((c) => c.id === 'other') ? 'other' : cats[cats.length - 1].id);
-      let date = cleanDate(i.date) ?? data.today ?? null;
+      const date = data.today ? spendDate(clean(i.date, 30) ? i.date : dayWordIn(data.said), data.today) : cleanDate(i.date);
       if (!date) return null;
-      if (data.today && date > data.today) date = data.today;
       return { kind: 'log_spend', amount, note, categoryId, date };
     }
     case 'start_focus': {
@@ -530,7 +560,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const ci = new Map(journal.map((j) => [j.date, j]));
   const L: string[] = [];
 
-  L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''}`);
+  L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''} The past week: ${[1, 2, 3, 4, 5, 6].map((n) => { const d = addDays(today, -n); return `${LONG_DAYS[toDate(d).getDay()].slice(0, 3)} ${d}`; }).join(', ')}.`);
 
   const why = lean ? [] : telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));

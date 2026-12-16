@@ -110,7 +110,7 @@ async function runBuddy(day: string): Promise<void> {
     }
     reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, today: today() };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, today: today(), said: last };
     const actions: ActionItem[] = [];
     let missed = 0;
     let acted = 0;

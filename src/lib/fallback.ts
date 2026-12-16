@@ -8,8 +8,9 @@
 //                              is on; off means "stay on my computer", so nothing leaves it: no free backup and no Claude)
 // The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
 // Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
-// and their answers matter. And with "Let Buddy read my journal" on, a free brain doesn't go first either (it can't see
-// journal text), so the local model or Claude answers instead.
+// and their answers matter. With "Let Buddy read my journal" on (or a planning chat), a free brain doesn't go first either (it
+// can't see journal text), so the local model or Claude answers first; since v1.31.1 a chat still asks the free brains last
+// instead of ending with only Claude's error.
 import type { ApiMessage } from './buddy';
 
 export type Backup = 'groq' | 'cloudflare' | 'openrouter';
@@ -19,14 +20,18 @@ export type Brain = 'claude' | 'local' | Backup;
 export type Step = 'claude' | 'local' | 'free';
 export type Mode = 'auto' | 'claude' | 'local';
 
-export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[]; deep?: boolean; journal?: boolean }): Step[] {
-  const allowed = o.free && o.backups.length > 0 && !o.deep;
+export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[]; deep?: boolean; journal?: boolean; lean?: boolean }): Step[] {
+  const on = o.free && o.backups.length > 0;
   const local: Step[] = o.hasLocal ? ['local'] : [];
-  if (o.provider === 'claude') return ['claude', ...local, ...(allowed ? (['free'] as Step[]) : [])];
-  // Free first: with the journal on, the free brains would have to leave it out, so they sit this one out.
-  const free: Step[] = allowed && !o.journal ? ['free'] : [];
-  if (o.provider === 'local') return o.localFallback ? ['local', ...free, 'claude'] : ['local'];
-  return [...local, ...free, 'claude'];
+  // v1.31.1: a chat (it has a short `lean` version for the free services) never ends without asking them. When they can't go
+  // first (a planning chat, the journal switch on), they still answer as the last resort, with the short prompt and without
+  // journal text. Jobs with no short version (the Why draft, the weekly coach) keep them out, as before.
+  const first = on && !o.deep && !o.journal;
+  const last: Step[] = on && !first && o.lean ? ['free'] : [];
+  if (o.provider === 'claude') return ['claude', ...local, ...(on && (!o.deep || o.lean) ? (['free'] as Step[]) : [])];
+  const free: Step[] = first ? ['free'] : [];
+  if (o.provider === 'local') return o.localFallback ? ['local', ...free, 'claude', ...last] : ['local'];
+  return [...local, ...free, 'claude', ...last];
 }
 
 /**
@@ -124,4 +129,43 @@ export function checkLine(name: string, r: CheckResult | undefined): string {
     case 'limited': return `${name}: today’s free allowance is used up`;
     default: return `${name}: didn’t answer${r.detail ? ` (${r.detail})` : ''}`;
   }
+}
+
+/**
+ * Why each free service couldn't answer (v1.31.1), from the "buddy-free" function's `tried` list ("groq openai/gpt-oss-20b:
+ * 429 Rate limit reached…", "cloudflare @cf/…: too slow", "openrouter: no model to try"), in plain words. A service that was
+ * switched on but isn't in the list wasn't asked: its key isn't on the server (or time ran out before its turn).
+ */
+export function freeReasons(tried: string[], enabled: Backup[], code?: string): { who: string; why: string }[] {
+  return enabled.map((p) => {
+    const mine = tried.filter((t) => t.startsWith(`${p} `) || t.startsWith(`${p}:`));
+    const who = BACKUP_NAMES[p];
+    if (!mine.length) return { who, why: code === 'no_key' || code === 'unavailable' || code === 'used_up' ? 'not set up on the server (no key)' : 'wasn’t asked' };
+    return { who, why: triedWhy(mine[mine.length - 1].replace(/^\S+(?: \S+)?: /, '')) };
+  });
+}
+
+/** One `tried` reason ("429 Rate limit…", "too slow", "empty answer") → plain words. */
+export function triedWhy(r: string): string {
+  const m = /^(\d{3})\s*(.*)$/.exec(r.trim());
+  if (!m) {
+    if (/too slow/.test(r)) return 'too slow to answer';
+    if (/not reachable/.test(r)) return 'couldn’t be reached';
+    if (/empty answer/.test(r)) return 'gave an empty answer';
+    if (/no model/.test(r)) return 'had no free model to use';
+    return r.slice(0, 120);
+  }
+  const status = Number(m[1]);
+  const detail = m[2].trim().slice(0, 100);
+  if (status === 429) return 'its free allowance is used up for now';
+  if (status === 401 || status === 403) return 'didn’t accept the key saved on the server';
+  if (status === 404) return `its model wasn’t found${detail ? ` (${detail})` : ''}`;
+  if (status === 413) return 'the message was too big for it';
+  if (status >= 500) return `had a problem on its side (${status})`;
+  return `refused the request (${status}${detail ? `: ${detail}` : ''})`;
+}
+
+/** The error when nobody answered: one line per brain asked, in the order they were asked. */
+export function nobodyAnswered(lines: { who: string; why: string }[]): string {
+  return `Nobody could answer. What each one said:\n${lines.map((l) => `• ${l.who}: ${l.why}`).join('\n')}`;
 }

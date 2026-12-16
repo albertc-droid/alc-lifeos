@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACTS_NOW, BUDDY_SYSTEM, BUDDY_TOOLS, LEAN_TOOL_NAMES, actsNow, buddyContext, buddyTools, guessCategory, parseAction, toApiMessages,
+  ACTS_NOW, BUDDY_SYSTEM, BUDDY_TOOLS, LEAN_TOOL_NAMES, actsNow, buddyContext, buddyTools, dayWordIn, guessCategory, parseAction, spendDate, toApiMessages,
   type ChatMsg,
 } from '../src/lib/buddy.ts';
 import { DEFAULT_CATEGORIES, parseAmount, parseSpend } from '../src/lib/money.ts';
@@ -96,4 +96,26 @@ test('acts: the snapshot names the spend categories and currency, also in the sh
     assert.match(c, /Currency: IDR\./);
   }
   assert.doesNotMatch(buddyContext(base, opts), /SPEND CATEGORIES/);
+});
+
+test('acts: a spend "on Monday" lands on the Monday just gone (v1.31.1)', () => {
+  const wed = '2026-12-16'; // a Wednesday
+  assert.equal(spendDate('Monday', wed), '2026-12-14');
+  assert.equal(spendDate('on monday', wed), '2026-12-14');
+  assert.equal(spendDate('last Mon', wed), '2026-12-14');
+  assert.equal(spendDate('wednesday', wed), wed); // today's weekday is today
+  assert.equal(spendDate('Sunday', wed), '2026-12-13');
+  assert.equal(spendDate('yesterday', wed), '2026-12-15');
+  assert.equal(spendDate('2026-12-21', wed), '2026-12-14'); // a model that picked next Monday moves back a week
+  assert.equal(spendDate('2026-12-10', wed), '2026-12-10');
+  assert.equal(spendDate('2027-03-01', wed), wed); // far ahead: today
+  assert.equal(spendDate(undefined, wed), wed);
+  assert.equal(dayWordIn('Spent 140 k for lunch on Monday'), 'monday');
+  assert.equal(dayWordIn('lunch monday and dinner tuesday'), null);
+  assert.equal(dayWordIn('lunch'), null);
+  const said = { ...ad, today: wed, said: 'Spent 140 k for lunch on Monday' };
+  const a = parseAction('log_spend', { asked: true, amount: '140 k', note: 'Lunch' }, said) as { amount: number; date: string };
+  assert.equal(a.amount, 140000);
+  assert.equal(a.date, '2026-12-14'); // the model left the day out: taken from what they said
+  assert.equal((parseAction('log_spend', { asked: true, amount: '140k', note: 'Lunch', date: 'monday' }, said) as { date: string }).date, '2026-12-14');
 });
