@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.31.1 (2026-12-16)
+- **Buddy asks the free AIs before giving up.** In a chat with “Let Buddy read my journal” switched on, or one about planning your day, the free services (Groq, Cloudflare, OpenRouter) were skipped, so with your PC off and Claude out of credit nobody answered. Now they're asked last in those chats (without your journal), so Buddy still answers.
+- **When nobody can answer, Buddy says who he tried and why** each couldn't, one line each (your local model, Groq, Cloudflare, OpenRouter, Claude), instead of only Claude's error.
+- **“Spent 140k for lunch on Monday” goes on the Monday just gone**, not today or next week, also when the AI leaves the day out.
+
 ## 1.31.0 (2026-12-15)
 - **Buddy does what you tell him in chat.** Say “spent 85k on lunch”, “grab 23k yesterday”, “remind me to call Mom Friday”, “I finished the report”, “move the gym class to Thursday”, “focus 25 min on the report”, “save this idea: …” or “add Atomic Habits to my reading list”, and he logs the spend in Money, adds or updates the task, starts the focus timer, saves the note or adds the book straight away. A card under his reply shows what he did, with an **Undo** button; a focus card also has **Open timer**.
 - His own ideas still wait for you: when he suggests something you didn't ask for, it comes as a card with a button to confirm, as before. Goals, habits, the big three, time blocks and journal prompts always wait for your tap. Cards you confirm now have **Undo** too.

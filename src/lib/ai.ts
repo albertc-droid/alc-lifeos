@@ -5,7 +5,7 @@
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
 import { leanTools, localErrorText, needsHttps, openAiTools, parseOpenAiReply, type ApiMessage, type LookupSource, type RawCall, type ToolDef } from './buddy';
 import { useBuddy } from './buddyStore';
-import { BACKUPS, brainOrder, claudeFailure, freeErrorText, trimForFree, worthMentioning, type Backup, type Brain, type CheckResult, type Failed } from './fallback';
+import { BACKUPS, BACKUP_NAMES, brainOrder, claudeFailure, freeErrorText, freeReasons, nobodyAnswered, trimForFree, worthMentioning, type Backup, type Brain, type CheckResult, type Failed } from './fallback';
 import { supabase } from './supabase';
 
 export { needsHttps };
@@ -32,17 +32,17 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
   const order = brainOrder({
     provider: b.provider ?? 'auto', hasLocal: !!b.localModel.trim(), localFallback: b.localFallback !== false,
     free: b.free !== false, backups: Array.isArray(b.backups) ? b.backups : BACKUPS, deep: req.brain === 'deep', journal: !!req.journal,
+    lean: !!req.lean,
   });
   const failed: Failed = {};
   const withFailed = <T extends AiReply>(r: T): T => {
     const f: Failed = { ...failed, ...(r.failed ?? {}) };
     return Object.keys(f).length ? { ...r, failed: f } : r;
   };
-  // What to show if nobody answers: the problem to fix, which is the main brain's own (Claude's, or the local model's when
-  // that was the choice). The free backups' trouble is added when it's something to know ("used up").
-  let claudeErr: Error | null = null;
-  let localErr: Error | null = null;
-  let freeProblem: FreeError | null = null;
+  // If nobody answers (v1.31.1): one line per brain asked, in order, so it's clear the free services were tried and why each
+  // couldn't help. With only one brain asked, its own error shows as before.
+  const report: { who: string; why: string }[] = [];
+  let only: Error | null = null;
   for (let i = 0; i < order.length; i++) {
     const step = order[i];
     try {
@@ -52,7 +52,8 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
         // A local model that is the only choice is asked straight away, so its own error shows.
         if (order.length > 1 && !(await localReachable(b.localUrl))) {
           failed.local = 'down';
-          localErr ??= new LocalError(unreachable(base(b.localUrl || LOCAL_DEFAULT_URL)));
+          report.push({ who: 'Your local model', why: 'couldn’t be reached (is the computer on, with LM Studio running? On a phone: is Tailscale on?)' });
+          only ??= new LocalError(unreachable(base(b.localUrl || LOCAL_DEFAULT_URL)));
           continue;
         }
         return withFailed({ ...(await askLocal(req)), via: 'local' });
@@ -64,37 +65,42 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
         // key trouble, server down) is worth trying the next brain for.
         if (!(e instanceof ClaudeError) || !e.retry) throw e;
         failed.claude = claudeFailure(e.code);
-        claudeErr ??= e;
+        report.push({ who: 'Claude', why: e.code === 'no_credit' ? 'out of credit on your Anthropic account (Claude is only the last resort)' : lowerFirst(e.message) });
       } else if (step === 'local') {
         // v1.24.0: the local model answered with an error: the next brain may. If none can, show the local model's own problem.
         if (!(e instanceof LocalError)) throw e;
         failed.local = 'error';
-        localErr ??= e;
+        report.push({ who: 'Your local model', why: lowerFirst(e.message) });
       } else if (e instanceof FreeError) {
-        freeProblem = e;
         // Only say so under a later reply when it's something to know: used up or silent, not "no key yet" or being offline.
         if (e.code === 'used_up') failed.free = 'used_up';
         else if (worthMentioning(e.code)) failed.free = 'silent';
+        const enabled = enabledBackups();
+        if (e.tried || e.code === 'unavailable' || e.code === 'used_up' || e.code === 'no_key') {
+          for (const r of freeReasons(e.tried ?? [], enabled, e.code)) report.push(r);
+        } else {
+          report.push({ who: enabled.length === 1 ? BACKUP_NAMES[enabled[0]] : 'The free services', why: lowerFirst(e.message) });
+        }
       } else throw e;
+      only ??= e as Error;
     }
   }
-  const own = b.provider === 'local' ? (localErr ?? claudeErr) : (claudeErr ?? localErr);
-  const err = own ?? freeProblem ?? new Error('Buddy has no AI to ask. Check Settings → Buddy.');
-  if (own && freeProblem && worthMentioning(freeProblem.code)) {
-    throw new Error(`${err.message} The free backups couldn’t answer either (${freeProblem.code === 'used_up' ? 'their free allowance is used up for now' : 'none of them answered just now'}).`);
-  }
-  throw err;
+  if (report.length > 1) throw new Error(nobodyAnswered(report));
+  throw only ?? new Error('Buddy has no AI to ask. Check Settings → Buddy.');
 }
+
+/** "Your sign-in has run out." → "your sign-in has run out", for a line after "Claude: ". Names (Claude, LM Studio) keep their capital. */
+const lowerFirst = (s: string) => (/^(Your|The|None|No|Couldn’t|Sign)\b/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s).replace(/\.$/, '');
 
 /** An error from the local model (not reachable, error reply, too slow): the next brain may answer instead. */
 class LocalError extends Error {}
 /** An error from Claude's function. `retry`: another brain may still answer (false when it's about the sign-in). */
 class ClaudeError extends Error { code?: string; retry = true; }
 /** An error from the free backups' function. */
-class FreeError extends Error { code?: string; }
+class FreeError extends Error { code?: string; tried?: string[]; }
 
 const claudeError = (message: string, code?: string, retry = true) => Object.assign(new ClaudeError(message), { code, retry });
-const freeError = (message: string, code?: string) => Object.assign(new FreeError(message), { code });
+const freeError = (message: string, code?: string, tried?: string[]) => Object.assign(new FreeError(message), { code, tried });
 
 // ---------- Claude, via the Edge Function ----------
 const SERVER_ERRORS: Record<string, string> = {
@@ -137,8 +143,11 @@ const enabledBackups = (): Backup[] => {
 async function freeFailure(error: unknown): Promise<never> {
   if (error instanceof FunctionsHttpError) {
     const res = error.context as Response;
-    const body = await res.json().catch(() => null) as { error?: string } | null;
-    throw freeError(freeErrorText(res.status, body?.error), body?.error ?? (res.status === 404 ? 'not_deployed' : undefined));
+    const body = await res.json().catch(() => null) as { error?: string; message?: string; tried?: unknown } | null;
+    const tried = Array.isArray(body?.tried) ? body.tried.filter((x): x is string => typeof x === 'string') : undefined;
+    // v1.31.1: a refused request says why ("messages must start and end with the user"), so it can be fixed.
+    const text = body?.error === 'bad_request' && body.message ? `The free services’ server refused the request: ${body.message}.` : freeErrorText(res.status, body?.error);
+    throw freeError(text, body?.error ?? (res.status === 404 ? 'not_deployed' : undefined), tried);
   }
   if (error instanceof FunctionsFetchError) throw freeError('Couldn’t reach your server. Are you online?', 'offline');
   throw freeError(error instanceof Error ? error.message : String(error), 'other');
