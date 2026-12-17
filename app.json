@@ -2,7 +2,7 @@
   "expo": {
     "name": "Buddy",
     "slug": "lifeos",
-    "version": "1.35.3",
+    "version": "1.35.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

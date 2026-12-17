@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.4 (2026-12-17)
+- **Search no longer stalls partway through opening on iPhone.** Getting the keyboard ready keeps the phone busy for a few frames, and the card's bounce runs on the same part of the phone, so asking for the keyboard just after the card started moving froze the card for a moment and then jumped it on. Now search asks for the keyboard first and starts the card the moment the keyboard is on its way (a frame or two later), so the card and the keyboard rise together and nothing interrupts the bounce. The card is also sized for the keyboard before it starts moving.
+
 ## 1.35.3 (2026-12-17)
 - **Search no longer judders as it opens.** The cause was the keyboard: when it arrived, the search card changed size, and the phone briefly jumped the card back to where its animation started before carrying on. That jolt landed at a different moment each time, which is why it felt uneven. The moving part is now a full-screen layer that never changes size, so the bounce plays through cleanly every time.
 - **The page behind dims more gently.** It eases in rather than snapping dark in the first frame.
