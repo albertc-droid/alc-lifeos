@@ -2,13 +2,20 @@
 // and every outside call mocked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, soundedSilent, tidyTranscript, voiceAllowed } from '../src/lib/voiceText.ts';
+import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, isTalkLink, soundedSilent, tidyTranscript, voiceAllowed } from '../src/lib/voiceText.ts';
 import { toApiMessages } from '../src/lib/buddy.ts';
 import {
   DEFAULT_STT_MODELS, MAX_BYTES, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript,
 } from '../supabase/functions/transcribe/parse.ts';
 
 // ---------- the app side ----------
+test('isTalkLink: the widget and Shortcut link start listening, other Buddy links do not (v1.35.0)', () => {
+  for (const u of ['lifeos://buddy?voice=1', 'lifeos:///buddy?voice=1', 'lifeos://buddy/?voice=1', 'lifeos://buddy?q=hi&voice=1',
+    'exp+lifeos://--/buddy?voice=1', ' lifeos://buddy?voice=1 ']) assert.equal(isTalkLink(u), true, u);
+  for (const u of ['lifeos://buddy', 'lifeos://buddy?voice=0', 'lifeos://buddy?voice=10', 'lifeos://capture?voice=1',
+    'lifeos://notbuddy?voice=1', 'https://example.com/?voice=1', 'buddy?voice=1', '']) assert.equal(isTalkLink(u), false, u);
+});
+
 test('bytesToB64 matches Node’s base64 for every length remainder', () => {
   for (const n of [0, 1, 2, 3, 4, 5, 255, 1000, 1001, 1002]) {
     const bytes = new Uint8Array(n).map((_, i) => (i * 37 + 11) & 255);
