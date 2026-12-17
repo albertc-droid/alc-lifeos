@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.2 (2026-12-17)
+- **Search opens like iPhone Spotlight.** The search card now drops in on a soft spring with a small bounce, the same way every time, and the keyboard follows a moment after it instead of racing it.
+- **No more white keyboard flash.** In dark mode the keyboard now opens dark straight away.
+- **Smoother behind and on the way out.** The page behind dims faster, so you don't see it settling back from a pull-down, and closing lifts the card away upwards while the keyboard drops.
+
 ## 1.35.1 (2026-12-17)
 - **Search feels smoother on phones.** The search card now fades in together with the dimmed page, as soon as you open it, instead of waiting for the keyboard and then appearing all at once.
 - **Closing is smoother too.** Search now waits for the keyboard to finish sliding away before Today comes back, so you no longer see Today with a keyboard still over it for a moment.
