@@ -130,7 +130,8 @@ export default function Search() {
   qRef.current = q;
 
   // A new search starts at the top again, with every group folded.
-  useEffect(() => { setSel(0); setOpen(new Set()); }, [query]);
+  // (v1.35.3) Only when something is folded open, so opening search doesn't re-render it once more mid-animation.
+  useEffect(() => { setSel(0); setOpen((o) => (o.size ? new Set() : o)); }, [query]);
 
   // Opening (v1.35.2), like iOS Spotlight: the dimmed page comes in fast (140 ms) so the page behind settling back
   // from a pull-down doesn't show, and the card drops in on a soft spring that overshoots a touch and settles (about
@@ -142,7 +143,8 @@ export default function Search() {
       if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, still ? 0 : KEYBOARD_DELAY);
       if (still) { veil.setValue(1); show.setValue(1); return; }
       Animated.parallel([
-        Animated.timing(veil, { toValue: 1, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+        // Eases in and out (v1.35.3), so the dimming starts softly instead of jumping a third of the way in one frame.
+        Animated.timing(veil, { toValue: 1, duration: 180, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: native }),
         Animated.spring(show, { toValue: 1, ...OPEN_SPRING, useNativeDriver: native }),
       ]).start();
     };
@@ -215,8 +217,14 @@ export default function Search() {
   // The card turns solid in the first part of the spring (v1.35.2), dropping 24 points and growing from 92 %. The
   // spring carries it a hair past its place and back, which is the small bounce iOS Spotlight has; closing runs the
   // same path backwards, so it lifts away.
+  //
+  // These sit on a layer that fills the screen and never changes size (v1.35.3). On iPhones (React Native's new
+  // architecture) a view whose size changes while the phone is animating it gets its transform and opacity put back
+  // to where they started for a frame (RCTViewComponentView re-applies the props React last sent, and React only
+  // knows the starting values). The card's height changes as the keyboard arrives, mid-bounce, so the card flicked
+  // back to its start and then on again: the judder, and different each time with the keyboard's timing.
   const card = {
-    opacity: show.interpolate({ inputRange: [0, 0.45], outputRange: [0, 1], extrapolate: 'clamp' }),
+    opacity: show.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
     transform: [
       { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
       { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
@@ -238,13 +246,13 @@ export default function Search() {
         <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>
-      <View style={{ flex: 1 }} pointerEvents="box-none">
+      <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: 'top' }, card]}>
         <View pointerEvents="box-none" style={{
           flex: 1, alignItems: 'center',
           paddingTop: wide ? Math.max(insets.top + 24, Math.round(height * 0.13)) : insets.top + 8,
           paddingHorizontal: wide ? 24 : 10, paddingBottom: (wide ? 24 : 10) + kb,
         }}>
-          <Animated.View style={[{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', minHeight: wide ? 63 : 57, flexShrink: 1 }, card]}>
+          <View style={{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', minHeight: wide ? 63 : 57, flexShrink: 1 }}>
             {/* Phones get a solid card (v1.33.1): iOS glass came out clear here (it fades in), so the page behind showed through. */}
             {/* minHeight: Yoga lets a shrinking card go down to nothing, so the search line always keeps its room (v1.34.1). */}
             <Panel radius={wide ? 24 : 22} style={{ flexShrink: 1, minHeight: wide ? 63 : 57, overflow: 'hidden' }}>
@@ -329,9 +337,9 @@ export default function Search() {
                 ) : null}
               </View>
             </Panel>
-          </Animated.View>
+          </View>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 }
