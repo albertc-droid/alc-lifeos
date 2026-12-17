@@ -33,8 +33,14 @@ function keyboardRoom(end: { screenY: number; height: number }, screen: number):
 /** The card's spring when search opens (v1.35.2): damping a little under critical, so it overshoots its place by
  *  about 6 % and settles in roughly 350 ms, like iOS Spotlight's small bounce. */
 const OPEN_SPRING = { stiffness: 300, damping: 22, mass: 1 } as const;
-/** How long after the card starts the keyboard is asked for (v1.35.2), so the card leads and the keyboard follows. */
+/** Android: how long after the card starts the keyboard is asked for (v1.35.2), so the card leads and the keyboard follows. */
 const KEYBOARD_DELAY = 90;
+/** iPhone (v1.35.4): the box asks for the keyboard first and the card starts the moment the keyboard says it's coming,
+ *  because starting the keyboard holds up the phone's main thread for a few frames, and the bounce runs on that thread
+ *  too: asked for 90 ms into the bounce (v1.35.2), it froze the card mid-move and then jumped (the "dropped frames").
+ *  If no keyboard comes (a hardware keyboard), the card starts after this long anyway. */
+const KEYBOARD_WAIT = 300;
+const ios = Platform.OS === 'ios';
 /** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
 let lastKeyboard = 0;
 /** Whether the phone asks for less motion, read once and kept, so search can start moving the moment it opens instead
@@ -91,6 +97,9 @@ export default function Search() {
   const leaving = useRef(false);
   const keyboardUp = useRef(false);
   const keyboardGone = useRef<(() => void) | null>(null);
+  // iPhone (v1.35.4): whether the opening bounce has started, and how to start it (set by the opening effect below).
+  const started = useRef(false);
+  const startOpen = useRef<() => void>(() => {});
   // Phones: room left for the keyboard (v1.34.1). Search knows the keyboard's height before it shows (from the last
   // time, or a guess), so the card doesn't open tall and then shrink when the keyboard arrives, or grow while closing.
   const [kb, setKb] = useState(() => (native ? lastKeyboard || Math.round(height * 0.45) : 0));
@@ -98,7 +107,6 @@ export default function Search() {
   screenRef.current = height;
   useEffect(() => {
     if (!native) return;
-    const ios = Platform.OS === 'ios';
     const move = (h: number, duration?: number) => {
       if (leaving.current) return; // closing: keep the card as it is while the keyboard slides away
       setKb((old) => {
@@ -112,6 +120,13 @@ export default function Search() {
       keyboardUp.current = true;
       const h = keyboardRoom(e.endCoordinates, screenRef.current);
       lastKeyboard = h;
+      if (ios && !started.current) {
+        // The keyboard is on its way and the card hasn't moved yet (v1.35.4): size the card for it now, while it can't
+        // be seen, and start the bounce, so nothing re-lays the card out mid-bounce.
+        setKb(h);
+        startOpen.current();
+        return;
+      }
       move(h, e.duration);
     });
     const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => move(0, e?.duration));
@@ -137,20 +152,43 @@ export default function Search() {
   // from a pull-down doesn't show, and the card drops in on a soft spring that overshoots a touch and settles (about
   // 350 ms), the same every time. The keyboard is asked for a moment later (KEYBOARD_DELAY), so the card always leads
   // and the keyboard follows, instead of the two racing each other differently on each open.
+  //
+  // iPhone (v1.35.4): the order is turned round. The box asks for the keyboard as search appears, and the dimming and
+  // the card start the moment the keyboard says it's coming (usually a frame or two later, a little longer the first
+  // time after Buddy starts), so the phone's busiest moment is over before anything moves. The keyboard and the card
+  // then rise together, and the card is already sized for the keyboard.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const go = (still: boolean) => {
-      if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, still ? 0 : KEYBOARD_DELAY);
-      if (still) { veil.setValue(1); show.setValue(1); return; }
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const run = () => {
+      if (wait) clearTimeout(wait);
+      if (started.current || leaving.current) return;
+      started.current = true;
       Animated.parallel([
         // Eases in and out (v1.35.3), so the dimming starts softly instead of jumping a third of the way in one frame.
         Animated.timing(veil, { toValue: 1, duration: 180, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: native }),
         Animated.spring(show, { toValue: 1, ...OPEN_SPRING, useNativeDriver: native }),
       ]).start();
     };
+    startOpen.current = run;
+    const go = (still: boolean) => {
+      if (still) {
+        started.current = true;
+        veil.setValue(1); show.setValue(1);
+        if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, 0);
+        return;
+      }
+      if (ios) {
+        input.current?.focus();
+        wait = setTimeout(run, KEYBOARD_WAIT);
+        return;
+      }
+      if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, KEYBOARD_DELAY);
+      run();
+    };
     if (!native || reduceMotion !== null) go(!!reduceMotion);
     else readReduceMotion().then(go);
-    return () => { if (timer) clearTimeout(timer); };
+    return () => { if (timer) clearTimeout(timer); if (wait) clearTimeout(wait); };
   }, [veil, show]);
 
   // Closing (v1.35.2), like iOS Spotlight: the card lifts and shrinks back up as it fades (170 ms) while the dimmed
