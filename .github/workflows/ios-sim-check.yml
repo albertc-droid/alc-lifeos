@@ -93,9 +93,18 @@ jobs:
           shot 3-goals-dark.png
           step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
           shot 4-today-dark.png
+          # Search (v1.37.0: its layers move on Core Animation through modules/buddy-motion), then back to Today.
+          step xcrun simctl openurl "$UDID" "lifeos://search"; sleep 5
+          shot 5-search-dark.png
+          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          # What Buddy's own native part says: the 120 Hz hook installed and asked for, search's layers opened.
+          MOTION=$(xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
+            | grep -o '\[BuddyMotion\][^"]*' | sort | uniq -c | head -12)
+          if [ -n "$MOTION" ]; then echo "$MOTION" | cut -c1-300 | sed 's/^/::notice::motion: /'
+          else echo "::warning::no [BuddyMotion] lines in the app's log (the log may not show them on this runner)"; fi
           # Still running? (a crash would end the process)
           if xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
-            echo "::notice::Buddy is still running after opening Goals, Today and dark mode: no crash."
+            echo "::notice::Buddy is still running after opening Goals, Today, dark mode and search: no crash."
           else
             echo "::error::Buddy is not running in the simulator any more (crashed?)"
             for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do

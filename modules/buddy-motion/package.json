@@ -1,0 +1,6 @@
+{
+  "name": "buddy-motion",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Buddy's iPhone animations on Core Animation, and 120 Hz for React Native's own animations (v1.37.0). Used from src/components/Motion.tsx."
+}

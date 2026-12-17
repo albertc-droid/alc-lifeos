@@ -13,6 +13,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useShallow } from 'zustand/react/shallow';
 import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
+import { MotionLayer, nativeMotion } from '@/components/Motion';
 import { Kbd } from '@/components/Shortcuts';
 import type { IconName } from '@/components/ui';
 import { tick } from '@/lib/haptics';
@@ -53,6 +54,13 @@ const KEYBOARD_DELAY = 90;
  *  If no keyboard comes (a hardware keyboard), the card starts after this long anyway. */
 const KEYBOARD_WAIT = 300;
 const ios = Platform.OS === 'ios';
+/** iPhone builds from v1.37.0: the dimmed page and the card move on Core Animation (src/components/Motion.tsx), like
+ *  iOS Spotlight. Until then every frame of the bounce was worked out on the phone's main thread and handed to the
+ *  screen one by one (React Native's Animated, then Reanimated), so whenever the phone was busy (the keyboard starting
+ *  up, the page laying out) a frame came late and the bounce looked rough, at 60 or 120 frames a second alike. Core
+ *  Animation plays the whole move in iOS's render server, which the app can't hold up. Android and the website keep
+ *  the Reanimated animation below. */
+const coreAnim = nativeMotion;
 /** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
 let lastKeyboard = 0;
 /** Whether the phone asks for less motion, read once and kept, so search can start moving the moment it opens instead
@@ -101,6 +109,9 @@ export default function Search() {
   const query = useDeferredValue(q);
   const [sel, setSel] = useState(0);
   const [open, setOpen] = useState<Set<HitKind>>(new Set());
+  // iPhone with Core Animation (v1.37.0): false while search is open, true once it's closing.
+  const [closing, setClosing] = useState(false);
+  const settled = useRef<(() => void) | null>(null);
   const keys = hasMouse();
   const input = useRef<TextInputInstance>(null);
   // Two layers move on their own clocks (v1.35.1): the dimmed page (veil) and the search card (show).
@@ -182,6 +193,15 @@ export default function Search() {
       show.value = withSpring(1, OPEN_SPRING);
     };
     startOpen.current = run;
+    if (coreAnim) {
+      // (v1.37.0) The native layers wait for the keyboard themselves and play the whole move on Core Animation; here
+      // the box only asks for the keyboard, and search notes that the bounce has started (so a later keyboard change
+      // slides the card's room instead of jumping it).
+      startOpen.current = () => { started.current = true; };
+      input.current?.focus();
+      wait = setTimeout(() => { started.current = true; }, KEYBOARD_WAIT);
+      return () => { if (wait) clearTimeout(wait); };
+    }
     const go = (still: boolean) => {
       if (still) {
         started.current = true;
@@ -215,6 +235,14 @@ export default function Search() {
     if (parts === 2) {
       keyboardGone.current = finish;
       setTimeout(() => { if (!done) { parts = 1; finish(); } }, 450);
+    }
+    if (coreAnim) {
+      // (v1.37.0) The native layers close on Core Animation; the dimmed page says when it's done (240 ms). If it never
+      // says (it should), search goes anyway a little later.
+      settled.current = finish;
+      setTimeout(() => { settled.current = null; finish(); }, 600);
+      setClosing(true);
+      return;
     }
     cancelAnimation(show);
     cancelAnimation(veil);
@@ -295,11 +323,11 @@ export default function Search() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, veilStyle]}>
+      <VeilLayer closing={closing} onSettled={() => { const f = settled.current; settled.current = null; f?.(); }} style={veilStyle}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
-      </Animated.View>
-      <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: 'top' }, card]}>
+      </VeilLayer>
+      <CardLayer closing={closing} style={card}>
         <Animated.View pointerEvents="box-none" style={[{
           flex: 1, alignItems: 'center',
           paddingTop: wide ? Math.max(insets.top + 24, Math.round(height * 0.13)) : insets.top + 8,
@@ -392,7 +420,7 @@ export default function Search() {
             </Panel>
           </View>
         </Animated.View>
-      </Animated.View>
+      </CardLayer>
     </View>
   );
 }
@@ -424,6 +452,23 @@ function Marked({ text, marks, base, boldColor, lines = 1 }: { text: string; mar
       {parts.map((p, k) => (p.bold ? <Text key={k} style={{ fontFamily: font.sansSemi, color: boldColor }}>{p.text}</Text> : p.text))}
     </Text>
   );
+}
+
+const fill = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
+
+/** The dimmed page's layer: on Core Animation on iPhone builds that have it (v1.37.0), else Reanimated. */
+function VeilLayer({ closing, onSettled, style, children }: {
+  closing: boolean; onSettled: () => void; style: ReturnType<typeof useAnimatedStyle>; children: ReactNode;
+}) {
+  if (coreAnim) return <MotionLayer kind="veil" open={!closing} waitForKeyboard onSettled={onSettled} style={fill}>{children}</MotionLayer>;
+  return <Animated.View style={[fill, style]}>{children}</Animated.View>;
+}
+
+/** The search card's full-screen layer (it never changes size while it moves: v1.35.3). Core Animation on iPhone
+ *  builds that have it (v1.37.0), else Reanimated with the card growing from its top edge. */
+function CardLayer({ closing, style, children }: { closing: boolean; style: ReturnType<typeof useAnimatedStyle>; children: ReactNode }) {
+  if (coreAnim) return <MotionLayer kind="card" open={!closing} waitForKeyboard pointerEvents="box-none" style={fill}>{children}</MotionLayer>;
+  return <Animated.View pointerEvents="box-none" style={[fill, { transformOrigin: 'top' }, style]}>{children}</Animated.View>;
 }
 
 function ResultRow({ hit, big, on, index, enterHint, onPress, onHover }: {
