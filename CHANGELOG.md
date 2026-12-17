@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.7 (2026-12-17)
+- **Buddy logs every spend when you say several at once.** “Spent 30k on coffee, 46k on lunch and 30k on dinner” only logged the coffee, because the free AI (and the local model) can do one thing per reply. Now, after Buddy does something you asked for, he checks your message again and does what's left, one at a time, until it's all done, each with its own card and Undo. He only logs amounts you actually said, as many times as you said them, so nothing gets logged twice. Claude already did everything at once, so nothing changes there.
+- **A spend card says which day it was for**, like “Yesterday” or “Saturday”, instead of “5d overdue”.
+
 ## 1.35.5 (2026-12-17)
 - **Search moves at the iPhone's full speed.** Your iPhone's screen redraws 120 times a second, but the search card's bounce was only moving 60 times a second, so it looked choppier than the keyboard rising beside it. Search now uses the animation engine that asks the iPhone for 120 frames a second (it was already built into the app), so the card and the dimmed page move as smoothly as the keyboard. It arrives over the air: no reinstall needed for this one.
 

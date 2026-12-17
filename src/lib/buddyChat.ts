@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, FOLLOW_UP_NOTE, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, freshCalls, roundNote, spendsInMessage, wantsFollowUp, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -109,6 +109,28 @@ async function runBuddy(day: string): Promise<void> {
       );
     }
     reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
+    // One thing per turn (v1.35.7): a small model logs the first of three spends and stops. Ask again with what's done until
+    // it has nothing more to do. Who answered (and the note under the reply) stays the first round's; the words are the last
+    // round's that said something new. If a later round fails, what was already done still stands.
+    const seen = new Set<string>();
+    let calls = freshCalls(reply.calls, seen);
+    let round = calls;
+    let words = reply.text;
+    for (let rounds = 0; wantsFollowUp(round, reply.via, rounds) && calls.filter((c) => actsNow(c.name, c.input)).length < MAX_ACTS; rounds++) {
+      const asked: ApiMessage[] = [...messages, { role: 'assistant', content: roundNote(reply.text, calls) }, { role: 'user', content: FOLLOW_UP_NOTE }];
+      let more: AiReply;
+      try {
+        more = await askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
+      } catch { break; }
+      const offered = more.calls.filter((c) => c.name !== 'look_up');
+      round = freshCalls(spendsInMessage(offered, calls, last), seen);
+      // Its words count when it did something new, or simply answered; not when everything it tried was a repeat.
+      if (more.text.trim() && (round.length || !offered.length)) words = more.text;
+      if (!round.length) break;
+      calls = [...calls, ...round];
+    }
+    reply.calls = calls;
+    reply.text = words;
     const s = useStore.getState();
     const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, today: today(), said: last };
     const actions: ActionItem[] = [];
