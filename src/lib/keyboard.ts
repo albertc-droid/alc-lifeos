@@ -5,6 +5,16 @@ import { Keyboard, Platform } from 'react-native';
 const isTextField = (el: Element | null) =>
   !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable);
 
+/** (v1.35.6) While search is open it covers the page, so the floating buttons under it needn't step aside for its
+ *  keyboard. Hiding them meant taking three Liquid Glass buttons apart (and building them again on close) in the very
+ *  moment search's bounce starts, and that React update also holds back each of the bounce's frames until it's done. */
+let held = 0;
+export function holdKeyboardBar(): () => void {
+  held++;
+  let done = false;
+  return () => { if (!done) { done = true; held--; } };
+}
+
 export function useKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -18,7 +28,7 @@ export function useKeyboardOpen(): boolean {
       document.addEventListener('focusout', onOut);
       return () => { document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut); };
     }
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => { if (!held) setOpen(true); });
     const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
     return () => { show.remove(); hide.remove(); };
   }, []);

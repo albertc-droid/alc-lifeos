@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.8 (2026-12-17)
+- **Search opens without anything else getting in its way on iPhone.** The moment the keyboard started coming up, Buddy hid the Search, Buddy and + buttons under search (and built them again when it closed). Taking those glass buttons apart is heavy work for the phone, and it landed exactly as the card began to bounce, while that change also held back each step of the bounce until it was done. Now those buttons stay put while search is open (search covers them anyway), and search makes room for the keyboard without redrawing itself. Over the air: no reinstall.
+
 ## 1.35.7 (2026-12-17)
 - **Buddy logs every spend when you say several at once.** “Spent 30k on coffee, 46k on lunch and 30k on dinner” only logged the coffee, because the free AI (and the local model) can do one thing per reply. Now, after Buddy does something you asked for, he checks your message again and does what's left, one at a time, until it's all done, each with its own card and Undo. He only logs amounts you actually said, as many times as you said them, so nothing gets logged twice. Claude already did everything at once, so nothing changes there.
 - **A spend card says which day it was for**, like “Yesterday” or “Saturday”, instead of “5d overdue”.
