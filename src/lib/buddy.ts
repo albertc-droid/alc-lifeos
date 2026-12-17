@@ -297,6 +297,16 @@ export const MAX_FOLLOW_UPS = MAX_ACTS - 1;
 /** The user-side note that asks for the rest. Plain text, so every brain and the free services' function take it. */
 export const FOLLOW_UP_NOTE = '[Note from the app, not from them: the calls above are done. Read their last message again. If it asked for more than that (another spend, task, note…), make one call for each thing still missing now, with asked set to true, and repeat none of the ones done above. If nothing is missing, call no tool and just reply in a few words.]';
 
+/**
+ * The same note, naming the spends their message still has unlogged (v1.35.9: the local model, asked again in general
+ * words, said "those are all logged!" with the toll fees still missing).
+ */
+export function followUpNote(missing: { amount: number; note: string }[]): string {
+  if (!missing.length) return FOLLOW_UP_NOTE;
+  const list = missing.map((m) => `${m.amount} for "${m.note}"`).join(', ');
+  return `${FOLLOW_UP_NOTE.slice(0, -1)} Still not logged from their message: ${list}. Make one log_spend call for each of these now.]`;
+}
+
 /** Two calls for the same thing: same tool, same input (case, spacing and "30k" vs "30000" aside), `asked` left out. */
 export function callKey(name: string, input: unknown): string {
   const i = (input && typeof input === 'object' ? { ...(input as Record<string, unknown>) } : {}) as Record<string, unknown>;
@@ -316,17 +326,87 @@ export function freshCalls<C extends { name: string; input: unknown }>(calls: C[
   return out;
 }
 
-const spendAmount = (v: unknown): number | null =>
-  typeof v === 'number' ? (isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null) : typeof v === 'string' ? parseAmount(v.replace(/[.,]$/, '')) : null;
+const AMOUNT_RE = /(?:rp\.?\s?)?\d[\d.,]*(?:\s?(?:k|rb|jt|m)\b)?/gi;
+
+/** An amount from a model: a number, or text like "85k", "Rp85.000", and (v1.35.9) "40,000 rupiah" or "40k toll". */
+export const spendAmount = (v: unknown): number | null => {
+  if (typeof v === 'number') return isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+  if (typeof v !== 'string') return null;
+  const direct = parseAmount(v.replace(/[.,]$/, ''));
+  if (direct !== null) return direct;
+  const first = v.match(new RegExp(AMOUNT_RE.source, 'i'))?.[0];
+  return first ? parseAmount(first.replace(/\s/g, '').replace(/[.,]$/, '')) : null;
+};
 
 /** Every amount written in a message ("30k", "46,000", "Rp85.000", "1.2 jt"), in order, repeats kept. */
 export function amountsIn(text: string | undefined): number[] {
   const out: number[] = [];
-  for (const m of (text ?? '').matchAll(/(?:rp\.?\s?)?\d[\d.,]*(?:\s?(?:k|rb|jt|m)\b)?/gi)) {
+  for (const m of (text ?? '').matchAll(AMOUNT_RE)) {
     const n = spendAmount(m[0].replace(/\s/g, ''));
     if (n !== null) out.push(n);
   }
   return out;
+}
+
+const NOTE_END = /\s*(?=[,;!?]|\.(?:\s|$)|\b(?:and|then|dan|terus|also)\b|$)/i;
+const tidyNote = (s: string) =>
+  s.replace(/^(?:a|an|the|some|my|our)\s+/i, '')
+    .replace(/\s+(?:(?:on|last|this)\s+)?(?:today|tonight|yesterday|this morning|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i, '')
+    .replace(/\s+/g, ' ').trim().slice(0, 120);
+
+/**
+ * The spends written in a message, read without a model (v1.35.9): "30k on coffee", "40k for toll fees", "paid parking 10k",
+ * "bought a charger for 75k". An amount with no "on / for …" after it and no "spent / paid / bought" before it (a model
+ * number like "USB 3.0", "I have 40k left") isn't a spend.
+ */
+export function spendsIn(text: string | undefined): { amount: number; note: string }[] {
+  const t = text ?? '';
+  const out: { amount: number; note: string }[] = [];
+  for (const m of t.matchAll(AMOUNT_RE)) {
+    const amount = spendAmount(m[0].replace(/\s/g, ''));
+    if (amount === null) continue;
+    // Only what already happened: not "should I spend 200k on a keyboard?" or "I'll pay 50k for parking tomorrow".
+    const at = m.index ?? 0;
+    const start = Math.max(t.lastIndexOf('. ', at), t.lastIndexOf('!', at), t.lastIndexOf('?', at)) + 1;
+    const stop = t.slice(at).search(/[.!?](?:\s|$)/);
+    const sentence = t.slice(start, stop < 0 ? t.length : at + stop + 1);
+    if (/\?\s*$/.test(sentence) || /\b(should|would|could|might|will|i'll|i’ll|want|wanna|going to|gonna|plan|planning|budget|tomorrow|next|mau|akan|rencana|besok)\b/i.test(sentence)) continue;
+    const after = t.slice(at + m[0].length);
+    const a = after.match(new RegExp(`^\\s*(?:rupiah|idr|dollars?|bucks|usd|euros?)?\\s*(?:on|for|at|untuk|buat)\\s+(.+?)${NOTE_END.source}`, 'i'));
+    let note = a ? tidyNote(a[1]) : '';
+    if (!note) {
+      const clause = t.slice(0, m.index ?? 0).split(/[,;!?]|\.\s|\b(?:and|dan|then)\b/i).pop() ?? '';
+      const b = clause.match(/\b(?:spent|spend|paid|pay|bought|buy|beli|bayar)\b\s+(.*?)\s*(?:for|:|=)?\s*$/i);
+      note = b ? tidyNote(b[1]) : '';
+    }
+    if (/[a-z]/i.test(note)) out.push({ amount, note });
+  }
+  return out;
+}
+
+/** The spends written in their message that no log_spend call covers yet (same amount; each logged one covers one). */
+export function missingSpends(said: string | undefined, done: { name: string; input: unknown }[]): { amount: number; note: string }[] {
+  const logged = new Map<number, number>();
+  for (const c of done) {
+    const n = c.name === 'log_spend' ? spendAmount((c.input as { amount?: unknown } | null)?.amount) : null;
+    if (n !== null) logged.set(n, (logged.get(n) ?? 0) + 1);
+  }
+  return spendsIn(said).filter((s) => {
+    const left = logged.get(s.amount) ?? 0;
+    if (left) { logged.set(s.amount, left - 1); return false; }
+    return true;
+  });
+}
+
+/**
+ * The last word on several spends (v1.35.9): after a small model has been asked again, any spend still missing from their
+ * message is logged as written, so "75k on an adapter… also 40k on toll fees" never loses the toll. Only when a spend was
+ * already logged from this message (so it's about spending), and never past MAX_ACTS.
+ */
+export function leftoverSpendCalls(said: string | undefined, done: { name: string; input: unknown }[]): { id: string; name: string; input: Record<string, unknown> }[] {
+  if (!done.some((c) => c.name === 'log_spend' && actsNow(c.name, c.input))) return [];
+  const room = MAX_ACTS - done.filter((c) => actsNow(c.name, c.input)).length;
+  return missingSpends(said, done).slice(0, Math.max(0, room)).map((s) => ({ id: '', name: 'log_spend', input: { asked: true, amount: s.amount, note: s.note } }));
 }
 
 /**
@@ -369,11 +449,31 @@ const SPEND_WORDS: [RegExp, string][] = [
   [/\b(lunch|dinner|breakfast|brunch|coffee|kopi|makan|meal|snack|food|drinks?|cafe|restaurant|gofood|grabfood)\b/i, 'food'],
   [/\b(groceries|grocery|supermarket|market|pasar|indomaret|alfamart)\b/i, 'groceries'],
   [/\b(taxi|grab|gojek|gocar|uber|bus|train|krl|mrt|fuel|petrol|gas|bensin|parking|parkir|toll|tol|flight)\b/i, 'transport'],
+  // Gadgets before bills, so a "phone charger" is shopping and not the phone bill (v1.35.9: an adapter came out as food).
+  [/\b(adapters?|cables?|chargers?|usb|type[- ]?c|headphones|earphones|earbuds|electronics|gadgets?|laptop|keyboard|mouse|batteries|battery)\b/i, 'shopping'],
   [/\b(bill|electricity|listrik|internet|wifi|phone|pulsa|rent|insurance)\b/i, 'bills'],
   [/\b(movie|cinema|concert|game|netflix|spotify|bar|party)\b/i, 'fun'],
   [/\b(doctor|dentist|pharmacy|apotek|medicine|gym|clinic)\b/i, 'health'],
   [/\b(clothes|shoes|shopping|tokopedia|shopee|amazon|gift)\b/i, 'shopping'],
 ];
+/**
+ * The category for a spend (v1.35.9): the model's pick, unless it's one of the everyday ones the note has no word for and
+ * the note's words point to another ("USB to Type-C adapter" as Food & drink → Shopping). A pick of their own (a category
+ * they made) always stands.
+ */
+export function spendCategory(picked: string | null, note: string, cats: { id: string; name: string }[]): string {
+  const guessed = guessCategory(note, cats);
+  const known = picked ? SPEND_WORDS.filter(([, id]) => id === picked) : [];
+  const fits = known.some(([re]) => re.test(note));
+  if (picked && (!known.length || fits || !guessed)) return picked;
+  return guessed ?? (cats.some((c) => c.id === 'other') ? 'other' : cats[cats.length - 1].id);
+}
+
+/** True when a message names a day or a date ("yesterday", "on Monday", "kemarin", "12 Dec", "2026-12-12", "3 days ago"). */
+export function namesADay(text: string): boolean {
+  return /\b(yesterday|kemarin|kemaren|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun|senin|selasa|rabu|kamis|jumat|sabtu|minggu|last|ago|lalu|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t|tember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,2}(st|nd|rd|th))\b|\d{4}-\d{2}-\d{2}|\b\d{1,2}[/-]\d{1,2}\b/i.test(text);
+}
+
 export function guessCategory(note: string, cats: { id: string; name: string }[]): string | null {
   const hit = SPEND_WORDS.find(([re]) => re.test(note));
   return hit && cats.some((c) => c.id === hit[1]) ? hit[1] : null;
@@ -459,8 +559,11 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const cats = data.categories?.length ? data.categories : moneyOrDefault(null).categories;
       const note = clean(i.note, 120) ?? '';
       const cat = clean(i.category, 60);
-      const categoryId = (cat ? matchCategory(cat, cats)?.id : null) ?? guessCategory(note, cats) ?? (cats.some((c) => c.id === 'other') ? 'other' : cats[cats.length - 1].id);
-      const date = data.today ? spendDate(clean(i.date, 30) ? i.date : dayWordIn(data.said), data.today) : cleanDate(i.date);
+      const categoryId = spendCategory(cat ? matchCategory(cat, cats)?.id ?? null : null, note, cats);
+      // A small model may fill in a past date nobody said (v1.35.9: "Yesterday" on a spend logged at 23:55). In a chat, a
+      // date counts only when their message names a day; otherwise the spend is today's.
+      const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
+      const date = data.today ? spendDate(given ?? dayWordIn(data.said), data.today) : cleanDate(i.date);
       if (!date) return null;
       return { kind: 'log_spend', amount, note, categoryId, date };
     }

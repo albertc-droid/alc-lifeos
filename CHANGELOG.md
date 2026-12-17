@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.9 (2026-12-17)
+- **Every spend in one message gets logged, also when your local model answers.** “Spent 75k on an adapter. I also spent 40k on toll fees” logged only the adapter, and Buddy said they were all logged. Now Buddy tells the AI exactly which amounts from your message are still missing, and if it still skips one, Buddy logs it himself, as you wrote it (only spends you said happened, never a question or a plan).
+- **A spend is for today unless you name a day.** A spend logged late at night showed “Yesterday” because the AI guessed a date; now a date counts only when your message names one (“yesterday”, “on Monday”, “kemarin”).
+- **Better categories.** An adapter, cable or charger goes under Shopping instead of Food & drink, and Buddy's pick is corrected when the words clearly say otherwise.
+
 ## 1.35.7 (2026-12-17)
 - **Buddy logs every spend when you say several at once.** “Spent 30k on coffee, 46k on lunch and 30k on dinner” only logged the coffee, because the free AI (and the local model) can do one thing per reply. Now, after Buddy does something you asked for, he checks your message again and does what's left, one at a time, until it's all done, each with its own card and Undo. He only logs amounts you actually said, as many times as you said them, so nothing gets logged twice. Claude already did everything at once, so nothing changes there.
 - **A spend card says which day it was for**, like “Yesterday” or “Saturday”, instead of “5d overdue”.
