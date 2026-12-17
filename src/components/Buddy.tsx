@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
-import { dueLabel, fmtDay } from '@/lib/dates';
+import { dueLabel, fmtDay, pastDayLabel } from '@/lib/dates';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
@@ -145,7 +145,7 @@ function useLook(a: BuddyAction): Look {
       const m = moneyOrDefault(money);
       const cat = m.categories.find((c) => c.id === a.categoryId)?.name;
       return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
-        details: [cat, a.date !== d ? when(a.date) : null].filter(Boolean) as string[] };
+        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null].filter(Boolean) as string[] };
     }
     case 'start_focus': {
       const task = a.taskId ? tasks[a.taskId]?.title : undefined;

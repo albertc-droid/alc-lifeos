@@ -57,6 +57,18 @@ export function dueLabel(due: string, today: string): { text: string; late: bool
   return { text: fmtDay(due), late: false };
 }
 
+/**
+ * A past day as people say it, for something that already happened (a spend): "Yesterday", "Friday" within the week, then
+ * "Fri 12 Dec". Never "overdue" (v1.35.7: a spend card said "5d overdue").
+ */
+export function pastDayLabel(day: string, today: string): string {
+  const diff = daysBetween(today, day);
+  if (diff === 0) return 'Today';
+  if (diff === -1) return 'Yesterday';
+  if (diff < 0 && diff > -7) return ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][toDate(day).getDay()];
+  return fmtDay(day);
+}
+
 export function greeting(d: Date = new Date()): string {
   const h = d.getHours();
   if (h < 5) return 'Still up';
