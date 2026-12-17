@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.3 (2026-12-17)
+- **Search no longer judders as it opens.** The cause was the keyboard: when it arrived, the search card changed size, and the phone briefly jumped the card back to where its animation started before carrying on. That jolt landed at a different moment each time, which is why it felt uneven. The moving part is now a full-screen layer that never changes size, so the bounce plays through cleanly every time.
+- **The page behind dims more gently.** It eases in rather than snapping dark in the first frame.
+- **Pull down to search opens when you let go.** Pull past the point where the magnifier fills in (you feel a tick), then lift your finger. Opening while your finger was still on the screen made the keyboard pop up in one step and the page keep moving behind. Push back up before letting go to cancel.
+
 ## 1.35.2 (2026-12-17)
 - **Search opens like iPhone Spotlight.** The search card now drops in on a soft spring with a small bounce, the same way every time, and the keyboard follows a moment after it instead of racing it.
 - **No more white keyboard flash.** In dark mode the keyboard now opens dark straight away.

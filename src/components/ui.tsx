@@ -39,8 +39,10 @@ export const openSearch = () => router.push('/search');
 
 /**
  * iPhone: pulling a tab page down past the top opens search, like the home screen's Spotlight (v1.33.1: lighter).
- * It opens as soon as the pull passes PULL_FOR_SEARCH, while the finger is still down, or on letting go of a shorter
- * pull that was still moving down. Only a pull that starts at the very top counts, so scrolling back up never opens it.
+ * Passing PULL_FOR_SEARCH gives a tick, and search opens when the finger lets go (v1.35.3; it used to open while the
+ * finger was still down, and then the keyboard popped up in one frame instead of sliding, and the page went on moving
+ * under it). A shorter pull that was still moving down when let go opens it too. Only a pull that starts at the very
+ * top counts, so scrolling back up never opens it.
  */
 const PULL_FOR_SEARCH = 44;
 const PULL_ON_RELEASE = 26;
@@ -48,8 +50,8 @@ const PULL_ON_RELEASE = 26;
 /** The pull-to-search gesture for an iPhone ScrollView, and the little magnifier that grows in as you pull. */
 function usePullToSearch(on: boolean) {
   const y = useRef(new Animated.Value(0)).current;
-  const g = useRef({ fromTop: false, dragging: false, fired: false });
-  const fire = () => { if (g.current.fired) return; g.current.fired = true; tick(); openSearch(); };
+  const g = useRef({ fromTop: false, dragging: false, fired: false, armed: false });
+  const fire = () => { if (g.current.fired) return; g.current.fired = true; openSearch(); };
   if (!on) return { y, props: {} };
   return {
     y,
@@ -59,18 +61,23 @@ function usePullToSearch(on: boolean) {
         useNativeDriver: true,
         listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
           const now = e.nativeEvent.contentOffset.y;
-          if (g.current.dragging && g.current.fromTop && now < -PULL_FOR_SEARCH) fire();
+          const p = g.current;
+          if (p.dragging && p.fromTop && !p.armed && now < -PULL_FOR_SEARCH) { p.armed = true; tick(); }
         },
       }),
       onScrollBeginDrag: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-        g.current = { fromTop: e.nativeEvent.contentOffset.y <= 2, dragging: true, fired: false };
+        g.current = { fromTop: e.nativeEvent.contentOffset.y <= 2, dragging: true, fired: false, armed: false };
       },
       onScrollEndDrag: (e: { nativeEvent: { contentOffset: { y: number }; velocity?: { y: number } } }) => {
-        const { fromTop } = g.current;
+        const { fromTop, armed } = g.current;
         g.current.dragging = false;
         // iOS reports a pull still moving down as a negative velocity.
         const pulling = (e.nativeEvent.velocity?.y ?? 0) < 0;
-        if (fromTop && e.nativeEvent.contentOffset.y < -PULL_ON_RELEASE && pulling) fire();
+        // Pushed back up near the top before letting go: changed their mind, so nothing opens.
+        if (fromTop && e.nativeEvent.contentOffset.y < -PULL_ON_RELEASE && (armed || pulling)) {
+          if (!armed) tick();
+          fire();
+        }
       },
     },
   };
