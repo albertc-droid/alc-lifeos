@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, Animated, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
+  AccessibilityInfo, Animated, Easing, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
   type StyleProp, type TextInputInstance, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,6 +32,14 @@ function keyboardRoom(end: { screenY: number; height: number }, screen: number):
 
 /** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
 let lastKeyboard = 0;
+/** Whether the phone asks for less motion, read once and kept, so search can start moving the moment it opens instead
+ *  of waiting for the answer (v1.35.1: waiting let the keyboard rise first and the card then snap in). */
+let reduceMotion: boolean | null = null;
+const readReduceMotion = () => AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduceMotion = v; return v; }).catch(() => false);
+if (native) {
+  readReduceMotion();
+  AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { reduceMotion = v; });
+}
 
 /** Everything search looks through, from the store (each table only changes when something in it does). */
 function useSearchData(): SearchData {
@@ -72,9 +80,12 @@ export default function Search() {
   const [open, setOpen] = useState<Set<HitKind>>(new Set());
   const keys = hasMouse();
   const input = useRef<TextInputInstance>(null);
+  // Two layers move on their own clocks (v1.35.1): the dimmed page (veil) and the search card (show).
+  const veil = useRef(new Animated.Value(0)).current;
   const show = useRef(new Animated.Value(0)).current;
   const leaving = useRef(false);
-  const [still, setStill] = useState(false);
+  const keyboardUp = useRef(false);
+  const keyboardGone = useRef<(() => void) | null>(null);
   // Phones: room left for the keyboard (v1.34.1). Search knows the keyboard's height before it shows (from the last
   // time, or a guess), so the card doesn't open tall and then shrink when the keyboard arrives, or grow while closing.
   const [kb, setKb] = useState(() => (native ? lastKeyboard || Math.round(height * 0.45) : 0));
@@ -93,12 +104,15 @@ export default function Search() {
       });
     };
     const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
+      keyboardUp.current = true;
       const h = keyboardRoom(e.endCoordinates, screenRef.current);
       lastKeyboard = h;
       move(h, e.duration);
     });
     const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (e) => move(0, e?.duration));
-    return () => { shown.remove(); hidden.remove(); };
+    // Closing waits until the keyboard has really gone, so Today never shows with a keyboard still sliding over it.
+    const gone = Keyboard.addListener('keyboardDidHide', () => { keyboardUp.current = false; keyboardGone.current?.(); });
+    return () => { shown.remove(); hidden.remove(); gone.remove(); };
   }, []);
 
   const result = useMemo(() => searchAll(query, data), [query, data]);
@@ -113,23 +127,39 @@ export default function Search() {
   // A new search starts at the top again, with every group folded.
   useEffect(() => { setSel(0); setOpen(new Set()); }, [query]);
 
+  // Opening (v1.35.1): starts at once, without waiting for the reduce-motion answer. The dimmed page comes in over
+  // 180 ms; the card turns solid in about the first 100 ms and keeps settling (a small drop and grow) for 320 ms, so it
+  // is there before the keyboard finishes rising (about 250 ms) instead of popping in after it.
   useEffect(() => {
-    let live = true;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (!live) return;
-      setStill(v);
-      if (v) show.setValue(1);
-      else Animated.spring(show, { toValue: 1, useNativeDriver: native, speed: 22, bounciness: 4 }).start();
-    }).catch(() => show.setValue(1));
-    return () => { live = false; };
-  }, [show]);
+    const go = (still: boolean) => {
+      if (still) { veil.setValue(1); show.setValue(1); return; }
+      Animated.parallel([
+        Animated.timing(veil, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+        Animated.timing(show, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+      ]).start();
+    };
+    if (!native || reduceMotion !== null) go(!!reduceMotion);
+    else readReduceMotion().then(go);
+  }, [veil, show]);
 
+  // Closing (v1.35.1): the card fades first (150 ms), the dimmed page lifts over 280 ms, about as long as the keyboard
+  // takes to slide away, and search only goes once both are done and the keyboard is down (at most 450 ms).
   const close = () => {
     if (leaving.current) return;
     leaving.current = true;
     Keyboard.dismiss();
-    if (still) { closeSheet(); return; }
-    Animated.timing(show, { toValue: 0, duration: 160, useNativeDriver: native }).start(() => closeSheet());
+    if (reduceMotion) { closeSheet(); return; }
+    let parts = keyboardUp.current && native ? 2 : 1;
+    let done = false;
+    const finish = () => { if (done || --parts > 0) return; done = true; keyboardGone.current = null; closeSheet(); };
+    if (parts === 2) {
+      keyboardGone.current = finish;
+      setTimeout(() => { if (!done) { parts = 1; finish(); } }, 450);
+    }
+    Animated.parallel([
+      Animated.timing(show, { toValue: 0, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+      Animated.timing(veil, { toValue: 0, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+    ]).start(finish);
   };
 
   const openHit = (h: Hit | undefined) => {
@@ -172,10 +202,9 @@ export default function Search() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The dimmed page comes in first and the card a moment later (and the other way round when closing), so the
-  // card is never see-through over the page (v1.34.1).
+  // The card turns solid while the dimmed page comes in (v1.35.1; it used to wait and then snap in), then settles.
   const card = {
-    opacity: show.interpolate({ inputRange: [0, 0.25, 0.7], outputRange: [0, 0, 1], extrapolate: 'clamp' }),
+    opacity: show.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
     transform: [
       { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
       { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
@@ -193,7 +222,7 @@ export default function Search() {
   return (
     <View style={{ flex: 1 }}>
       <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-        opacity: show.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }) }}>
+        opacity: veil }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>

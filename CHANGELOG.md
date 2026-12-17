@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.1 (2026-12-17)
+- **Search feels smoother on phones.** The search card now fades in together with the dimmed page, as soon as you open it, instead of waiting for the keyboard and then appearing all at once.
+- **Closing is smoother too.** Search now waits for the keyboard to finish sliding away before Today comes back, so you no longer see Today with a keyboard still over it for a moment.
+
 ## 1.35.0 (2026-12-16)
 - **Talk to Buddy straight from the iPhone home screen.** The Quick capture widget is now a talk button: the small size is one big orange mic ("Talk to Buddy"), and the medium size has a big **Talk** tile next to Task, Note, Money and Journal. Tap it, say "spent 85k on lunch", and Buddy logs it. The new look shows on the iPhone after installing this version once; nothing changes on Android.
 - **Works from a Shortcut too.** A Shortcut that opens `lifeos://buddy?voice=1` puts the same talk button on the Action button, in Control Center or on the Lock Screen, with no reinstall.
