@@ -169,6 +169,20 @@ export interface Person extends Base {
   createdAt: number;
 }
 
+/**
+ * Something done every so often, not daily (Drift, v1.36.0): a haircut, an oil change, the AC filter, a vet visit. Shows how
+ * many days since it was last done; with a usual gap it can be due soon or overdue, without a streak to break.
+ */
+export interface Drift extends Base {
+  name: string;
+  /** The usual gap in days (42 = every 6 weeks); null = just count the days */
+  everyDays?: number | null;
+  /** Days it was done, YYYY-MM-DD, newest first (at most DRIFT_LOG_MAX) */
+  log: string[];
+  areaId?: ID | null;
+  createdAt: number;
+}
+
 /** A spending category with an optional monthly budget (Money, v1.17.0). */
 export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
 /** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
@@ -399,7 +413,8 @@ export interface Entities {
   notes: Note;
   reads: Read;
   prefs: Prefs;
+  drift: Drift;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift'];

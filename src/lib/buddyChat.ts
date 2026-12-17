@@ -10,6 +10,7 @@ import { getMoney } from './moneyActions';
 import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
+import { addToLog } from './drift';
 import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
 import { usePhoneCache } from './phoneEvents';
@@ -33,6 +34,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
         events: (usePhoneCache.getState().byDate[today()] ?? []).filter((e) => e.mins > 0),
       },
       brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
+      drift: Object.values(s.drift ?? {}),
     },
     { now: new Date(), day, today: today(), includeEntries, lean },
   );
@@ -132,7 +134,7 @@ async function runBuddy(day: string): Promise<void> {
     reply.calls = calls;
     reply.text = words;
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, today: today(), said: last };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), today: today(), said: last };
     const actions: ActionItem[] = [];
     let missed = 0;
     let acted = 0;
@@ -153,7 +155,7 @@ async function runBuddy(day: string): Promise<void> {
       actions.push(item);
     }
     // Ids are for tool calls only; take any that slipped into the text back out.
-    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {})]);
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({
@@ -335,6 +337,16 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });
       if (r) useStore.getState().patch('reads', r.id, { by: a.by, kind: a.readKind });
       return r ? { remove: [{ coll: 'reads', id: r.id }] } : undefined;
+    }
+    case 'log_done': {
+      const d = a.driftId ? s.drift?.[a.driftId] : undefined;
+      if (d && !d.deleted) {
+        s.patch('drift', d.id, { log: addToLog(d.log, a.date), ...(a.everyDays ? { everyDays: a.everyDays } : {}) });
+        return { patch: [{ coll: 'drift', id: d.id, changes: { log: d.log ?? [], everyDays: d.everyDays ?? null } }] };
+      }
+      const id = uid();
+      s.upsert('drift', { id, name: a.name, everyDays: a.everyDays, log: [a.date], areaId: null, createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'drift', id }] };
     }
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });

@@ -5,6 +5,7 @@ import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, t
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
 import { dueLabel, fmtDay, pastDayLabel } from '@/lib/dates';
+import { gapLabel, lastDone } from '@/lib/drift';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
@@ -107,6 +108,7 @@ function useLook(a: BuddyAction): Look {
   const goals = useStore((s) => s.goals);
   const notes = useStore((s) => s.notes);
   const money = useStore((s) => s.money?.[MONEY_ID]);
+  const drift = useStore((s) => s.drift);
   const area = (id: string | null) => (id ? areas[id]?.name : undefined);
   const d = today();
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
@@ -151,6 +153,12 @@ function useLook(a: BuddyAction): Look {
       const task = a.taskId ? tasks[a.taskId]?.title : undefined;
       return { icon: 'timer-outline', label: 'Focus timer', doneLabel: 'Focus started', yes: 'Start', title: a.title ?? task ?? 'Focus', editable: false,
         details: [`${a.mins} min`, task && task !== a.title ? `↳ ${task}` : null].filter(Boolean) as string[] };
+    }
+    case 'log_done': {
+      const known = a.driftId ? drift?.[a.driftId] : undefined;
+      return { icon: 'hourglass-outline', label: known ? 'Drift · done again' : 'Drift · new', doneLabel: known ? 'Counter reset' : 'Now tracking it', yes: known ? 'Mark done' : 'Track it',
+        title: a.name, editable: false,
+        details: [pastDayLabel(a.date, d), a.everyDays ? gapLabel(a.everyDays) : null, known && lastDone(known) && lastDone(known)! < a.date ? `Before: ${fmtDay(lastDone(known)!)}` : null].filter(Boolean) as string[] };
     }
     case 'add_reading':
       return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,

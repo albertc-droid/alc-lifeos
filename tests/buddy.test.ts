@@ -204,3 +204,22 @@ test('buddy: which Claude answers, and which local addresses a phone can open', 
   assert.equal(needsHttps('http://my-pc.tail1234.ts.net/v1'), true);
   assert.equal(needsHttps('https://my-pc.tail1234.ts.net/v1'), false);
 });
+
+test('buddy actions: add_goal_or_habit routes to a goal or a habit (one tool since v1.36.0, to stay within 12)', () => {
+  assert.deepEqual(parseAction('add_goal_or_habit', { type: 'habit', title: 'Stretch', area: 'Health' }, ad), { kind: 'add_habit', name: 'Stretch', areaId: 'area-health' });
+  assert.deepEqual(parseAction('add_goal_or_habit', { type: 'goal', title: 'Save 1k' }, ad),
+    { kind: 'add_goal', title: 'Save 1k', why: null, areaId: null, target: null, steps: [] });
+  assert.equal(parseAction('add_goal_or_habit', { type: 'habit' }, ad), null);
+});
+
+test('buddy actions: log_done matches a drift item, dates it and starts a new one', () => {
+  const drift = [{ id: 'hc', name: 'Haircut', everyDays: 42, log: ['2026-11-01'], createdAt: 0, updatedAt: 0 }];
+  const d = { ...ad, drift, today: '2026-12-17', said: '' };
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'got a haircut' }, d), { kind: 'log_done', driftId: 'hc', name: 'Haircut', date: '2026-12-17', everyDays: null });
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'd:hc', date: 'yesterday' }, d), { kind: 'log_done', driftId: 'hc', name: 'Haircut', date: '2026-12-16', everyDays: null });
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'AC filter', every_days: 90 }, { ...d, said: 'changed the AC filter on Monday' }),
+    { kind: 'log_done', driftId: null, name: 'AC filter', date: '2026-12-14', everyDays: 90 });
+  assert.equal(parseAction('log_done', { asked: true, item: '' }, d), null);
+  assert.equal(parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d)?.kind, 'log_done');
+  assert.equal((parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d) as { everyDays: number | null }).everyDays, null);
+});
