@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.35.5 (2026-12-17)
+- **Search moves at the iPhone's full speed.** Your iPhone's screen redraws 120 times a second, but the search card's bounce was only moving 60 times a second, so it looked choppier than the keyboard rising beside it. Search now uses the animation engine that asks the iPhone for 120 frames a second (it was already built into the app), so the card and the dimmed page move as smoothly as the keyboard. It arrives over the air: no reinstall needed for this one.
+
 ## 1.35.4 (2026-12-17)
 - **Search no longer stalls partway through opening on iPhone.** Getting the keyboard ready keeps the phone busy for a few frames, and the card's bounce runs on the same part of the phone, so asking for the keyboard just after the card started moving froze the card for a moment and then jumped it on. Now search asks for the keyboard first and starts the card the moment the keyboard is on its way (a frame or two later), so the card and the keyboard rise together and nothing interrupts the bounce. The card is also sized for the keyboard before it starts moving.
 

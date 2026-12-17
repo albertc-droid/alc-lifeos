@@ -2,10 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, Animated, Easing, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
+  AccessibilityInfo, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
   type StyleProp, type TextInputInstance, type ViewStyle,
 } from 'react-native';
+import Animated, {
+  cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming, interpolate, Extrapolation,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useShallow } from 'zustand/react/shallow';
 import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
@@ -32,7 +36,14 @@ function keyboardRoom(end: { screenY: number; height: number }, screen: number):
 
 /** The card's spring when search opens (v1.35.2): damping a little under critical, so it overshoots its place by
  *  about 6 % and settles in roughly 350 ms, like iOS Spotlight's small bounce. */
-const OPEN_SPRING = { stiffness: 300, damping: 22, mass: 1 } as const;
+const OPEN_SPRING = { stiffness: 300, damping: 22, mass: 1, reduceMotion: ReduceMotion.Never } as const;
+/** (v1.35.5) Search moves on Reanimated, which steps its animations on a display link asking for 120 frames a second
+ *  (react-native-worklets' AnimationFrameQueue / READisplayLink: preferredFramesPerSecond = 120, a frame rate range of
+ *  60 to 120 on ProMotion screens). React Native's own Animated (native driver) steps on a display link that asks for
+ *  no frame rate, which iOS treats as 60, so on the user's 120 Hz iPhone the bounce moved half as often as the screen
+ *  redraws and the keyboard beside it: "as if the frame rate dropped". Search already turns reduced motion off its
+ *  own way (still below), so Reanimated's own reduced-motion jump is switched off here. */
+const NO_REDUCE = ReduceMotion.Never;
 /** Android: how long after the card starts the keyboard is asked for (v1.35.2), so the card leads and the keyboard follows. */
 const KEYBOARD_DELAY = 90;
 /** iPhone (v1.35.4): the box asks for the keyboard first and the card starts the moment the keyboard says it's coming,
@@ -92,8 +103,8 @@ export default function Search() {
   const keys = hasMouse();
   const input = useRef<TextInputInstance>(null);
   // Two layers move on their own clocks (v1.35.1): the dimmed page (veil) and the search card (show).
-  const veil = useRef(new Animated.Value(0)).current;
-  const show = useRef(new Animated.Value(0)).current;
+  const veil = useSharedValue(0);
+  const show = useSharedValue(0);
   const leaving = useRef(false);
   const keyboardUp = useRef(false);
   const keyboardGone = useRef<(() => void) | null>(null);
@@ -164,17 +175,15 @@ export default function Search() {
       if (wait) clearTimeout(wait);
       if (started.current || leaving.current) return;
       started.current = true;
-      Animated.parallel([
-        // Eases in and out (v1.35.3), so the dimming starts softly instead of jumping a third of the way in one frame.
-        Animated.timing(veil, { toValue: 1, duration: 180, easing: Easing.bezier(0.3, 0, 0.2, 1), useNativeDriver: native }),
-        Animated.spring(show, { toValue: 1, ...OPEN_SPRING, useNativeDriver: native }),
-      ]).start();
+      // Eases in and out (v1.35.3), so the dimming starts softly instead of jumping a third of the way in one frame.
+      veil.value = withTiming(1, { duration: 180, easing: Easing.bezier(0.3, 0, 0.2, 1), reduceMotion: NO_REDUCE });
+      show.value = withSpring(1, OPEN_SPRING);
     };
     startOpen.current = run;
     const go = (still: boolean) => {
       if (still) {
         started.current = true;
-        veil.setValue(1); show.setValue(1);
+        veil.value = 1; show.value = 1;
         if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, 0);
         return;
       }
@@ -205,11 +214,13 @@ export default function Search() {
       keyboardGone.current = finish;
       setTimeout(() => { if (!done) { parts = 1; finish(); } }, 450);
     }
-    show.stopAnimation();
-    Animated.parallel([
-      Animated.timing(show, { toValue: 0, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
-      Animated.timing(veil, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
-    ]).start(finish);
+    cancelAnimation(show);
+    cancelAnimation(veil);
+    // The veil takes longer (240 ms), so search goes when it's done; the card's 170 ms finish inside it.
+    show.value = withTiming(0, { duration: 170, easing: Easing.out(Easing.cubic), reduceMotion: NO_REDUCE });
+    veil.value = withTiming(0, { duration: 240, easing: Easing.inOut(Easing.quad), reduceMotion: NO_REDUCE }, () => {
+      scheduleOnRN(finish);
+    });
   };
 
   const openHit = (h: Hit | undefined) => {
@@ -261,13 +272,14 @@ export default function Search() {
   // to where they started for a frame (RCTViewComponentView re-applies the props React last sent, and React only
   // knows the starting values). The card's height changes as the keyboard arrives, mid-bounce, so the card flicked
   // back to its start and then on again: the judder, and different each time with the keyboard's timing.
-  const card = {
-    opacity: show.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
+  const card = useAnimatedStyle(() => ({
+    opacity: interpolate(show.value, [0, 0.6], [0, 1], Extrapolation.CLAMP),
     transform: [
-      { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
-      { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
+      { translateY: interpolate(show.value, [0, 1], [-24, 0]) },
+      { scale: interpolate(show.value, [0, 1], [0.92, 1]) },
     ],
-  };
+  }));
+  const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
 
   const empty = !query.trim();
   let i = 0; // the row's place in the arrow-key order
@@ -279,8 +291,7 @@ export default function Search() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-        opacity: veil }}>
+      <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, veilStyle]}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close search" onPress={close}
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>
