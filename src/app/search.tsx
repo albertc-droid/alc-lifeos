@@ -30,6 +30,11 @@ function keyboardRoom(end: { screenY: number; height: number }, screen: number):
   return Math.round(Math.max(0, Math.min(h, screen * 0.6)));
 }
 
+/** The card's spring when search opens (v1.35.2): damping a little under critical, so it overshoots its place by
+ *  about 6 % and settles in roughly 350 ms, like iOS Spotlight's small bounce. */
+const OPEN_SPRING = { stiffness: 300, damping: 22, mass: 1 } as const;
+/** How long after the card starts the keyboard is asked for (v1.35.2), so the card leads and the keyboard follows. */
+const KEYBOARD_DELAY = 90;
 /** The phone keyboard's height the last time search saw it, so the card opens at its final size (v1.34.1). */
 let lastKeyboard = 0;
 /** Whether the phone asks for less motion, read once and kept, so search can start moving the moment it opens instead
@@ -127,23 +132,27 @@ export default function Search() {
   // A new search starts at the top again, with every group folded.
   useEffect(() => { setSel(0); setOpen(new Set()); }, [query]);
 
-  // Opening (v1.35.1): starts at once, without waiting for the reduce-motion answer. The dimmed page comes in over
-  // 180 ms; the card turns solid in about the first 100 ms and keeps settling (a small drop and grow) for 320 ms, so it
-  // is there before the keyboard finishes rising (about 250 ms) instead of popping in after it.
+  // Opening (v1.35.2), like iOS Spotlight: the dimmed page comes in fast (140 ms) so the page behind settling back
+  // from a pull-down doesn't show, and the card drops in on a soft spring that overshoots a touch and settles (about
+  // 350 ms), the same every time. The keyboard is asked for a moment later (KEYBOARD_DELAY), so the card always leads
+  // and the keyboard follows, instead of the two racing each other differently on each open.
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const go = (still: boolean) => {
+      if (native) timer = setTimeout(() => { if (!leaving.current) input.current?.focus(); }, still ? 0 : KEYBOARD_DELAY);
       if (still) { veil.setValue(1); show.setValue(1); return; }
       Animated.parallel([
-        Animated.timing(veil, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
-        Animated.timing(show, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+        Animated.timing(veil, { toValue: 1, duration: 140, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+        Animated.spring(show, { toValue: 1, ...OPEN_SPRING, useNativeDriver: native }),
       ]).start();
     };
     if (!native || reduceMotion !== null) go(!!reduceMotion);
     else readReduceMotion().then(go);
+    return () => { if (timer) clearTimeout(timer); };
   }, [veil, show]);
 
-  // Closing (v1.35.1): the card fades first (150 ms), the dimmed page lifts over 280 ms, about as long as the keyboard
-  // takes to slide away, and search only goes once both are done and the keyboard is down (at most 450 ms).
+  // Closing (v1.35.2), like iOS Spotlight: the card lifts and shrinks back up as it fades (170 ms) while the dimmed
+  // page lifts with the keyboard (240 ms). Search only goes once both are done and the keyboard is down (at most 450 ms).
   const close = () => {
     if (leaving.current) return;
     leaving.current = true;
@@ -156,9 +165,10 @@ export default function Search() {
       keyboardGone.current = finish;
       setTimeout(() => { if (!done) { parts = 1; finish(); } }, 450);
     }
+    show.stopAnimation();
     Animated.parallel([
-      Animated.timing(show, { toValue: 0, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-      Animated.timing(veil, { toValue: 0, duration: 280, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
+      Animated.timing(show, { toValue: 0, duration: 170, easing: Easing.out(Easing.cubic), useNativeDriver: native }),
+      Animated.timing(veil, { toValue: 0, duration: 240, easing: Easing.inOut(Easing.quad), useNativeDriver: native }),
     ]).start(finish);
   };
 
@@ -202,12 +212,14 @@ export default function Search() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The card turns solid while the dimmed page comes in (v1.35.1; it used to wait and then snap in), then settles.
+  // The card turns solid in the first part of the spring (v1.35.2), dropping 24 points and growing from 92 %. The
+  // spring carries it a hair past its place and back, which is the small bounce iOS Spotlight has; closing runs the
+  // same path backwards, so it lifts away.
   const card = {
-    opacity: show.interpolate({ inputRange: [0, 0.6], outputRange: [0, 1], extrapolate: 'clamp' }),
+    opacity: show.interpolate({ inputRange: [0, 0.45], outputRange: [0, 1], extrapolate: 'clamp' }),
     transform: [
-      { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-10, 0] }) },
-      { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
+      { translateY: show.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
+      { scale: show.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
     ],
   };
 
@@ -241,7 +253,8 @@ export default function Search() {
                   <Ionicons name="search" size={wide ? 22 : 20} color={t.mute} />
                   <TextInput
                     ref={input}
-                    autoFocus
+                    autoFocus={!native}
+                    keyboardAppearance={t.dark ? 'dark' : 'light'}
                     value={q}
                     onChangeText={setQ}
                     placeholder="Search Buddy"
