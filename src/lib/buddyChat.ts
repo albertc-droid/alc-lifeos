@@ -130,8 +130,9 @@ async function runBuddy(day: string): Promise<void> {
       calls = [...calls, ...round];
     }
     // Still a spend from their message missing after that (v1.35.9: the local model said "those are all logged!" with the
-    // toll fees left out)? Log it as they wrote it. Not for Claude, which makes all its calls at once.
-    if (reply.via !== 'claude') calls = [...calls, ...freshCalls(leftoverSpendCalls(last, calls), seen)];
+    // toll fees left out)? Log it as they wrote it. Every brain, Claude included (user's rule, 2026-12-17: a fix for one
+    // route goes to all); it costs no call. Claude isn't asked again above because it makes all its calls at once.
+    calls = [...calls, ...freshCalls(leftoverSpendCalls(last, calls), seen)];
     reply.calls = calls;
     reply.text = words;
     const s = useStore.getState();

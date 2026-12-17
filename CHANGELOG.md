@@ -5,7 +5,7 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
 ## 1.35.9 (2026-12-17)
-- **Every spend in one message gets logged, also when your local model answers.** “Spent 75k on an adapter. I also spent 40k on toll fees” logged only the adapter, and Buddy said they were all logged. Now Buddy tells the AI exactly which amounts from your message are still missing, and if it still skips one, Buddy logs it himself, as you wrote it (only spends you said happened, never a question or a plan).
+- **Every spend in one message gets logged, whichever AI answers** (your local model, the free ones or Claude). “Spent 75k on an adapter. I also spent 40k on toll fees” logged only the adapter, and Buddy said they were all logged. Now Buddy tells the AI exactly which amounts from your message are still missing, and if it still skips one, Buddy logs it himself, as you wrote it (only spends you said happened, never a question or a plan).
 - **A spend is for today unless you name a day.** A spend logged late at night showed “Yesterday” because the AI guessed a date; now a date counts only when your message names one (“yesterday”, “on Monday”, “kemarin”).
 - **Better categories.** An adapter, cable or charger goes under Shopping instead of Food & drink, and Buddy's pick is corrected when the words clearly say otherwise.
 
