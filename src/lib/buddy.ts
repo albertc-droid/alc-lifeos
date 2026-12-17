@@ -285,6 +285,85 @@ export const MAX_ACTS = 6;
 export const actsNow = (name: string, input: unknown) =>
   ACTS_NOW.includes(name) && (input as { asked?: unknown } | null)?.asked === true;
 
+// ---------- one thing per turn (v1.35.7) ----------
+// Small models (gpt-oss on Groq or LM Studio) make one tool call per reply even when a message asks for three ("30k on
+// coffee, 46k on lunch and 30k on dinner"), so only the first got logged. After a reply that did something they asked for,
+// Buddy is asked again with what's done so far, and picks up the rest, one round at a time. Claude makes all its calls at
+// once, so it isn't asked again (each round would cost money and time).
+
+/** At most this many extra rounds per message (one call each from a small model, so up to MAX_ACTS things in total). */
+export const MAX_FOLLOW_UPS = MAX_ACTS - 1;
+
+/** The user-side note that asks for the rest. Plain text, so every brain and the free services' function take it. */
+export const FOLLOW_UP_NOTE = '[Note from the app, not from them: the calls above are done. Read their last message again. If it asked for more than that (another spend, task, note…), make one call for each thing still missing now, with asked set to true, and repeat none of the ones done above. If nothing is missing, call no tool and just reply in a few words.]';
+
+/** Two calls for the same thing: same tool, same input (case, spacing and "30k" vs "30000" aside), `asked` left out. */
+export function callKey(name: string, input: unknown): string {
+  const i = (input && typeof input === 'object' ? { ...(input as Record<string, unknown>) } : {}) as Record<string, unknown>;
+  delete i.asked;
+  if (name === 'log_spend') i.amount = spendAmount(i.amount) ?? i.amount;
+  const norm = Object.keys(i).sort().map((k) => `${k}=${String(i[k] ?? '').replace(/\s+/g, ' ').trim().toLowerCase()}`).join('|');
+  return `${name}:${norm}`;
+}
+
+/**
+ * The calls in a new round that weren't made in an earlier one (a model asked again may repeat what's done). Within one
+ * round repeats stay: "two coffees, 30k each" is two calls on purpose.
+ */
+export function freshCalls<C extends { name: string; input: unknown }>(calls: C[], seen: Set<string>): C[] {
+  const out = calls.filter((c) => !seen.has(callKey(c.name, c.input)));
+  for (const c of out) seen.add(callKey(c.name, c.input));
+  return out;
+}
+
+const spendAmount = (v: unknown): number | null =>
+  typeof v === 'number' ? (isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null) : typeof v === 'string' ? parseAmount(v.replace(/[.,]$/, '')) : null;
+
+/** Every amount written in a message ("30k", "46,000", "Rp85.000", "1.2 jt"), in order, repeats kept. */
+export function amountsIn(text: string | undefined): number[] {
+  const out: number[] = [];
+  for (const m of (text ?? '').matchAll(/(?:rp\.?\s?)?\d[\d.,]*(?:\s?(?:k|rb|jt|m)\b)?/gi)) {
+    const n = spendAmount(m[0].replace(/\s/g, ''));
+    if (n !== null) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * A later round's spends must be in their message, and not more often than it says them: with "30k on coffee, 46k on lunch
+ * and 30k on dinner" there's room for two spends of 30k and one of 46k in all rounds together. This stops a small model
+ * asked again from logging coffee twice, or a spend nobody mentioned. Other calls pass (repeats are caught by freshCalls).
+ */
+export function spendsInMessage<C extends { name: string; input: unknown }>(calls: C[], before: { name: string; input: unknown }[], said: string | undefined): C[] {
+  const left = new Map<number, number>();
+  for (const n of amountsIn(said)) left.set(n, (left.get(n) ?? 0) + 1);
+  for (const c of before) {
+    const n = c.name === 'log_spend' ? spendAmount((c.input as { amount?: unknown } | null)?.amount) : null;
+    if (n !== null && left.get(n)) left.set(n, left.get(n)! - 1);
+  }
+  return calls.filter((c) => {
+    if (c.name !== 'log_spend') return true;
+    const n = spendAmount((c.input as { amount?: unknown } | null)?.amount);
+    if (n === null || !left.get(n)) return false;
+    left.set(n, left.get(n)! - 1);
+    return true;
+  });
+}
+
+/** Ask again for the rest? Only after a round that did something they asked for, from a brain that makes one call at a time. */
+export const wantsFollowUp = (calls: { name: string; input: unknown }[], via: string | undefined, rounds: number): boolean =>
+  via !== 'claude' && rounds < MAX_FOLLOW_UPS && calls.some((c) => actsNow(c.name, c.input));
+
+/** What the assistant did in a round, as the history the next round reads ("[Did log_spend {…}]"). */
+export function roundNote(text: string, calls: { name: string; input: unknown }[]): string {
+  const did = calls.map((c) => {
+    const i = (c.input && typeof c.input === 'object' ? { ...(c.input as Record<string, unknown>) } : {}) as Record<string, unknown>;
+    delete i.asked;
+    return `[Did ${c.name} ${JSON.stringify(i)}]`;
+  });
+  return [text.trim(), ...did].filter(Boolean).join('\n') || '[Did nothing]';
+}
+
 /** A spend category from the note when the model gave none: a few everyday words (English and Indonesian). */
 const SPEND_WORDS: [RegExp, string][] = [
   [/\b(lunch|dinner|breakfast|brunch|coffee|kopi|makan|meal|snack|food|drinks?|cafe|restaurant|gofood|grabfood)\b/i, 'food'],
