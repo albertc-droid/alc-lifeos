@@ -216,10 +216,13 @@ test('buddy actions: log_done matches a drift item, dates it and starts a new on
   const drift = [{ id: 'hc', name: 'Haircut', everyDays: 42, log: ['2026-11-01'], createdAt: 0, updatedAt: 0 }];
   const d = { ...ad, drift, today: '2026-12-17', said: '' };
   assert.deepEqual(parseAction('log_done', { asked: true, item: 'got a haircut' }, d), { kind: 'log_done', driftId: 'hc', name: 'Haircut', date: '2026-12-17', everyDays: null });
-  assert.deepEqual(parseAction('log_done', { asked: true, item: 'd:hc', date: 'yesterday' }, d), { kind: 'log_done', driftId: 'hc', name: 'Haircut', date: '2026-12-16', everyDays: null });
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'd:hc', date: 'yesterday' }, { ...d, said: 'had it cut yesterday' }), { kind: 'log_done', driftId: 'hc', name: 'Haircut', date: '2026-12-16', everyDays: null });
   assert.deepEqual(parseAction('log_done', { asked: true, item: 'AC filter', every_days: 90 }, { ...d, said: 'changed the AC filter on Monday' }),
     { kind: 'log_done', driftId: null, name: 'AC filter', date: '2026-12-14', everyDays: 90 });
   assert.equal(parseAction('log_done', { asked: true, item: '' }, d), null);
+  // a date nobody said is dropped in a chat (same as spends, v1.35.9)
+  assert.equal((parseAction('log_done', { asked: true, item: 'Haircut', date: '2026-12-16' }, { ...d, said: 'got a haircut' }) as { date: string }).date, '2026-12-17');
+  assert.equal((parseAction('log_done', { asked: true, item: 'Haircut', date: '2026-12-16' }, { ...d, said: 'got a haircut yesterday' }) as { date: string }).date, '2026-12-16');
   assert.equal(parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d)?.kind, 'log_done');
   assert.equal((parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d) as { everyDays: number | null }).everyDays, null);
 });

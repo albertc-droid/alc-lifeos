@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, FOLLOW_UP_NOTE, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, freshCalls, roundNote, spendsInMessage, wantsFollowUp, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, followUpNote, freshCalls, leftoverSpendCalls, missingSpends, roundNote, spendsInMessage, wantsFollowUp, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -119,7 +119,7 @@ async function runBuddy(day: string): Promise<void> {
     let round = calls;
     let words = reply.text;
     for (let rounds = 0; wantsFollowUp(round, reply.via, rounds) && calls.filter((c) => actsNow(c.name, c.input)).length < MAX_ACTS; rounds++) {
-      const asked: ApiMessage[] = [...messages, { role: 'assistant', content: roundNote(reply.text, calls) }, { role: 'user', content: FOLLOW_UP_NOTE }];
+      const asked: ApiMessage[] = [...messages, { role: 'assistant', content: roundNote(reply.text, calls) }, { role: 'user', content: followUpNote(missingSpends(last, calls)) }];
       let more: AiReply;
       try {
         more = await askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
@@ -131,6 +131,10 @@ async function runBuddy(day: string): Promise<void> {
       if (!round.length) break;
       calls = [...calls, ...round];
     }
+    // Still a spend from their message missing after that (v1.35.9: the local model said "those are all logged!" with the
+    // toll fees left out)? Log it as they wrote it. Every brain, Claude included (user's rule, 2026-12-17: a fix for one
+    // route goes to all); it costs no call. Claude isn't asked again above because it makes all its calls at once.
+    calls = [...calls, ...freshCalls(leftoverSpendCalls(last, calls), seen)];
     reply.calls = calls;
     reply.text = words;
     const s = useStore.getState();
