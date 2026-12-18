@@ -7,7 +7,7 @@ import { Newsreader_400Regular } from '@expo-google-fonts/newsreader/400Regular'
 import { Newsreader_400Regular_Italic } from '@expo-google-fonts/newsreader/400Regular_Italic';
 import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
+import { motionNote } from '@/components/Motion';
 import { Shortcuts } from '@/components/Shortcuts';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
@@ -36,6 +37,10 @@ export default function RootLayout() {
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
   });
   const ready = hydrated && (fontsLoaded || !!fontError);
+  const path = usePathname();
+
+  // iPhone only: a line in the phone's log for each page, so the simulator check can see where Buddy is.
+  useEffect(() => motionNote(`${ready ? 'ready' : 'loading'} at ${path}`), [ready, path]);
 
   useEffect(() => {
     if (!hydrated) return;
