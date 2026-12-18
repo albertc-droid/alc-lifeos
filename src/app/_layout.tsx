@@ -71,6 +71,8 @@ export default function RootLayout() {
           <Stack.Screen name="interview" />
           <Stack.Screen name="people" />
           <Stack.Screen name="person" />
+          <Stack.Screen name="drift" />
+          <Stack.Screen name="drift-item" />
           <Stack.Screen name="money" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />

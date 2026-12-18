@@ -178,11 +178,11 @@ test('lean snapshot: leaves out the Why, friction, sparks, weekly review, patter
   assert.doesNotMatch(full, /…and \d+ more\n(?=INBOX)/); // no "and more" line was added to the 14-day list in the full snapshot
 });
 
-test('lean tools: only the everyday six, and the full list is unchanged', () => {
+test('lean tools: only the everyday seven, and the full list is unchanged', () => {
   const tools = leanTools(buddyTools(true));
   assert.deepEqual(tools.map((t) => t.name).sort(), [...LEAN_TOOL_NAMES].sort());
   assert.equal(buddyTools(true).length, BUDDY_TOOLS.length + 1);
-  assert.ok(JSON.stringify(tools).length < 4000); // 6 tools since v1.31.0 (log_spend, start_focus)
+  assert.ok(JSON.stringify(tools).length < 4800); // 7 tools since v1.36.0 (log_done; 6 since v1.31.0)
 });
 
 // ---------- buddy-free: the pure parts ----------

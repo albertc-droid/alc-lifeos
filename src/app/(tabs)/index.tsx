@@ -6,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { BrainCard } from '@/components/Brain';
 import { BriefingCard } from '@/components/Briefing';
 import { MoneyCard } from '@/components/Money';
+import { DriftCard } from '@/components/Drift';
 import { ReachOutCard } from '@/components/People';
 import { TimeCard } from '@/components/Time';
 import { healthLine, healthToday } from '@/lib/health';
@@ -98,6 +99,7 @@ function Morning({ d }: { d: string }) {
       <TimeCard d={d} />
       <Divider />
       <OnDeck d={d} />
+      <DriftCard d={d} />
       <ReachOutCard d={d} />
       <MoneyCard d={d} />
       <BrainCard d={d} />

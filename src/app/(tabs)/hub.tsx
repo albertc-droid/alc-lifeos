@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { markDone } from '@/components/Drift';
 import { useMoney } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
@@ -17,7 +18,8 @@ import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMoney } from '@/lib/money';
 import { reachOut } from '@/lib/people';
-import { selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 import { Badge, badgeKey } from '@/components/Shortcuts';
@@ -171,6 +173,7 @@ function useTiles(d: string): Tile[] {
   const reads = useStore(useShallow(selectReads));
   const spends = useStore(useShallow(selectSpends));
   const people = useStore(useShallow(selectPeople));
+  const drift = useStore(useShallow(selectDrift));
   const m = useMoney();
   const entries = useStore((s) => s.entries);
   const journal = useStore((s) => s.journal);
@@ -187,6 +190,12 @@ function useTiles(d: string): Tile[] {
   // Habits
   const doneH = habits.filter((h) => h.log[d]).length;
   const nextHabit = habits.find((h) => !h.log[d]);
+
+  // Drift
+  const dueD = dueDrift(drift, d, 9);
+  const topD = dueD[0];
+  const topS = topD ? driftState(topD, d) : null;
+  const overdueD = dueD.filter((x) => driftState(x, d).status === 'overdue').length;
 
   // Second brain
   const inbox = inboxNotes(notes);
@@ -228,6 +237,13 @@ function useTiles(d: string): Tile[] {
       more: !habits.length ? undefined : nextHabit ? 'Tap the button to tick the next one' : 'All done. Nice.',
       open: () => router.push('/habits'),
       action: nextHabit ? { label: nextHabit.name, icon: 'checkmark', run: () => toggleHabit(nextHabit.id, d) } : habits.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/habits') },
+    }),
+    tile({
+      id: 'drift', title: 'Drift', icon: 'hourglass-outline', color: '#14B8A6', alert: overdueD > 0,
+      glance: topD && topS ? `${topD.name}: ${dueText(topS).toLowerCase()}` : drift.length ? 'Nothing due again yet' : 'Days since the every-so-often things',
+      more: dueD.length > 1 ? `${dueD.length} due again` : drift.length && !topD ? `${drift.length} tracked` : undefined,
+      open: () => router.push('/drift'),
+      action: topD ? { label: 'Done', icon: 'checkmark', run: () => markDone(topD, d) } : drift.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/drift') },
     }),
     tile({
       id: 'notes', title: 'Notes', icon: 'bulb-outline', color: '#F59E0B', alert: inbox.length >= 5,

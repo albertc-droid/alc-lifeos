@@ -9,6 +9,13 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **Buddy's other animations ask for the iPhone's full 120 frames a second**, like the + menu, the sheets that slide up and the tab bar's pill. Before, iOS was allowed to run them at only 60.
 - **This one needs a reinstall on the iPhone** (Sideloadly, data kept), because it adds a small native part to the app. The same reinstall brings the talk button widget from 1.35.0. Android and the website don't change.
 
+## 1.36.0 (2026-12-17)
+- **New: Drift, for the things you do every so often.** A haircut, an oil change, the AC filter, the vet, bloodwork: instead of a daily box that breaks a streak, each one shows how many days it's been since you last did it. Open it from the **Hub** (the Drift tile), or search for it.
+- **A usual gap is optional.** Type “Haircut every 6 weeks” to add one with its gap, or pick a gap later. With a gap, Buddy says when it's due again or how far past it you are; without one, it just counts the days.
+- **One tap to reset.** Tap **Done** when you do it again (Undo if you tapped by mistake). On an item's page you can add a past day (“Monday”, “3 Dec”, “2 weeks ago”), see the dates you did it and your real gap lately, rename it or stop tracking it.
+- **Today shows a “Due again” card** only when something is nearly due or overdue, so it never nags.
+- **Tell Buddy instead.** “Got a haircut today” or “changed the AC filter on Monday” resets the count, or starts tracking it if it's new. This works with every AI Buddy uses: your local model, the free services and Claude. Buddy also knows what's due again when you ask what's coming up.
+
 ## 1.35.9 (2026-12-17)
 - **Every spend in one message gets logged, whichever AI answers** (your local model, the free ones or Claude). “Spent 75k on an adapter. I also spent 40k on toll fees” logged only the adapter, and Buddy said they were all logged. Now Buddy tells the AI exactly which amounts from your message are still missing, and if it still skips one, Buddy logs it himself, as you wrote it (only spends you said happened, never a question or a plan).
 - **A spend is for today unless you name a day.** A spend logged late at night showed “Yesterday” because the AI guessed a date; now a date counts only when your message names one (“yesterday”, “on Monday”, “kemarin”).
