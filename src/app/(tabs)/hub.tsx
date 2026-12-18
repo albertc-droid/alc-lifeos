@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react';
 import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { markDone } from '@/components/Drift';
+import { renewNow } from '@/components/Renewals';
 import { useMoney } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
@@ -18,8 +19,9 @@ import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMoney } from '@/lib/money';
 import { reachOut } from '@/lib/people';
-import { selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { selectAssets, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
+import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 import { Badge, badgeKey } from '@/components/Shortcuts';
@@ -174,6 +176,7 @@ function useTiles(d: string): Tile[] {
   const spends = useStore(useShallow(selectSpends));
   const people = useStore(useShallow(selectPeople));
   const drift = useStore(useShallow(selectDrift));
+  const assets = useStore(useShallow(selectAssets));
   const m = useMoney();
   const entries = useStore((s) => s.entries);
   const journal = useStore((s) => s.journal);
@@ -196,6 +199,13 @@ function useTiles(d: string): Tile[] {
   const topD = dueD[0];
   const topS = topD ? driftState(topD, d) : null;
   const overdueD = dueD.filter((x) => driftState(x, d).status === 'overdue').length;
+
+  // Renewals
+  const closeR = comingUp(assets, d, 9);
+  const topR = closeR[0];
+  const lateR = closeR.filter((x) => renewalState(x.date, x.asset.kind, d).status === 'late').length;
+  const allR = flatten(assets);
+  const nextR = allR.sort((a, b) => a.date.due.localeCompare(b.date.due))[0];
 
   // Second brain
   const inbox = inboxNotes(notes);
@@ -244,6 +254,15 @@ function useTiles(d: string): Tile[] {
       more: dueD.length > 1 ? `${dueD.length} due again` : drift.length && !topD ? `${drift.length} tracked` : undefined,
       open: () => router.push('/drift'),
       action: topD ? { label: 'Done', icon: 'checkmark', run: () => markDone(topD, d) } : drift.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/drift') },
+    }),
+    tile({
+      id: 'renewals', title: 'Renewals', icon: 'shield-checkmark-outline', color: '#0EA5E9', alert: lateR > 0,
+      glance: topR ? `${topR.asset.name}: ${statusText(topR.date, topR.asset.kind, d).toLowerCase()}`
+        : nextR ? `Next: ${nextR.asset.name}, ${statusText(nextR.date, nextR.asset.kind, d).toLowerCase()}` : 'Insurance, road tax, passport dates',
+      more: closeR.length > 1 ? `${closeR.length} coming up` : allR.length && !topR ? `${allR.length} ${allR.length === 1 ? 'date' : 'dates'} kept` : undefined,
+      open: () => router.push('/renewals'),
+      action: topR && topR.date.everyMonths ? { label: 'Renewed', icon: 'checkmark', run: () => renewNow(topR.asset, topR.date, d) }
+        : allR.length || assets.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/renewals') },
     }),
     tile({
       id: 'notes', title: 'Notes', icon: 'bulb-outline', color: '#F59E0B', alert: inbox.length >= 5,

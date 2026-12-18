@@ -94,3 +94,12 @@ test('search: finds drift items and the Drift page (v1.36.0)', () => {
   assert.match(r.top?.sub ?? '', /6 weeks ago/);
   assert.ok([searchAll('drift', d, T).top, ...searchAll('drift', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key.endsWith('drift') && h.kind === 'page'));
 });
+
+test('search: finds renewal things and the Renewals page (v1.38.0)', () => {
+  const d = base({ assets: [{ id: 'car', name: 'Yaris Cross', kind: 'vehicle', notes: 'policy 4455', dates: [{ id: 'ins', label: 'Insurance', due: '2027-01-10', everyMonths: 12, warnDays: null, log: [] }], createdAt: T, updatedAt: T }] });
+  const r = searchAll('yaris', d, T);
+  assert.equal(r.top?.key, 'asset:car');
+  assert.deepEqual(r.top?.href, { pathname: '/asset', params: { id: 'car' } });
+  assert.ok([searchAll('insurance', d, T).top, ...searchAll('insurance', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key === 'asset:car'));
+  assert.ok([searchAll('passport', d, T).top, ...searchAll('passport', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key.endsWith('renewals') && h.kind === 'page'));
+});
