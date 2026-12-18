@@ -9,6 +9,11 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **Buddy's other animations ask for the iPhone's full 120 frames a second**, like the + menu, the sheets that slide up and the tab bar's pill. Before, iOS was allowed to run them at only 60.
 - **This one needs a reinstall on the iPhone** (Sideloadly, data kept), because it adds a small native part to the app. The same reinstall brings the talk button widget from 1.35.0. Android and the website don't change.
 
+## 1.35.9 (2026-12-17)
+- **Every spend in one message gets logged, whichever AI answers** (your local model, the free ones or Claude). “Spent 75k on an adapter. I also spent 40k on toll fees” logged only the adapter, and Buddy said they were all logged. Now Buddy tells the AI exactly which amounts from your message are still missing, and if it still skips one, Buddy logs it himself, as you wrote it (only spends you said happened, never a question or a plan).
+- **A spend is for today unless you name a day.** A spend logged late at night showed “Yesterday” because the AI guessed a date; now a date counts only when your message names one (“yesterday”, “on Monday”, “kemarin”).
+- **Better categories.** An adapter, cable or charger goes under Shopping instead of Food & drink, and Buddy's pick is corrected when the words clearly say otherwise.
+
 ## 1.35.8 (2026-12-17)
 - **Search opens without anything else getting in its way on iPhone.** The moment the keyboard started coming up, Buddy hid the Search, Buddy and + buttons under search (and built them again when it closed). Taking those glass buttons apart is heavy work for the phone, and it landed exactly as the card began to bounce, while that change also held back each step of the bounce until it was done. Now those buttons stay put while search is open (search covers them anyway), and search makes room for the keyboard without redrawing itself. Over the air: no reinstall.
 

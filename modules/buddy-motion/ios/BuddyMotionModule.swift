@@ -72,6 +72,7 @@ final class BuddyMotionView: ExpoView {
   // MARK: - Props
 
   func apply() {
+    NSLog("[BuddyMotion] %@ asked to %@", kind, wantOpen ? "open" : "close")
     if wantOpen {
       guard phase == .hidden else { return }
       hold()
@@ -103,6 +104,7 @@ final class BuddyMotionView: ExpoView {
 
   private func startWaiting() {
     phase = .waiting
+    NSLog("[BuddyMotion] %@ waiting for the keyboard", kind)
     if !observingKeyboard {
       observingKeyboard = true
       NotificationCenter.default.addObserver(
@@ -191,6 +193,7 @@ final class BuddyMotionView: ExpoView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     CATransaction.setCompletionBlock { [weak self] in
+      NSLog("[BuddyMotion] closed")
       self?.onSettled(["open": false])
     }
     layer.removeAllAnimations()
