@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
+  AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions,
   type StyleProp, type TextInputInstance, type ViewStyle,
 } from 'react-native';
 import Animated, {
@@ -16,6 +16,7 @@ import { closeSheet } from '@/components/Sheet';
 import { Kbd } from '@/components/Shortcuts';
 import type { IconName } from '@/components/ui';
 import { tick } from '@/lib/haptics';
+import { holdKeyboardBar } from '@/lib/keyboard';
 import { MONEY_ID, moneyOrDefault } from '@/lib/money';
 import { flatRows, GROUP_LIMIT, markParts, searchAll, type Hit, type HitKind, type Range, type SearchData } from '@/lib/search';
 import { today, useStore } from '@/lib/store';
@@ -113,19 +114,20 @@ export default function Search() {
   const startOpen = useRef<() => void>(() => {});
   // Phones: room left for the keyboard (v1.34.1). Search knows the keyboard's height before it shows (from the last
   // time, or a guess), so the card doesn't open tall and then shrink when the keyboard arrives, or grow while closing.
-  const [kb, setKb] = useState(() => (native ? lastKeyboard || Math.round(height * 0.45) : 0));
+  // (v1.35.6) Kept in a Reanimated value, not React state: a React update while the card bounces holds back each of
+  // the bounce's frames until React is done (Reanimated waits for React's changes to reach the screen), so search
+  // changes nothing through React between opening and settling.
+  const kb = useSharedValue(native ? lastKeyboard || Math.round(height * 0.45) : 0);
   const screenRef = useRef(height);
   screenRef.current = height;
+  // The floating buttons under search keep still while its keyboard comes and goes (v1.35.6, src/lib/keyboard.ts).
+  useEffect(() => (native ? holdKeyboardBar() : undefined), []);
   useEffect(() => {
     if (!native) return;
     const move = (h: number, duration?: number) => {
       if (leaving.current) return; // closing: keep the card as it is while the keyboard slides away
-      setKb((old) => {
-        if (Math.abs(old - h) > 1 && ios) {
-          LayoutAnimation.configureNext({ duration: duration || 250, update: { type: LayoutAnimation.Types.keyboard } });
-        }
-        return h;
-      });
+      if (Math.abs(kb.value - h) <= 1) return;
+      kb.value = withTiming(h, { duration: duration || 250, easing: Easing.bezier(0.17, 0.59, 0.4, 0.77), reduceMotion: NO_REDUCE });
     };
     const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => {
       keyboardUp.current = true;
@@ -134,7 +136,7 @@ export default function Search() {
       if (ios && !started.current) {
         // The keyboard is on its way and the card hasn't moved yet (v1.35.4): size the card for it now, while it can't
         // be seen, and start the bounce, so nothing re-lays the card out mid-bounce.
-        setKb(h);
+        kb.value = h;
         startOpen.current();
         return;
       }
@@ -280,6 +282,8 @@ export default function Search() {
     ],
   }));
   const veilStyle = useAnimatedStyle(() => ({ opacity: veil.value }));
+  const pad = wide ? 24 : 10;
+  const room = useAnimatedStyle(() => ({ paddingBottom: pad + kb.value }));
 
   const empty = !query.trim();
   let i = 0; // the row's place in the arrow-key order
@@ -296,11 +300,11 @@ export default function Search() {
           style={{ flex: 1, backgroundColor: native ? `${t.ground}F2` : t.backdrop }} />
       </Animated.View>
       <Animated.View pointerEvents="box-none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: 'top' }, card]}>
-        <View pointerEvents="box-none" style={{
+        <Animated.View pointerEvents="box-none" style={[{
           flex: 1, alignItems: 'center',
           paddingTop: wide ? Math.max(insets.top + 24, Math.round(height * 0.13)) : insets.top + 8,
-          paddingHorizontal: wide ? 24 : 10, paddingBottom: (wide ? 24 : 10) + kb,
-        }}>
+          paddingHorizontal: pad,
+        }, room]}>
           <View style={{ width: '100%', maxWidth: 680, maxHeight: wide ? Math.round(height * 0.72) : '100%', minHeight: wide ? 63 : 57, flexShrink: 1 }}>
             {/* Phones get a solid card (v1.33.1): iOS glass came out clear here (it fades in), so the page behind showed through. */}
             {/* minHeight: Yoga lets a shrinking card go down to nothing, so the search line always keeps its room (v1.34.1). */}
@@ -387,7 +391,7 @@ export default function Search() {
               </View>
             </Panel>
           </View>
-        </View>
+        </Animated.View>
       </Animated.View>
     </View>
   );
