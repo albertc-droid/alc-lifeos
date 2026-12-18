@@ -226,3 +226,42 @@ test('buddy actions: log_done matches a drift item, dates it and starts a new on
   assert.equal(parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d)?.kind, 'log_done');
   assert.equal((parseAction('log_done', { asked: true, item: 'Oil change', every_days: 99999 }, d) as { everyDays: number | null }).everyDays, null);
 });
+
+test('buddy actions: log_done keeps renewal dates (v1.38.0), on every brain', () => {
+  const rd = (id: string, label: string, due: string, everyMonths: number | null = 12) => ({ id, label, due, everyMonths, warnDays: null, log: [] });
+  const assets = [
+    { id: 'car', name: 'Yaris Cross', kind: 'vehicle' as const, dates: [rd('ins', 'Insurance', '2027-01-10'), rd('tax', 'Road tax', '2027-08-12')], createdAt: 0, updatedAt: 0 },
+    { id: 'pp', name: 'Passport', kind: 'document' as const, dates: [rd('pe', 'Expires', '2029-05-01', null)], createdAt: 0, updatedAt: 0 },
+  ];
+  const drift = [{ id: 'hc', name: 'Haircut', everyDays: 42, log: ['2026-11-01'], createdAt: 0, updatedAt: 0 }];
+  const d = { ...ad, drift, assets, today: '2026-12-18', said: '' };
+  // a new thing with its date
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'Home insurance', due: '3 March', every_days: 365 }, { ...d, said: 'home insurance renews 3 March every year' }),
+    { kind: 'renewal', assetId: null, dateId: null, thing: 'Home insurance', label: '', assetKind: 'home', due: '2027-03-03', was: null, renewedOn: null, everyMonths: 12 });
+  // a known date moved, by name or by r: id
+  const moved = parseAction('log_done', { asked: true, item: 'car insurance', due: '2027-02-01' }, { ...d, said: 'my car insurance actually renews 1 Feb' });
+  assert.equal(moved?.kind, 'renewal');
+  assert.deepEqual([(moved as { dateId: string }).dateId, (moved as { due: string }).due, (moved as { was: string }).was], ['ins', '2027-02-01', '2027-01-10']);
+  assert.equal((parseAction('log_done', { asked: true, item: 'r:pe', due: 'May 2036' }, { ...d, said: 'got a new passport, expires May 2036' }) as { renewedOn: string }).renewedOn, '2026-12-18');
+  // renewed with no new date: one repeat on from the old date
+  assert.deepEqual(parseAction('log_done', { asked: true, item: 'road tax' }, { ...d, said: 'renewed the road tax today' }),
+    { kind: 'renewal', assetId: 'car', dateId: 'tax', thing: 'Yaris Cross', label: 'Road tax', assetKind: 'vehicle', due: '2028-08-12', was: '2027-08-12', renewedOn: '2026-12-18', everyMonths: 12 });
+  // a date that doesn't repeat can't be renewed without the new date: nothing changes
+  assert.equal(parseAction('log_done', { asked: true, item: 'passport' }, { ...d, said: 'renewed my passport' }), null);
+  // a model that put the future date in `date` still sets it
+  assert.equal((parseAction('log_done', { asked: true, item: 'Gym membership', date: '2027-06-01' }, { ...d, said: 'gym membership renews 1 June' }) as { due: string }).due, '2027-06-01');
+  // Drift is unchanged
+  assert.equal(parseAction('log_done', { asked: true, item: 'haircut' }, { ...d, said: 'got a haircut' })?.kind, 'log_done');
+  assert.equal(parseAction('log_done', { asked: true, item: 'AC filter' }, { ...d, said: 'changed the AC filter' })?.kind, 'log_done');
+});
+
+test('buddy context: renewals in the full and the lean snapshot, never their notes', () => {
+  const assets = [{ id: 'car', name: 'Yaris Cross', kind: 'vehicle' as const, notes: 'policy 98765', dates: [{ id: 'ins', label: 'Insurance', due: '2026-12-20', everyMonths: 12, warnDays: null, log: [] }], createdAt: 0, updatedAt: 0 }];
+  for (const lean of [false, true]) {
+    const c = buddyContext(data({ assets }), { now, day: today, today, includeEntries: false, lean });
+    assert.match(c, /RENEWALS/);
+    assert.match(c, /- r:ins Yaris Cross: insurance 2026-12-20/);
+    assert.ok(!c.includes('98765'));
+  }
+  assert.equal(stripIds('Done (r:ins).', ['ins']), 'Done.');
+});

@@ -15,10 +15,11 @@ import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { driftSummary, matchDrift } from './drift.ts';
+import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Coll, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, Coll, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -34,7 +35,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -162,12 +163,13 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'log_done',
-    description: 'They did something they do every so often, not daily (haircut, oil change, AC filter, vet, bloodwork): reset its days-since count, or start tracking it.',
+    description: 'They did something they do every so often (haircut, oil change, vet): reset its days-since count, or start tracking it. Also renewal or expiry dates: "car insurance renews 3 March" (set due), "renewed the road tax" (no due).',
     input_schema: obj({
       asked,
-      item: str('Name from DRIFT (or d: id), else a short name like "Haircut".'),
+      item: str('Name from DRIFT or RENEWALS (or its d:/r: id), else a short name ("Haircut", "Car insurance").'),
       date: str('"yesterday", a weekday, or YYYY-MM-DD. Leave out for today.'),
-      every_days: { type: 'number', description: 'Only if they said how often: days (6 weeks = 42).' },
+      due: str('Renewal or expiry only: when it next renews or expires ("3 March", "May 2029").'),
+      every_days: { type: 'number', description: 'Only if they said how often: days (6 weeks = 42, yearly = 365).' },
     }, ['asked', 'item']),
   },
 ];
@@ -216,7 +218,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, mark something they do every so often as done (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -259,7 +261,12 @@ export type BuddyAction =
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
   | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null }
   /** Drift (v1.36.0): driftId null = a new item called `name` */
-  | { kind: 'log_done'; driftId: string | null; name: string; date: string; everyDays: number | null };
+  | { kind: 'log_done'; driftId: string | null; name: string; date: string; everyDays: number | null }
+  /**
+   * Renewals (v1.38.0), through log_done: set a date (due from chat) or renew one (renewedOn). assetId null = a new thing called
+   * `thing`; dateId null = a new date on it called `label`.
+   */
+  | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
 
 export type FileAs = 'task' | 'goal' | 'journal' | 'spark' | 'reading' | 'note';
 const FILE_AS: FileAs[] = ['task', 'goal', 'journal', 'spark', 'reading', 'note'];
@@ -276,6 +283,8 @@ export interface ActionData {
   today?: string;
   /** Drift items (log_done): an existing one by d:id or by name, else a new one */
   drift?: Pick<Drift, 'id' | 'name' | 'deleted'>[];
+  /** Renewals (v1.38.0, through log_done): things with dates that come round */
+  assets?: Asset[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
 }
@@ -533,6 +542,54 @@ export function areaIdFor(name: unknown, areas: Pick<Area, 'id' | 'name'>[]): st
   return (areas.find((a) => a.name.toLowerCase() === n) ?? areas.find((a) => a.name.toLowerCase().startsWith(n)) ?? areas.find((a) => n.startsWith(a.name.toLowerCase())))?.id ?? null;
 }
 
+const RENEWED_WORDS = /\b(renewed|renew(ed)? it|got (a |the )?new|replaced|extended|paid (the|my)?)\b/i;
+
+/**
+ * log_done as a renewal (v1.38.0)? `undefined` = no, carry on as Drift; null = it is one, but it can't be done (a date that
+ * doesn't repeat, renewed with no new date given); otherwise the change. Every brain goes through here, so local models and
+ * the free services keep renewals the same way Claude does.
+ */
+function renewalAction(said: string, i: Record<string, unknown>, data: ActionData, today: string, driftHit: boolean): BuddyAction | null | undefined {
+  const assets = (data.assets ?? []).filter((a) => !a.deleted);
+  const msg = data.said ?? '';
+  // The date it next renews or expires: `due`, or a future `date` (a model that put it in the wrong field).
+  const dueRaw = clean(i.due, 40);
+  const dateRaw = clean(i.date, 30);
+  const due = (dueRaw ? cleanDate(dueRaw) ?? parseDueDate(dueRaw, today) : null)
+    ?? (dateRaw && cleanDate(dateRaw) && cleanDate(dateRaw)! > addDays(today, 7) ? cleanDate(dateRaw) : null);
+  const e = typeof i.every_days === 'number' ? i.every_days : Number(clean(i.every_days, 6));
+  const fromDays = isFinite(e) && e > 0 ? daysToMonths(e) : null;
+  const hit = matchRenewal(said.startsWith('r:') ? said : said.replace(/^d:\S+$/, ''), assets);
+  const on = () => {
+    const given = data.said !== undefined && !namesADay(msg) ? null : dateRaw && (!cleanDate(dateRaw) || cleanDate(dateRaw)! <= today) ? dateRaw : null;
+    return spendDate(given ?? dayWordIn(data.said), today);
+  };
+  if (due) {
+    if (hit?.date) {
+      return { kind: 'renewal', assetId: hit.asset.id, dateId: hit.date.id, thing: hit.asset.name, label: hit.date.label, assetKind: hit.asset.kind,
+        due, was: hit.date.due, renewedOn: RENEWED_WORDS.test(msg) ? on() : null, everyMonths: fromDays ?? hit.date.everyMonths ?? null };
+    }
+    const line = parseRenewalLine(said, today);
+    const everyMonths = fromDays ?? parseRepeat(msg) ?? line.everyMonths;
+    if (hit) {
+      // A new date on a thing they have ("insurance" on the car that so far only has road tax).
+      const own = new Set(hit.asset.name.toLowerCase().split(/\s+/));
+      const rest = said.split(/\s+/).filter((w) => !own.has(w.toLowerCase()) && !/^(my|the|a|an|car|its?)$/i.test(w)).join(' ');
+      const label = rest ? rest[0].toUpperCase() + rest.slice(1) : '';
+      return { kind: 'renewal', assetId: hit.asset.id, dateId: null, thing: hit.asset.name, label, assetKind: hit.asset.kind, due, was: null, renewedOn: null, everyMonths };
+    }
+    if (!line.thing) return null;
+    return { kind: 'renewal', assetId: null, dateId: null, thing: line.thing, label: line.label ?? '', assetKind: line.kind === 'other' ? guessKind(msg) : line.kind, due, was: null, renewedOn: null, everyMonths };
+  }
+  // No date given: "renewed the road tax" renews a date they keep, when it isn't one of their Drift items.
+  if (!hit?.date || driftHit) return undefined;
+  const r = on();
+  const next = nextDue(fromDays ? { ...hit.date, everyMonths: fromDays } : hit.date, r);
+  if (!next) return null;
+  return { kind: 'renewal', assetId: hit.asset.id, dateId: hit.date.id, thing: hit.asset.name, label: hit.date.label, assetKind: hit.asset.kind,
+    due: next, was: hit.date.due, renewedOn: r, everyMonths: fromDays ?? hit.date.everyMonths ?? null };
+}
+
 /** Check a suggested change. Returns null when it doesn't fit the user's data (unknown task, missing title…). */
 export function parseAction(name: string, input: unknown, data: ActionData): BuddyAction | null {
   const i = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -602,6 +659,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       if (!said) return null;
       const byId = stripPrefix(said, 'd');
       const hit = live.find((d) => d.id === byId) ?? matchDrift(said, live);
+      const renewal = data.today ? renewalAction(said, i, data, data.today, !!hit && !said.startsWith('r:')) : null;
+      if (renewal !== undefined) return renewal;
       const name = hit?.name ?? (said[0].toUpperCase() + said.slice(1));
       // Same rule as a spend (v1.35.9): in a chat, the model's date counts only when their message names a day.
       const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
@@ -742,6 +801,8 @@ export interface BuddyData {
   time?: Omit<TimeData, 'areas'>;
   /** Drift (v1.36.0): things done every so often, with days since */
   drift?: Drift[];
+  /** Renewals (v1.38.0): things with dates that come round (never their notes) */
+  assets?: Asset[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
 }
@@ -785,6 +846,10 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   // Drift is in the lean snapshot too, so every brain can reset the right item from chat ("got a haircut").
   const ds = driftSummary(d.drift ?? [], today, lean ? 10 : 20);
   if (ds.length) L.push('', 'DRIFT (things they do every so often, not daily; days since last done; OVERDUE = past their usual gap. When they say they did one, log_done it. Mention an overdue one only when it fits, never as a nag):', ...ds);
+
+  // Renewals (v1.38.0) are in the lean snapshot too, so every brain can renew the right date from chat.
+  const rs = renewalSummary(d.assets ?? [], today, lean ? 8 : 20);
+  if (rs.length) L.push('', 'RENEWALS (dates that come round for things they own or hold; COMING UP = inside its warning window, PASSED = gone by. When they renew one or tell you a new date, log_done it with its r: id. Mention one only when it fits):', ...rs);
 
   const ms = d.money && !lean ? moneySummary(d.money, today) : [];
   if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);
@@ -917,7 +982,7 @@ export function stripIds(text: string, ids: Iterable<string>): string {
   for (const id of ids) {
     if (!id) continue;
     const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghnd]:${esc}\\s*[)\\]]|\\b[tghnd]:${esc}\\b`, 'g'), '');
+    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghndr]:${esc}\\s*[)\\]]|\\b[tghndr]:${esc}\\b`, 'g'), '');
   }
   return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1').trim();
 }
