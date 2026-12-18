@@ -80,3 +80,55 @@ test('several: a spend card names its day, never "overdue"', () => {
   assert.equal(pastDayLabel('2026-12-10', today), 'Thu 10 Dec');
   assert.ok(!/overdue/.test(pastDayLabel('2026-12-01', today)));
 });
+
+// v1.35.9: the local model logged the adapter, said "those are all logged!" and left the toll fees out.
+import { followUpNote, leftoverSpendCalls, missingSpends, namesADay, parseAction, spendAmount, spendCategory, spendsIn } from '../src/lib/buddy.ts';
+import { DEFAULT_CATEGORIES } from '../src/lib/money.ts';
+
+const told = 'Spent 75k on a USB to type C adapter. I also spent 40k on toll fees.';
+
+test('several: spends are read from a message without a model, and only spends', () => {
+  assert.deepEqual(spendsIn(told), [{ amount: 75000, note: 'USB to type C adapter' }, { amount: 40000, note: 'toll fees' }]);
+  assert.deepEqual(spendsIn(said), [{ amount: 30000, note: 'coffee' }, { amount: 46000, note: 'lunch' }, { amount: 30000, note: 'dinner' }]);
+  assert.deepEqual(spendsIn('Spent 140k for lunch on Monday'), [{ amount: 140000, note: 'lunch' }]);
+  assert.deepEqual(spendsIn('paid parking 10k, bought a charger for 75k'), [{ amount: 10000, note: 'parking' }, { amount: 75000, note: 'charger' }]);
+  assert.deepEqual(spendsIn('Rp85.000 untuk parkir dan 1.2 jt buat sewa'), [{ amount: 85000, note: 'parkir' }, { amount: 1200000, note: 'sewa' }]);
+  // Not spends: a model number, money left, a question, a plan.
+  assert.deepEqual(spendsIn('Got a USB 3.0 hub. I have 40k left.'), []);
+  assert.deepEqual(spendsIn('Should I spend 200k on a keyboard?'), []);
+  assert.deepEqual(spendsIn("I'll pay 50k for parking tomorrow."), []);
+});
+
+test('several: what is still missing is named to the model, then logged as written', () => {
+  const adapter = { id: 'a', name: 'log_spend', input: { asked: true, amount: '75k', note: 'USB to Type-C adapter' } };
+  assert.deepEqual(missingSpends(told, [adapter]), [{ amount: 40000, note: 'toll fees' }]);
+  assert.match(followUpNote(missingSpends(told, [adapter])), /Still not logged from their message: 40000 for "toll fees"/);
+  assert.equal(followUpNote([]), FOLLOW_UP_NOTE);
+  assert.deepEqual(leftoverSpendCalls(told, [adapter]), [{ id: '', name: 'log_spend', input: { asked: true, amount: 40000, note: 'toll fees' } }]);
+  // Nothing left, or nothing logged from this message yet (so it may not be about spending): nothing added.
+  assert.deepEqual(leftoverSpendCalls(told, [adapter, { name: 'log_spend', input: { asked: true, amount: '40,000 rupiah', note: 'Toll' } }]), []);
+  assert.deepEqual(leftoverSpendCalls(told, []), []);
+  assert.deepEqual(leftoverSpendCalls(told, [{ name: 'log_spend', input: { asked: false, amount: '75k' } }]), []);
+  assert.equal(spendAmount('40,000 rupiah'), 40000);
+  assert.equal(spendAmount('40k toll'), 40000);
+});
+
+test('several: a spend gets a fitting category and today unless they named a day', () => {
+  const cats = DEFAULT_CATEGORIES;
+  assert.equal(spendCategory('food', 'USB to Type-C adapter', cats), 'shopping');
+  assert.equal(spendCategory('food', 'Coffee', cats), 'food');
+  assert.equal(spendCategory('food', 'Sushi', cats), 'food'); // no word says otherwise: the model's pick stands
+  assert.equal(spendCategory(null, 'toll fees', cats), 'transport');
+  assert.equal(spendCategory(null, 'phone charger', cats), 'shopping');
+  assert.equal(spendCategory(null, 'something', cats), 'other');
+  assert.equal(spendCategory('mine', 'USB cable', [...cats, { id: 'mine', name: 'Tech' }]), 'mine'); // their own category
+  assert.equal(namesADay(told), false);
+  assert.equal(namesADay('spent 30k on coffee yesterday'), true);
+  assert.equal(namesADay('makan siang kemarin 50rb'), true);
+  assert.equal(namesADay('lunch on 12 Dec'), true);
+  const data = { areas: [], tasks: [], goals: [], categories: cats, today: '2026-12-17', said: told };
+  const a = parseAction('log_spend', { asked: true, amount: '75k', note: 'USB to Type-C adapter', category: 'Food & drink', date: '2026-12-16' }, data);
+  assert.deepEqual(a, { kind: 'log_spend', amount: 75000, note: 'USB to Type-C adapter', categoryId: 'shopping', date: '2026-12-17' });
+  const b = parseAction('log_spend', { asked: true, amount: '30k', note: 'Coffee', date: 'yesterday' }, { ...data, said: 'spent 30k on coffee yesterday' });
+  assert.equal(b && b.kind === 'log_spend' && b.date, '2026-12-16');
+});
