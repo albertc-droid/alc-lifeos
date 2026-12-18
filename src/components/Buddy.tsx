@@ -4,8 +4,9 @@ import { router } from 'expo-router';
 import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
 import { mainText } from '@/lib/buddyChat';
-import { dueLabel, fmtDay, pastDayLabel } from '@/lib/dates';
+import { daysBetween, dueLabel, fmtDay, pastDayLabel } from '@/lib/dates';
 import { gapLabel, lastDone } from '@/lib/drift';
+import { fmtDate, kindOf, repeatLabel, whenText } from '@/lib/renewals';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
@@ -159,6 +160,14 @@ function useLook(a: BuddyAction): Look {
       return { icon: 'hourglass-outline', label: known ? 'Drift · done again' : 'Drift · new', doneLabel: known ? 'Counter reset' : 'Now tracking it', yes: known ? 'Mark done' : 'Track it',
         title: a.name, editable: false,
         details: [pastDayLabel(a.date, d), a.everyDays ? gapLabel(a.everyDays) : null, known && lastDone(known) && lastDone(known)! < a.date ? `Before: ${fmtDay(lastDone(known)!)}` : null].filter(Boolean) as string[] };
+    }
+    case 'renewal': {
+      const label = a.label || kindOf(a.assetKind).date;
+      const left = daysBetween(d, a.due);
+      return { icon: 'shield-checkmark-outline', label: a.renewedOn ? 'Renewals · renewed' : a.assetId ? 'Renewals · new date' : 'Renewals · new',
+        doneLabel: a.renewedOn ? 'Renewed' : 'Date saved', yes: a.renewedOn ? 'Renew it' : 'Save it', title: a.thing, editable: false,
+        details: [`${label} ${fmtDate(a.due, d)} (${left < 0 ? `passed ${whenText(left)}` : whenText(left)})`, repeatLabel(a.everyMonths),
+          a.renewedOn && a.renewedOn !== d ? `Renewed ${pastDayLabel(a.renewedOn, d)}` : null, a.was && a.was !== a.due ? `Was ${fmtDate(a.was, d)}` : null].filter(Boolean) as string[] };
     }
     case 'add_reading':
       return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,

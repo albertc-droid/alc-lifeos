@@ -8,11 +8,12 @@
 import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { fmtMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
-import type { Area, Bill, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
+import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
+import type { Area, Asset, Bill, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
-  | 'drift' | 'entry' | 'spark' | 'money' | 'block';
+  | 'drift' | 'asset' | 'entry' | 'spark' | 'money' | 'block';
 
 export type HitHref = string | { pathname: string; params: Record<string, string> };
 
@@ -65,6 +66,8 @@ export interface SearchData {
   people: Person[];
   /** Things done every so often (v1.36.0); missing = none */
   drift?: Drift[];
+  /** Renewals (v1.38.0); missing = none */
+  assets?: Asset[];
   entries: Entry[];
   sparks: Spark[];
   spends: Spend[];
@@ -80,7 +83,7 @@ export interface SearchData {
 
 export const GROUP_LABEL: Record<HitKind, string> = {
   action: 'Actions', page: 'Pages', task: 'Tasks', goal: 'Goals', habit: 'Habits', note: 'Notes', read: 'Reading list',
-  highlight: 'Highlights', person: 'People', drift: 'Drift', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
+  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
 };
 
 /** How many hits a group shows before "Show n more". */
@@ -215,6 +218,7 @@ export const PAGES: Place[] = [
   { id: 'time', title: 'Time & focus', sub: 'Day plan, focus hours, the week', icon: 'time-outline', href: '/time', words: 'calendar schedule day plan blocks timer pomodoro' },
   { id: 'people', title: 'People', sub: 'Keep in touch', icon: 'people-outline', href: '/people', words: 'friends family contacts birthdays relationships' },
   { id: 'drift', title: 'Drift', sub: 'Days since the every-so-often things', icon: 'hourglass-outline', href: '/drift', words: 'days since last done haircut oil change filter vet dentist routine maintenance due again' },
+  { id: 'renewals', title: 'Renewals', sub: 'Insurance, road tax, passport and warranty dates', icon: 'shield-checkmark-outline', href: '/renewals', words: 'renewal renew expiry expires insurance road tax stnk passport licence license visa warranty registration assets car documents' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
   { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
@@ -335,6 +339,14 @@ function candidates(d: SearchData): Cand[] {
     const sub = [st.since === null ? 'Not done yet' : `Last done ${agoText(st.since)}`, dueText(st) || (x.everyDays ? gapLabel(x.everyDays) : '')].filter(Boolean).join(' · ');
     out.push({ hit: { key: `drift:${x.id}`, kind: 'drift', title: x.name, sub, icon: 'hourglass-outline', href: idHref('/drift-item', x.id), at: x.updatedAt },
       title: x.name, more: [], boost: st.status === 'overdue' || st.status === 'soon' ? 4 : 2 });
+  }
+  for (const a of d.assets ?? []) {
+    if (a.deleted) continue;
+    const first = nearest(a);
+    const st = first ? renewalState(first, a.kind, d.today) : null;
+    const sub = first ? `${(a.dates.length > 1 || first.label !== kindOf(a.kind).date) ? `${first.label}: ` : ''}${statusText(first, a.kind, d.today).toLowerCase()} · ${fmtDate(first.due, d.today)}` : 'No date yet';
+    out.push({ hit: { key: `asset:${a.id}`, kind: 'asset', title: a.name, sub, icon: kindOf(a.kind).icon, href: idHref('/asset', a.id), at: a.updatedAt },
+      title: a.name, more: [(a.dates ?? []).map((x) => x.label).join(' ')], boost: st && st.status !== 'ok' ? 4 : 2 });
   }
   for (const e of d.entries) {
     if (e.deleted) continue;

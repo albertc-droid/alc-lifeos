@@ -11,6 +11,7 @@ import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { addToLog } from './drift';
+import { newDate, renewed } from './renewals';
 import { tap } from './haptics';
 import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
 import { usePhoneCache } from './phoneEvents';
@@ -35,6 +36,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       },
       brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
       drift: Object.values(s.drift ?? {}),
+      assets: Object.values(s.assets ?? {}),
     },
     { now: new Date(), day, today: today(), includeEntries, lean },
   );
@@ -138,7 +140,7 @@ async function runBuddy(day: string): Promise<void> {
     reply.calls = calls;
     reply.text = words;
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), today: today(), said: last };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), today: today(), said: last };
     const actions: ActionItem[] = [];
     let missed = 0;
     let acted = 0;
@@ -159,7 +161,7 @@ async function runBuddy(day: string): Promise<void> {
       actions.push(item);
     }
     // Ids are for tool calls only; take any that slipped into the text back out.
-    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {})]);
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id))]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({
@@ -351,6 +353,24 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       const id = uid();
       s.upsert('drift', { id, name: a.name, everyDays: a.everyDays, log: [a.date], areaId: null, createdAt: now, updatedAt: now });
       return { remove: [{ coll: 'drift', id }] };
+    }
+    case 'renewal': {
+      // Renewals (v1.38.0): a new date, a changed date, or one renewed. Undo puts the thing's dates back as they were.
+      const ex = a.assetId ? s.assets?.[a.assetId] : undefined;
+      if (ex && !ex.deleted) {
+        const dates = ex.dates ?? [];
+        const known = a.dateId ? dates.find((x) => x.id === a.dateId) : undefined;
+        const next = known
+          ? dates.map((x) => (x.id !== known.id ? x : a.renewedOn
+            ? renewed({ ...x, everyMonths: a.everyMonths ?? x.everyMonths ?? null }, a.renewedOn, a.due)
+            : { ...x, due: a.due, everyMonths: a.everyMonths ?? x.everyMonths ?? null }))
+          : [...dates, newDate(uid(), ex.kind, a.due, { label: a.label, everyMonths: a.everyMonths })];
+        s.patch('assets', ex.id, { dates: next });
+        return { patch: [{ coll: 'assets', id: ex.id, changes: { dates } }] };
+      }
+      const id = uid();
+      s.upsert('assets', { id, name: a.thing, kind: a.assetKind, dates: [newDate(uid(), a.assetKind, a.due, { label: a.label, everyMonths: a.everyMonths })], createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'assets', id }] };
     }
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });

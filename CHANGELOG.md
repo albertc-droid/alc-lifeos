@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.38.0 (2026-12-18)
+- **Renewals: never miss a date that comes round once a year or once every few years.** Hub → Renewals keeps things like car insurance, road tax, a passport, a driving licence or a warranty, each with the day it renews or expires. Type "Car insurance 3 March every year" and it's saved. Each one shows how long is left, and when it's close (a month before, or three months for documents like a passport) Today shows a Renewals card with a **Renewed** button that moves the date on by itself (with Undo).
+- **Tell Buddy instead of typing.** "My car insurance renews 3 March" sets the date, and "renewed the road tax today" moves it to next year. This works whichever AI answers (your local model, the free ones or Claude). Notes you write on a renewal stay private and are never sent to the AI.
+- Search finds your renewals and the Renewals page too.
+
 ## 1.37.0 (2026-12-17)
 - **Search moves the way iOS Spotlight does, on iPhone.** Until now every step of the search card's bounce was worked out by the app itself, one frame at a time, so whenever the phone was busy for a moment (the keyboard starting up, the page drawing itself) a step came late and the bounce looked rough. Now Buddy hands the whole move to iOS's own animation engine in one go, the same one Spotlight and the keyboard use, and the phone plays it on its own, so nothing in the app can hold it up. The card and the keyboard still start together, with the same small bounce.
 - **Buddy's other animations ask for the iPhone's full 120 frames a second**, like the + menu, the sheets that slide up and the tab bar's pill. Before, iOS was allowed to run them at only 60.
