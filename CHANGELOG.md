@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.37.0 (2026-12-17)
+- **Search moves the way iOS Spotlight does, on iPhone.** Until now every step of the search card's bounce was worked out by the app itself, one frame at a time, so whenever the phone was busy for a moment (the keyboard starting up, the page drawing itself) a step came late and the bounce looked rough. Now Buddy hands the whole move to iOS's own animation engine in one go, the same one Spotlight and the keyboard use, and the phone plays it on its own, so nothing in the app can hold it up. The card and the keyboard still start together, with the same small bounce.
+- **Buddy's other animations ask for the iPhone's full 120 frames a second**, like the + menu, the sheets that slide up and the tab bar's pill. Before, iOS was allowed to run them at only 60.
+- **This one needs a reinstall on the iPhone** (Sideloadly, data kept), because it adds a small native part to the app. The same reinstall brings the talk button widget from 1.35.0. Android and the website don't change.
+
 ## 1.36.0 (2026-12-17)
 - **New: Drift, for the things you do every so often.** A haircut, an oil change, the AC filter, the vet, bloodwork: instead of a daily box that breaks a streak, each one shows how many days it's been since you last did it. Open it from the **Hub** (the Drift tile), or search for it.
 - **A usual gap is optional.** Type “Haircut every 6 weeks” to add one with its gap, or pick a gap later. With a gap, Buddy says when it's due again or how far past it you are; without one, it just counts the days.
