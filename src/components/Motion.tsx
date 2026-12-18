@@ -17,7 +17,10 @@ export const nativeMotion = !!native;
 
 /** Writes a line to the phone's log (seen by the iPhone simulator check). Does nothing elsewhere. */
 export function motionNote(text: string) {
-  try { native?.note?.(text); } catch { /* a log line is never worth an error */ }
+  if (Platform.OS !== 'ios') return;
+  // Also through JavaScript's own log, so the check can tell "module missing" from "native log not shown".
+  console.log(`[BuddyMotion-js] ${text} (module ${native ? 'found' : 'missing'})`);
+  try { native?.note?.(text); } catch (e) { console.log(`[BuddyMotion-js] note failed: ${String(e)}`); }
 }
 
 export type MotionProps = {
