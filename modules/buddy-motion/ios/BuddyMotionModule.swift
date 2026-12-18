@@ -13,6 +13,11 @@ public final class BuddyMotionModule: Module {
   public func definition() -> ModuleDefinition {
     Name("BuddyMotion")
 
+    // A line in the phone's log, so the simulator check can see search reach its native layers.
+    Function("note") { (text: String) in
+      NSLog("[BuddyMotion] %@", text)
+    }
+
     View(BuddyMotionView.self) {
       Events("onSettled")
 
@@ -64,6 +69,7 @@ final class BuddyMotionView: ExpoView {
 
   required init(appContext: AppContext? = nil) {
     super.init(appContext: appContext)
+    NSLog("[BuddyMotion] layer made")
     hold()
   }
 

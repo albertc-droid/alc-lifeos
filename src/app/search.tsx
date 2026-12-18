@@ -13,7 +13,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useShallow } from 'zustand/react/shallow';
 import { Glass } from '@/components/Glass';
 import { closeSheet } from '@/components/Sheet';
-import { MotionLayer, nativeMotion } from '@/components/Motion';
+import { MotionLayer, motionNote, nativeMotion } from '@/components/Motion';
 import { Kbd } from '@/components/Shortcuts';
 import type { IconName } from '@/components/ui';
 import { tick } from '@/lib/haptics';
@@ -133,6 +133,7 @@ export default function Search() {
   screenRef.current = height;
   // The floating buttons under search keep still while its keyboard comes and goes (v1.35.6, src/lib/keyboard.ts).
   useEffect(() => (native ? holdKeyboardBar() : undefined), []);
+  useEffect(() => motionNote('search screen shown'), []);
   useEffect(() => {
     if (!native) return;
     const move = (h: number, duration?: number) => {

@@ -40,7 +40,12 @@ jobs:
 
       - name: Install the iPhone libraries (CocoaPods)
         working-directory: ios
-        run: pod install
+        run: |
+          pod install
+          # Is Buddy's own native module (modules/buddy-motion) registered with Expo? If not, search falls back to Reanimated.
+          if grep -rqs BuddyMotionModule Pods/Target\ Support\ Files/*/ExpoModulesProvider.swift; then
+            echo "::notice::BuddyMotionModule is registered with Expo"
+          else echo "::warning::BuddyMotionModule is not in ExpoModulesProvider.swift"; fi
 
       - name: Build for the simulator
         run: |

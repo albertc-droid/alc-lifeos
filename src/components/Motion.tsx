@@ -12,7 +12,13 @@ import { Platform, type StyleProp, type ViewStyle } from 'react-native';
  * Only on an iPhone build that has the module in it (an older install has none, so `nativeMotion` is false there and
  * the screen uses its Reanimated animation instead).
  */
-export const nativeMotion = Platform.OS === 'ios' && !!requireOptionalNativeModule('BuddyMotion');
+const native = Platform.OS === 'ios' ? requireOptionalNativeModule<{ note?: (text: string) => void }>('BuddyMotion') : null;
+export const nativeMotion = !!native;
+
+/** Writes a line to the phone's log (seen by the iPhone simulator check). Does nothing elsewhere. */
+export function motionNote(text: string) {
+  try { native?.note?.(text); } catch { /* a log line is never worth an error */ }
+}
 
 export type MotionProps = {
   /** true: come in; false: go away (fires onSettled when done). */
