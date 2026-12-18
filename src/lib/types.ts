@@ -183,6 +183,37 @@ export interface Drift extends Base {
   createdAt: number;
 }
 
+/** What kind of thing an asset is (Renewals, v1.38.0). */
+export type AssetKind = 'vehicle' | 'document' | 'home' | 'device' | 'other';
+
+/** One date that comes round for a thing: insurance, road tax, a licence, a warranty. */
+export interface RenewalDate {
+  id: ID;
+  /** "Insurance", "Road tax", "Expires" */
+  label: string;
+  /** When it next renews or expires, YYYY-MM-DD */
+  due: string;
+  /** How often it comes round, in months (12 = every year); null = once */
+  everyMonths?: number | null;
+  /** How many days before it shows on Today; null = the kind's default */
+  warnDays?: number | null;
+  /** Renewals, newest first: the day it was renewed and the date it was before (for Undo) */
+  log?: { on: string; was: string }[];
+}
+
+/**
+ * Something you own or hold with dates that come round (Renewals, v1.38.0): a car (insurance, road tax), a passport, a laptop
+ * (warranty), the house (insurance). Where Drift counts the days since, Renewals counts the days until.
+ */
+export interface Asset extends Base {
+  name: string;
+  kind: AssetKind;
+  /** Private: never sent to Buddy's AI */
+  notes?: string;
+  dates: RenewalDate[];
+  createdAt: number;
+}
+
 /** A spending category with an optional monthly budget (Money, v1.17.0). */
 export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
 /** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
@@ -414,7 +445,8 @@ export interface Entities {
   reads: Read;
   prefs: Prefs;
   drift: Drift;
+  assets: Asset;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets'];
