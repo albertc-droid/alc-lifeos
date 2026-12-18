@@ -2,16 +2,17 @@
 // Pure (no React, no store), so Node can test it. The window itself is src/app/search.tsx.
 //
 // What it finds: Buddy's pages and quick actions, tasks, goals (and their milestones), habits, notes, the reading
-// list and its highlights, people, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks.
+// list and its highlights, people, drift items, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks.
 // Every word typed has to appear somewhere in the thing (in any order, accents and capitals ignored); a word that
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
 import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { fmtMoney, parseAmount } from './money.ts';
-import type { Area, Bill, Block, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
+import { agoText, driftState, dueText, gapLabel } from './drift.ts';
+import type { Area, Bill, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
-  | 'entry' | 'spark' | 'money' | 'block';
+  | 'drift' | 'entry' | 'spark' | 'money' | 'block';
 
 export type HitHref = string | { pathname: string; params: Record<string, string> };
 
@@ -62,6 +63,8 @@ export interface SearchData {
   notes: Note[];
   reads: Read[];
   people: Person[];
+  /** Things done every so often (v1.36.0); missing = none */
+  drift?: Drift[];
   entries: Entry[];
   sparks: Spark[];
   spends: Spend[];
@@ -77,7 +80,7 @@ export interface SearchData {
 
 export const GROUP_LABEL: Record<HitKind, string> = {
   action: 'Actions', page: 'Pages', task: 'Tasks', goal: 'Goals', habit: 'Habits', note: 'Notes', read: 'Reading list',
-  highlight: 'Highlights', person: 'People', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
+  highlight: 'Highlights', person: 'People', drift: 'Drift', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
 };
 
 /** How many hits a group shows before "Show n more". */
@@ -211,6 +214,7 @@ export const PAGES: Place[] = [
   { id: 'journal', title: 'Journal', sub: 'Write it down', icon: 'book-outline', href: '/journal', words: 'diary entries write quote theme' },
   { id: 'time', title: 'Time & focus', sub: 'Day plan, focus hours, the week', icon: 'time-outline', href: '/time', words: 'calendar schedule day plan blocks timer pomodoro' },
   { id: 'people', title: 'People', sub: 'Keep in touch', icon: 'people-outline', href: '/people', words: 'friends family contacts birthdays relationships' },
+  { id: 'drift', title: 'Drift', sub: 'Days since the every-so-often things', icon: 'hourglass-outline', href: '/drift', words: 'days since last done haircut oil change filter vet dentist routine maintenance due again' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
   { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
@@ -324,6 +328,13 @@ function candidates(d: SearchData): Cand[] {
     const sub = [p.relation, last ? `Last catch-up ${fmtDay(last.date)}` : ''].filter(Boolean).join(' · ') || 'Person';
     out.push({ hit: { key: `person:${p.id}`, kind: 'person', title: p.name, sub, icon: 'person-outline', href: idHref('/person', p.id), at: p.updatedAt },
       title: p.name, more: [p.relation ?? '', p.notes ?? '', (p.log ?? []).map((c) => c.note ?? '').join(' ')], boost: 5 });
+  }
+  for (const x of d.drift ?? []) {
+    if (x.deleted) continue;
+    const st = driftState(x, d.today);
+    const sub = [st.since === null ? 'Not done yet' : `Last done ${agoText(st.since)}`, dueText(st) || (x.everyDays ? gapLabel(x.everyDays) : '')].filter(Boolean).join(' · ');
+    out.push({ hit: { key: `drift:${x.id}`, kind: 'drift', title: x.name, sub, icon: 'hourglass-outline', href: idHref('/drift-item', x.id), at: x.updatedAt },
+      title: x.name, more: [], boost: st.status === 'overdue' || st.status === 'soon' ? 4 : 2 });
   }
   for (const e of d.entries) {
     if (e.deleted) continue;

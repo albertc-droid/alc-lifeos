@@ -14,10 +14,11 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
+import { driftSummary, matchDrift } from './drift.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Coll, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Coll, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -27,13 +28,13 @@ Personality: playful, kind and honest. Stoic at heart: help them focus on what i
 
 How you answer:
 - Short. Usually 2 to 4 sentences in one paragraph, under about 80 words, unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
-- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…). Those are only for tool calls.
+- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…, d:…). Those are only for tool calls.
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, or add something to their reading list. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -95,23 +96,17 @@ export const BUDDY_TOOLS: ToolDef[] = [
     }, ['asked']),
   },
   {
-    name: 'add_goal',
-    description: 'Suggest a new goal with its why and a few concrete steps.',
+    // One tool for both since v1.36.0 (the server takes at most 12 tools, and log_done needed a place). Always a card.
+    name: 'add_goal_or_habit',
+    description: 'Suggest a new goal (with its why and a few concrete steps) or a new daily habit to track. Always a card they confirm.',
     input_schema: obj({
-      title: str('The goal, short and concrete.'),
-      why: str('Optional: why it matters to them, in their words where possible.'),
+      type: { type: 'string', enum: ['goal', 'habit'], description: 'goal: something to achieve, with steps. habit: a small thing to do every day.' },
+      title: str('The goal, short and concrete; or the habit name, e.g. "10 min walk".'),
+      why: str('Goals only, optional: why it matters to them, in their words where possible.'),
       area: str('Optional: one of the user\'s life area names.'),
-      target_date: str('Optional target date, YYYY-MM-DD.'),
-      steps: { type: 'array', items: { type: 'string' }, description: 'Optional: 2 to 6 small steps.' },
-    }, ['title']),
-  },
-  {
-    name: 'add_habit',
-    description: 'Suggest a new daily habit to track.',
-    input_schema: obj({
-      name: str('Short habit name, e.g. "10 min walk".'),
-      area: str('Optional: one of the user\'s life area names.'),
-    }, ['name']),
+      target_date: str('Goals only, optional: target date, YYYY-MM-DD.'),
+      steps: { type: 'array', items: { type: 'string' }, description: 'Goals only, optional: 2 to 6 small steps.' },
+    }, ['type', 'title']),
   },
   {
     name: 'set_big_three',
@@ -165,6 +160,16 @@ export const BUDDY_TOOLS: ToolDef[] = [
     description: 'Suggest a journal prompt. If they tap "Write it out", the journal opens with this prompt at the top.',
     input_schema: obj({ prompt: str('One open question, e.g. "What would make tomorrow feel lighter?"') }, ['prompt']),
   },
+  {
+    name: 'log_done',
+    description: 'They did something they do every so often, not daily (haircut, oil change, AC filter, vet, bloodwork): reset its days-since count, or start tracking it.',
+    input_schema: obj({
+      asked,
+      item: str('Name from DRIFT (or d: id), else a short name like "Haircut".'),
+      date: str('"yesterday", a weekday, or YYYY-MM-DD. Leave out for today.'),
+      every_days: { type: 'number', description: 'Only if they said how often: days (6 weeks = 42).' },
+    }, ['asked', 'item']),
+  },
 ];
 
 /**
@@ -208,10 +213,10 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
  * The free backup services get a short request (v1.25.0): their per-minute limits are small, and small models do better with
  * fewer tools. Only the everyday ones; lookups, time blocks, goals and the reading list wait for Claude or the local model.
  */
-export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note'];
+export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, mark something they do every so often as done (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -252,7 +257,9 @@ export type BuddyAction =
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
-  | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null };
+  | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null }
+  /** Drift (v1.36.0): driftId null = a new item called `name` */
+  | { kind: 'log_done'; driftId: string | null; name: string; date: string; everyDays: number | null };
 
 export type FileAs = 'task' | 'goal' | 'journal' | 'spark' | 'reading' | 'note';
 const FILE_AS: FileAs[] = ['task', 'goal', 'journal', 'spark', 'reading', 'note'];
@@ -267,6 +274,8 @@ export interface ActionData {
   categories?: { id: string; name: string }[];
   /** YYYY-MM-DD: a spend can't be logged in the future */
   today?: string;
+  /** Drift items (log_done): an existing one by d:id or by name, else a new one */
+  drift?: Pick<Drift, 'id' | 'name' | 'deleted'>[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
 }
@@ -278,7 +287,7 @@ export function dayWordIn(text: string | undefined): string | null {
 }
 
 /** The tools that can act straight away when the user asked for exactly that (v1.31.0); the rest always wait for a tap. */
-export const ACTS_NOW = ['add_task', 'update_task', 'log_spend', 'start_focus', 'save_note', 'add_reading'];
+export const ACTS_NOW = ['add_task', 'update_task', 'log_spend', 'start_focus', 'save_note', 'add_reading', 'log_done'];
 /** At most this many changes happen by themselves per reply (the rest become cards). */
 export const MAX_ACTS = 6;
 /** True when the model says the user asked for exactly this, for a tool that may act right away. */
@@ -585,6 +594,23 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const steps = Array.isArray(i.steps) ? i.steps.map((x) => clean(x)).filter((x): x is string => !!x).slice(0, 8) : [];
       return { kind: 'add_goal', title, why: clean(i.why, 600), areaId: areaIdFor(i.area, data.areas), target: cleanDate(i.target_date), steps };
     }
+    case 'add_goal_or_habit':
+      return i.type === 'habit' ? parseAction('add_habit', { name: i.title, area: i.area }, data) : parseAction('add_goal', i, data);
+    case 'log_done': {
+      const live = (data.drift ?? []).filter((d) => !d.deleted);
+      const said = clean(i.item, 80);
+      if (!said) return null;
+      const byId = stripPrefix(said, 'd');
+      const hit = live.find((d) => d.id === byId) ?? matchDrift(said, live);
+      const name = hit?.name ?? (said[0].toUpperCase() + said.slice(1));
+      // Same rule as a spend (v1.35.9): in a chat, the model's date counts only when their message names a day.
+      const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
+      const date = data.today ? spendDate(given ?? dayWordIn(data.said), data.today) : cleanDate(i.date);
+      if (!date) return null;
+      const e = typeof i.every_days === 'number' ? i.every_days : Number(clean(i.every_days, 6));
+      const everyDays = isFinite(e) && e >= 1 && e <= 3650 ? Math.round(e) : null;
+      return { kind: 'log_done', driftId: hit?.id ?? null, name, date, everyDays };
+    }
     case 'add_habit': {
       const n = clean(i.name, 80);
       return n ? { kind: 'add_habit', name: n, areaId: areaIdFor(i.area, data.areas) } : null;
@@ -714,6 +740,8 @@ export interface BuddyData {
   money?: MoneyData;
   /** Time & focus: blocks, focus sessions, week plans, and today's phone-calendar events (this device only) */
   time?: Omit<TimeData, 'areas'>;
+  /** Drift (v1.36.0): things done every so often, with days since */
+  drift?: Drift[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
 }
@@ -753,6 +781,10 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   const ps = lean ? [] : peopleSummary(d.people ?? [], today);
   if (ps.length) L.push('', 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
+
+  // Drift is in the lean snapshot too, so every brain can reset the right item from chat ("got a haircut").
+  const ds = driftSummary(d.drift ?? [], today, lean ? 10 : 20);
+  if (ds.length) L.push('', 'DRIFT (things they do every so often, not daily; days since last done; OVERDUE = past their usual gap. When they say they did one, log_done it. Mention an overdue one only when it fits, never as a nag):', ...ds);
 
   const ms = d.money && !lean ? moneySummary(d.money, today) : [];
   if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);
@@ -877,7 +909,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 }
 
 /**
- * Safety net for the prompt rule: take snapshot ids (t:…, g:…, h:… of the user's real records) out of Buddy's text,
+ * Safety net for the prompt rule: take snapshot ids (t:…, g:…, h:…, n:…, d:… of the user's real records) out of Buddy's text,
  * with the brackets around them. Only known ids are touched, so ordinary words with a colon stay.
  */
 export function stripIds(text: string, ids: Iterable<string>): string {
@@ -885,7 +917,7 @@ export function stripIds(text: string, ids: Iterable<string>): string {
   for (const id of ids) {
     if (!id) continue;
     const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tgh]:${esc}\\s*[)\\]]|\\b[tgh]:${esc}\\b`, 'g'), '');
+    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghnd]:${esc}\\s*[)\\]]|\\b[tghnd]:${esc}\\b`, 'g'), '');
   }
   return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1').trim();
 }

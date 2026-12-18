@@ -85,3 +85,12 @@ test('search: extras act on what was typed; empty search suggests; arrow-key ord
   assert.equal(searchAll('keyboard', d, T).top, undefined);
   assert.equal(searchAll('keyboard', { ...d, web: true }, T).top?.key, 'page:shortcuts');
 });
+
+test('search: finds drift items and the Drift page (v1.36.0)', () => {
+  const d = base({ drift: [{ id: 'hc', name: 'Haircut', everyDays: 42, log: ['2026-11-01'], createdAt: T, updatedAt: T }] });
+  const r = searchAll('hair', d, T);
+  assert.equal(r.top?.key, 'drift:hc');
+  assert.deepEqual(r.top?.href, { pathname: '/drift-item', params: { id: 'hc' } });
+  assert.match(r.top?.sub ?? '', /6 weeks ago/);
+  assert.ok([searchAll('drift', d, T).top, ...searchAll('drift', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key.endsWith('drift') && h.kind === 'page'));
+});
