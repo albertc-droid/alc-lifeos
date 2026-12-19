@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, followUpNote, freshCalls, leftoverSpendCalls, missingSpends, roundNote, spendsInMessage, wantsFollowUp, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -113,34 +113,16 @@ async function runBuddy(day: string): Promise<void> {
       );
     }
     reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
-    // One thing per turn (v1.35.7): a small model logs the first of three spends and stops. Ask again with what's done until
-    // it has nothing more to do. Who answered (and the note under the reply) stays the first round's; the words are the last
-    // round's that said something new. If a later round fails, what was already done still stands.
-    const seen = new Set<string>();
-    let calls = freshCalls(reply.calls, seen);
-    let round = calls;
-    let words = reply.text;
-    for (let rounds = 0; wantsFollowUp(round, reply.via, rounds) && calls.filter((c) => actsNow(c.name, c.input)).length < MAX_ACTS; rounds++) {
-      const asked: ApiMessage[] = [...messages, { role: 'assistant', content: roundNote(reply.text, calls) }, { role: 'user', content: followUpNote(missingSpends(last, calls)) }];
-      let more: AiReply;
-      try {
-        more = await askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
-      } catch { break; }
-      const offered = more.calls.filter((c) => c.name !== 'look_up');
-      round = freshCalls(spendsInMessage(offered, calls, last), seen);
-      // Its words count when it did something new, or simply answered; not when everything it tried was a repeat.
-      if (more.text.trim() && (round.length || !offered.length)) words = more.text;
-      if (!round.length) break;
-      calls = [...calls, ...round];
-    }
-    // Still a spend from their message missing after that (v1.35.9: the local model said "those are all logged!" with the
-    // toll fees left out)? Log it as they wrote it. Every brain, Claude included (user's rule, 2026-12-17: a fix for one
-    // route goes to all); it costs no call. Claude isn't asked again above because it makes all its calls at once.
-    calls = [...calls, ...freshCalls(leftoverSpendCalls(last, calls), seen)];
-    reply.calls = calls;
-    reply.text = words;
+    // One thing per turn (v1.35.7), the leftover spends (v1.35.9) and the app's notes taken out of the words (v1.38.2): the
+    // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
+    // later round fails, what was already done still stands.
     const s = useStore.getState();
     const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), today: today(), said: last };
+    const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, messages, (asked) =>
+      askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
+      (c) => !!parseAction(c.name, c.input, data));
+    reply.calls = got.calls;
+    reply.text = got.text;
     const actions: ActionItem[] = [];
     let missed = 0;
     let acted = 0;
