@@ -31,6 +31,7 @@ How you answer:
 - Short. Usually 2 to 4 sentences in one paragraph, under about 80 words, unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
 - Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…, d:…). Those are only for tool calls.
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
+- Lines in square brackets in the chat, like [Did …], [Suggested …], [Looked up …] or [Note from the app …], are written by the app to tell you what happened. Never write one yourself: to do something, call the tool. Text alone changes nothing, so never say you logged or added something unless you called the tool for it in this reply.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
@@ -388,6 +389,8 @@ export function spendsIn(text: string | undefined): { amount: number; note: stri
     const start = Math.max(t.lastIndexOf('. ', at), t.lastIndexOf('!', at), t.lastIndexOf('?', at)) + 1;
     const stop = t.slice(at).search(/[.!?](?:\s|$)/);
     const sentence = t.slice(start, stop < 0 ? t.length : at + stop + 1);
+    // Money coming in isn't a spend either: "got paid 5jt for the project", "received 50k refund" (v1.38.2).
+    if (/\b(?:got|get|getting|was|were|been) paid\b|\b(?:received|earned|income|salary|refund(?:ed)?|gaji|terima)\b/i.test(sentence)) continue;
     if (/\?\s*$/.test(sentence) || /\b(should|would|could|might|will|i'll|i’ll|want|wanna|going to|gonna|plan|planning|budget|tomorrow|next|mau|akan|rencana|besok)\b/i.test(sentence)) continue;
     const after = t.slice(at + m[0].length);
     const a = after.match(new RegExp(`^\\s*(?:rupiah|idr|dollars?|bucks|usd|euros?)?\\s*(?:on|for|at|untuk|buat)\\s+(.+?)${NOTE_END.source}`, 'i'));
@@ -421,10 +424,24 @@ export function missingSpends(said: string | undefined, done: { name: string; in
  * message is logged as written, so "75k on an adapter… also 40k on toll fees" never loses the toll. Only when a spend was
  * already logged from this message (so it's about spending), and never past MAX_ACTS.
  */
-export function leftoverSpendCalls(said: string | undefined, done: { name: string; input: unknown }[]): { id: string; name: string; input: Record<string, unknown> }[] {
-  if (!done.some((c) => c.name === 'log_spend' && actsNow(c.name, c.input))) return [];
+export function leftoverSpendCalls(said: string | undefined, done: { name: string; input: unknown }[], replied = ''): { id: string; name: string; input: Record<string, unknown> }[] {
+  if (!aboutSpending(said, done, replied)) return [];
   const room = MAX_ACTS - done.filter((c) => actsNow(c.name, c.input)).length;
   return missingSpends(said, done).slice(0, Math.max(0, room)).map((s) => ({ id: '', name: 'log_spend', input: { asked: true, amount: s.amount, note: s.note } }));
+}
+
+/** "Spent", "paid", "bought", "habis", "bayar", "beli"…: their message says money already went out (v1.38.2). */
+const SPENT_RE = /\b(spent|paid|bought|tipped|topped up|habis|bayar|bayarin|beli|belanja|keluar)\b/i;
+
+/**
+ * Is this message about money they spent, so the spends it names can be logged as written? (v1.38.2) Yes when a spend from
+ * it was already logged (v1.35.9's rule), when it says "spent / paid / bought…", or when the reply claims it logged
+ * something (Cloudflare said "Logged." with no tool call at all, so the 100k flazz top-up never reached Money).
+ */
+export function aboutSpending(said: string | undefined, done: { name: string; input: unknown }[], replied = ''): boolean {
+  if (done.some((c) => c.name === 'log_spend' && actsNow(c.name, c.input))) return true;
+  if (SPENT_RE.test(said ?? '')) return true;
+  return /\[Did log_spend|\blogged\b|\bcatat|\btercatat/i.test(replied);
 }
 
 /**
@@ -452,6 +469,44 @@ export function spendsInMessage<C extends { name: string; input: unknown }>(call
 export const wantsFollowUp = (calls: { name: string; input: unknown }[], via: string | undefined, rounds: number): boolean =>
   via !== 'claude' && rounds < MAX_FOLLOW_UPS && calls.some((c) => actsNow(c.name, c.input));
 
+/**
+ * Everything Buddy does for one message (v1.38.2: moved out of the chat screen so it can be tested for every route). A
+ * small model makes one call per reply, so after a round that did something they asked for it's asked again with what's
+ * done, until nothing new comes back; then any spend from their message that's still missing is logged as they wrote it.
+ * The same steps run whoever answered: local model, Groq, Cloudflare, OpenRouter or Claude (Claude isn't asked again,
+ * because it makes all its calls at once, but it gets the leftover step). The words are the last round's that said
+ * something new, with the app's own notes taken out.
+ */
+export async function gatherCalls<C extends RawCall>(
+  first: { text: string; calls: C[]; via?: string },
+  said: string | undefined,
+  history: ApiMessage[],
+  askAgain: (messages: ApiMessage[]) => Promise<{ text: string; calls: C[] }>,
+  /** Whether a call will really become a card (parseAction): a spend call that won't doesn't cover its amount. */
+  valid: (c: RawCall) => boolean = () => true,
+): Promise<{ calls: RawCall[]; text: string }> {
+  const seen = new Set<string>();
+  let calls: RawCall[] = freshCalls(first.calls, seen);
+  let round: RawCall[] = calls;
+  let words = stripAppNotes(first.text);
+  let replied = first.text;
+  for (let rounds = 0; wantsFollowUp(round, first.via, rounds) && calls.filter((c) => actsNow(c.name, c.input)).length < MAX_ACTS; rounds++) {
+    const asked: ApiMessage[] = [...history, { role: 'assistant', content: roundNote(stripAppNotes(first.text), calls) }, { role: 'user', content: followUpNote(missingSpends(said, calls)) }];
+    let more: { text: string; calls: C[] };
+    try { more = await askAgain(asked); } catch { break; }
+    replied += `\n${more.text}`;
+    const offered = more.calls.filter((c) => c.name !== 'look_up');
+    round = freshCalls(spendsInMessage(offered, calls, said), seen);
+    // Its words count when it did something new, or simply answered; not when everything it tried was a repeat.
+    const said2 = stripAppNotes(more.text);
+    if (said2 && (round.length || !offered.length)) words = said2;
+    if (!round.length) break;
+    calls = [...calls, ...round];
+  }
+  calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
+  return { calls, text: words };
+}
+
 /** What the assistant did in a round, as the history the next round reads ("[Did log_spend {…}]"). */
 export function roundNote(text: string, calls: { name: string; input: unknown }[]): string {
   const did = calls.map((c) => {
@@ -460,6 +515,38 @@ export function roundNote(text: string, calls: { name: string; input: unknown }[
     return `[Did ${c.name} ${JSON.stringify(i)}]`;
   });
   return [text.trim(), ...did].filter(Boolean).join('\n') || '[Did nothing]';
+}
+
+// ---------- the app's own notes (v1.38.2) ----------
+// The chat history shows a model what happened as bracketed notes ("[Did log_spend {…}: done right away, as they asked]").
+// Cloudflare's Llama copied one into its answer as text, so the user saw it, and nothing was logged. These are taken out of
+// every reply, whichever brain wrote it, and out of the history too, so a leaked one doesn't teach the next reply.
+const NOTE_START = /\[(?:Did\b|Suggested\b|Looked up\b|look_up\b|Note from the app\b)/g;
+
+/** The reply's text without any app note a model wrote into it ("[Did …]", "[Suggested …]", "[Note from the app …]"). */
+export function stripAppNotes(text: string): string {
+  if (!text || !text.includes('[')) return text;
+  let out = '';
+  let from = 0;
+  for (const m of text.matchAll(NOTE_START)) {
+    const at = m.index ?? 0;
+    if (at < from) continue;
+    // Find the bracket that closes this one, skipping brackets inside JSON strings; a note that never closes runs to the end.
+    let depth = 0;
+    let inStr = false;
+    let end = text.length;
+    for (let i = at; i < text.length; i++) {
+      const ch = text[i];
+      if (inStr) { if (ch === '\\') i++; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === '[') depth++;
+      else if (ch === ']' && --depth === 0) { end = i + 1; break; }
+    }
+    out += text.slice(from, at);
+    from = end;
+  }
+  out += text.slice(from);
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').replace(/ {2,}/g, ' ').trim();
 }
 
 /** A spend category from the note when the model gave none: a few everyday words (English and Indonesian). */
@@ -767,7 +854,7 @@ export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
       ? `[Did ${actionNote(a.action)}: ${a.status === 'undone' ? 'they undid it' : 'done right away, as they asked'}]`
       : `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`));
     const looked = (m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
-    const said = m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.text.trim();
+    const said = m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.role === 'user' ? m.text.trim() : stripAppNotes(m.text);
     const content = [...looked, said, ...notes].filter(Boolean).join('\n');
     if (!content) continue;
     const last = out[out.length - 1];

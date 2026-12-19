@@ -105,10 +105,14 @@ test('several: what is still missing is named to the model, then logged as writt
   assert.match(followUpNote(missingSpends(told, [adapter])), /Still not logged from their message: 40000 for "toll fees"/);
   assert.equal(followUpNote([]), FOLLOW_UP_NOTE);
   assert.deepEqual(leftoverSpendCalls(told, [adapter]), [{ id: '', name: 'log_spend', input: { asked: true, amount: 40000, note: 'toll fees' } }]);
-  // Nothing left, or nothing logged from this message yet (so it may not be about spending): nothing added.
+  // Nothing left: nothing added.
   assert.deepEqual(leftoverSpendCalls(told, [adapter, { name: 'log_spend', input: { asked: true, amount: '40,000 rupiah', note: 'Toll' } }]), []);
-  assert.deepEqual(leftoverSpendCalls(told, []), []);
-  assert.deepEqual(leftoverSpendCalls(told, [{ name: 'log_spend', input: { asked: false, amount: '75k' } }]), []);
+  // v1.38.2: "Spent…" says it's about spending, so a model that logged nothing (Cloudflare: "Logged." as text) still gets
+  // both spends logged; a spend it only suggested (a card) still covers its own amount.
+  assert.deepEqual(leftoverSpendCalls(told, []).map((c) => c.input.amount), [75000, 40000]);
+  assert.deepEqual(leftoverSpendCalls(told, [{ name: 'log_spend', input: { asked: false, amount: '75k' } }]).map((c) => c.input.amount), [40000]);
+  // Without a spending word, and nothing logged or claimed, the message may not be about spending: nothing added.
+  assert.deepEqual(leftoverSpendCalls('75k on a USB adapter, is that a lot', []), []);
   assert.equal(spendAmount('40,000 rupiah'), 40000);
   assert.equal(spendAmount('40k toll'), 40000);
 });

@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.38.2 (2026-12-19)
+- **Buddy logs every spend you list in one message, whichever AI answers.** "Spent 70k on haircut and 50k on tip" gives two spends. When a backup AI only *says* it logged something without really doing it (Cloudflare answered "Spent 100k on flazz top up" with "Logged." and nothing reached Money), Buddy now logs the spends you wrote himself. Money coming in ("got paid", "refund") and plans ("should I spend…", "tomorrow") are left alone.
+- **No more strange "[Did log_spend …]" text in Buddy's replies.** That's a note the app keeps for itself; a backup AI copied it into its answer. It's now taken out of every reply, and out of what the AI reads next time, so it doesn't get copied again.
+
 ## 1.38.1 (2026-12-19)
 - **Quick capture is now the top row of the + menu**, in the same style as Task, Note, Journal and Focus, instead of a different-looking button at the bottom. It's the fastest way to jot something down, so it sits where your thumb lands first.
 - **Roomier typing boxes.** Quick capture's box is two lines tall with larger text and grows as you type, with the mic inside it. The task editor's name and notes boxes and the focus timer's "what to focus on" box are bigger too. Pressing return in quick capture still saves.
