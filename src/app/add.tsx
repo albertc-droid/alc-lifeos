@@ -8,7 +8,7 @@ import { closeSheet } from '@/components/Sheet';
 import { isMac, Kbd, keyLabel, useShortcutsOn } from '@/components/Shortcuts';
 import type { IconName } from '@/components/ui';
 import { tick } from '@/lib/haptics';
-import { PLUS_MAIN, PLUS_ROWS, plusHref, type PlusItem } from '@/lib/plusMenu';
+import { PLUS_ROWS, plusHref, type PlusItem } from '@/lib/plusMenu';
 import { today } from '@/lib/store';
 import { font, radius, useTheme, useWide } from '@/theme';
 
@@ -19,8 +19,8 @@ const hasMouse = () => Platform.OS === 'web' && typeof window !== 'undefined' &&
 
 /**
  * The + menu (v1.29.0, after Slack's, from the user's screenshot): a floating glass card just above the tab bar,
- * grown out of the + on the right. Four rows (icon tile, bold name, a grey line under it) open the full pages;
- * the wide pill at the bottom opens quick capture, the one-line card the + opened on its own before.
+ * grown out of the + on the right. Five rows (icon tile, bold name, a grey line under it): Quick capture on top
+ * (v1.38.1; a wide outline pill at the bottom before), then the full pages: task, note, journal, focus.
  * Backdrop tap, Escape (web) and Android's Back close it. C and the widget still open quick capture directly.
  */
 export default function AddMenu() {
@@ -107,16 +107,6 @@ export default function AddMenu() {
                   {keys && item.shortcut ? <Kbd small label={keyLabel(item.shortcut, mac)} /> : null}
                 </Pressable>
               ))}
-              <Pressable onPress={() => pick(PLUS_MAIN)} accessibilityRole="menuitem" accessibilityLabel={PLUS_MAIN.title} accessibilityHint={PLUS_MAIN.sub}
-                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({
-                  marginTop: 8, height: 54, borderRadius: radius.pill, borderWidth: 1, borderColor: t.dark ? 'rgba(255,255,255,0.14)' : t.field,
-                  flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9,
-                  backgroundColor: pressed || hovered ? t.selected : 'transparent', transform: [{ scale: pressed ? 0.98 : 1 }],
-                })}>
-                <Ionicons name={PLUS_MAIN.icon as IconName} size={20} color={t.ink} />
-                <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontFamily: font.sansSemi, fontSize: 17, lineHeight: 22, color: t.ink }}>{PLUS_MAIN.title}</Text>
-                {keys ? <View style={{ position: 'absolute', right: 16 }}><Kbd small label={keyLabel('capture', mac)} /></View> : null}
-              </Pressable>
             </View>
           </Glass>
         </Animated.View>

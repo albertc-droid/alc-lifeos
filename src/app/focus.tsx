@@ -95,7 +95,7 @@ function Setup({ mins: initialMins, blockId, taskId }: { mins?: number; blockId?
           {choices.map((c) => <Chip key={c.title} label={c.title} active={what?.title === c.title} onPress={() => { setWhat(what?.title === c.title ? null : c); setText(''); }} />)}
         </Row>
       ) : null}
-      <Field value={what ? '' : text} onChangeText={(v) => { setText(v); setWhat(null); }} placeholder={choices.length ? 'Or type something else' : 'e.g. Write the report'}
+      <Field big value={what ? '' : text} onChangeText={(v) => { setText(v); setWhat(null); }} placeholder={choices.length ? 'Or type something else' : 'e.g. Write the report'}
         accessibilityLabel="What to focus on" returnKeyType="done" />
       <View style={{ gap: 8 }}>
         <Text style={[type.smallMedium, { color: t.mute, textAlign: 'center' }]}>Life area</Text>

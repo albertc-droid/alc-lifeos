@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.38.1 (2026-12-19)
+- **Quick capture is now the top row of the + menu**, in the same style as Task, Note, Journal and Focus, instead of a different-looking button at the bottom. It's the fastest way to jot something down, so it sits where your thumb lands first.
+- **Roomier typing boxes.** Quick capture's box is two lines tall with larger text and grows as you type, with the mic inside it. The task editor's name and notes boxes and the focus timer's "what to focus on" box are bigger too. Pressing return in quick capture still saves.
+
 ## 1.38.0 (2026-12-18)
 - **Renewals: never miss a date that comes round once a year or once every few years.** Hub → Renewals keeps things like car insurance, road tax, a passport, a driving licence or a warranty, each with the day it renews or expires. Type "Car insurance 3 March every year" and it's saved. Each one shows how long is left, and when it's close (a month before, or three months for documents like a passport) Today shows a Renewals card with a **Renewed** button that moves the date on by itself (with Undo).
 - **Tell Buddy instead of typing.** "My car insurance renews 3 March" sets the date, and "renewed the road tax today" moves it to next year. This works whichever AI answers (your local model, the free ones or Claude). Notes you write on a renewal stay private and are never sent to the AI.
