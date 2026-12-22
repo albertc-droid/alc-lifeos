@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.39.0 (2026-12-22)
+- **A spend that is one of your Drift items resets it too.** Tell Buddy "Spent 70k on haircut" and it logs the spend in Money and resets Haircut in Drift, so you don't have to say it twice. The spend's card says "Resets Haircut in Drift", and one Undo takes back both. It works whichever AI answers, and also when you type a spend on the Money page ("70k haircut").
+- **It only resets when the spend clearly is that thing:** every word of the Drift name has to be in the spend ("barber", "hair cut" and "potong rambut" count as a haircut; "vet bill" counts as a vet visit). "Cooking oil" never resets "Oil change", "lunch" never resets "Lunch with Dad", and a spend never starts tracking something new.
+
 ## 1.38.2 (2026-12-19)
 - **Buddy logs every spend you list in one message, whichever AI answers.** "Spent 70k on haircut and 50k on tip" gives two spends. When a backup AI only *says* it logged something without really doing it (Cloudflare answered "Spent 100k on flazz top up" with "Logged." and nothing reached Money), Buddy now logs the spends you wrote himself. Money coming in ("got paid", "refund") and plans ("should I spend…", "tomorrow") are left alone.
 - **No more strange "[Did log_spend …]" text in Buddy's replies.** That's a note the app keeps for itself; a backup AI copied it into its answer. It's now taken out of every reply, and out of what the AI reads next time, so it doesn't get copied again.

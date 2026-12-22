@@ -14,7 +14,7 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
-import { driftSummary, matchDrift } from './drift.ts';
+import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
@@ -36,7 +36,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -256,7 +256,8 @@ export type BuddyAction =
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
   | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
   | { kind: 'start_journal'; prompt: string }
-  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string }
+  /** driftId (v1.39.0): a drift item the spend clearly is ("haircut" → Haircut); logging it resets that item too */
+  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null }
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
@@ -294,6 +295,20 @@ export interface ActionData {
 export function dayWordIn(text: string | undefined): string | null {
   const found = new Set((text ?? '').toLowerCase().match(/\b(yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g) ?? []);
   return found.size === 1 ? [...found][0] : null;
+}
+
+/**
+ * One reset per drift item per message (v1.39.0): a spend leaves its drift item alone when the same message also marks that item
+ * done (log_done) or an earlier spend already resets it ("70k on haircut, 20k haircut tip" resets Haircut once).
+ */
+export function linkSpendsToDrift(actions: BuddyAction[]): BuddyAction[] {
+  const taken = new Set(actions.flatMap((a) => (a.kind === 'log_done' && a.driftId ? [a.driftId] : [])));
+  return actions.map((a) => {
+    if (a.kind !== 'log_spend' || !a.driftId) return a;
+    if (taken.has(a.driftId)) { const { driftId: _, ...rest } = a; return rest; }
+    taken.add(a.driftId);
+    return a;
+  });
 }
 
 /** The tools that can act straight away when the user asked for exactly that (v1.31.0); the rest always wait for a tap. */
@@ -718,7 +733,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
       const date = data.today ? spendDate(given ?? dayWordIn(data.said), data.today) : cleanDate(i.date);
       if (!date) return null;
-      return { kind: 'log_spend', amount, note, categoryId, date };
+      const drift = data.drift ? driftForSpend(note, data.drift) : null;
+      return { kind: 'log_spend', amount, note, categoryId, date, ...(drift ? { driftId: drift.id } : {}) };
     }
     case 'start_focus': {
       const m = typeof i.minutes === 'number' ? i.minutes : Number(clean(i.minutes, 6));
