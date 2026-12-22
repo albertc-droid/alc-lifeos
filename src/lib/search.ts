@@ -2,18 +2,19 @@
 // Pure (no React, no store), so Node can test it. The window itself is src/app/search.tsx.
 //
 // What it finds: Buddy's pages and quick actions, tasks, goals (and their milestones), habits, notes, the reading
-// list and its highlights, people, drift items, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks.
+// list and its highlights, people, drift items, renewals, files and folders, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks.
 // Every word typed has to appear somewhere in the thing (in any order, accents and capitals ignored); a word that
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
 import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { fmtMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
-import type { Area, Asset, Bill, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
+import { fileLine, KIND_INFO, kindOfFile, whereText } from './files.ts';
+import type { Area, Asset, Bill, FileItem, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
-  | 'drift' | 'asset' | 'entry' | 'spark' | 'money' | 'block';
+  | 'drift' | 'asset' | 'file' | 'entry' | 'spark' | 'money' | 'block';
 
 export type HitHref = string | { pathname: string; params: Record<string, string> };
 
@@ -68,6 +69,8 @@ export interface SearchData {
   drift?: Drift[];
   /** Renewals (v1.38.0); missing = none */
   assets?: Asset[];
+  /** Files and folders (v1.41.0); missing = none */
+  files?: FileItem[];
   entries: Entry[];
   sparks: Spark[];
   spends: Spend[];
@@ -83,7 +86,7 @@ export interface SearchData {
 
 export const GROUP_LABEL: Record<HitKind, string> = {
   action: 'Actions', page: 'Pages', task: 'Tasks', goal: 'Goals', habit: 'Habits', note: 'Notes', read: 'Reading list',
-  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
+  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', file: 'Files', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
 };
 
 /** How many hits a group shows before "Show n more". */
@@ -219,6 +222,7 @@ export const PAGES: Place[] = [
   { id: 'people', title: 'People', sub: 'Keep in touch', icon: 'people-outline', href: '/people', words: 'friends family contacts birthdays relationships' },
   { id: 'drift', title: 'Drift', sub: 'Days since the every-so-often things', icon: 'hourglass-outline', href: '/drift', words: 'days since last done haircut oil change filter vet dentist routine maintenance due again' },
   { id: 'renewals', title: 'Renewals', sub: 'Insurance, road tax, passport and warranty dates', icon: 'shield-checkmark-outline', href: '/renewals', words: 'renewal renew expiry expires insurance road tax stnk passport licence license visa warranty registration assets car documents' },
+  { id: 'files', title: 'Files', sub: 'Your private storage for documents', icon: 'folder-open-outline', href: '/files', words: 'documents document vault cloud storage drive upload pdf scan scans receipts receipt papers folders attachments' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
   { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
@@ -347,6 +351,18 @@ function candidates(d: SearchData): Cand[] {
     const sub = first ? `${(a.dates.length > 1 || first.label !== kindOf(a.kind).date) ? `${first.label}: ` : ''}${statusText(first, a.kind, d.today).toLowerCase()} · ${fmtDate(first.due, d.today)}` : 'No date yet';
     out.push({ hit: { key: `asset:${a.id}`, kind: 'asset', title: a.name, sub, icon: kindOf(a.kind).icon, href: idHref('/asset', a.id), at: a.updatedAt },
       title: a.name, more: [(a.dates ?? []).map((x) => x.label).join(' ')], boost: st && st.status !== 'ok' ? 4 : 2 });
+  }
+  const files = d.files ?? [];
+  for (const f of files) {
+    if (f.deleted) continue;
+    const where = whereText(files, f.parent ?? null);
+    if (f.kind === 'folder') {
+      out.push({ hit: { key: `file:${f.id}`, kind: 'file', title: f.name, sub: f.parent ? `Folder in ${where}` : 'Folder in Files', icon: 'folder-outline', href: { pathname: '/files', params: { folder: f.id } }, at: f.updatedAt },
+        title: f.name, more: [where], boost: 2 });
+      continue;
+    }
+    out.push({ hit: { key: `file:${f.id}`, kind: 'file', title: f.name, sub: `${where} · ${fileLine(f)}`, icon: KIND_INFO[kindOfFile(f)].icon, href: idHref('/file', f.id), at: f.updatedAt },
+      title: f.name, more: [where, KIND_INFO[kindOfFile(f)].word, f.ext ?? ''], boost: 1 });
   }
   for (const e of d.entries) {
     if (e.deleted) continue;

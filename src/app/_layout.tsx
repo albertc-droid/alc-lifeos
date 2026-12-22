@@ -75,6 +75,8 @@ export default function RootLayout() {
           <Stack.Screen name="drift-item" />
           <Stack.Screen name="renewals" />
           <Stack.Screen name="asset" />
+          <Stack.Screen name="files" />
+          <Stack.Screen name="file" />
           <Stack.Screen name="money" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />

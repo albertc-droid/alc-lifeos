@@ -5,6 +5,7 @@ import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { markDone } from '@/components/Drift';
 import { renewNow } from '@/components/Renewals';
+import { uploadInto } from '@/components/Files';
 import { useMoney } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
@@ -19,9 +20,11 @@ import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMoney } from '@/lib/money';
 import { reachOut } from '@/lib/people';
-import { selectAssets, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { selectAssets, selectDrift, selectFiles, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
+import { fmtSize, totals } from '@/lib/files';
+import { usePendingCount } from '@/lib/fileStore';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 import { Badge, badgeKey } from '@/components/Shortcuts';
@@ -177,6 +180,8 @@ function useTiles(d: string): Tile[] {
   const people = useStore(useShallow(selectPeople));
   const drift = useStore(useShallow(selectDrift));
   const assets = useStore(useShallow(selectAssets));
+  const files = useStore(useShallow(selectFiles));
+  const filesUp = usePendingCount();
   const m = useMoney();
   const entries = useStore((s) => s.entries);
   const journal = useStore((s) => s.journal);
@@ -206,6 +211,10 @@ function useTiles(d: string): Tile[] {
   const lateR = closeR.filter((x) => renewalState(x.date, x.asset.kind, d).status === 'late').length;
   const allR = flatten(assets);
   const nextR = allR.sort((a, b) => a.date.due.localeCompare(b.date.due))[0];
+
+  // Files
+  const ft = totals(files);
+  const newestFile = files.filter((x) => x.kind === 'file').sort((a, b) => b.createdAt - a.createdAt)[0];
 
   // Second brain
   const inbox = inboxNotes(notes);
@@ -263,6 +272,14 @@ function useTiles(d: string): Tile[] {
       open: () => router.push('/renewals'),
       action: topR && topR.date.everyMonths ? { label: 'Renewed', icon: 'checkmark', run: () => renewNow(topR.asset, topR.date, d) }
         : allR.length || assets.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/renewals') },
+    }),
+    tile({
+      id: 'files', title: 'Files', icon: 'folder-open-outline', color: '#6366F1',
+      glance: filesUp ? `Uploading ${filesUp} ${filesUp === 1 ? 'file' : 'files'}…` : ft.files ? `${ft.files} ${ft.files === 1 ? 'file' : 'files'} · ${fmtSize(ft.bytes)}` : 'PDFs, scans and receipts, on every device',
+      more: newestFile ? `Latest: ${newestFile.name}` : undefined,
+      open: () => router.push('/files'),
+      // Upload starts from the tap itself (the website's file chooser only opens straight from a tap), then the page opens.
+      action: { label: 'Upload', icon: 'cloud-upload-outline', run: () => { void uploadInto(null, 'file'); router.push('/files'); } },
     }),
     tile({
       id: 'notes', title: 'Notes', icon: 'bulb-outline', color: '#F59E0B', alert: inbox.length >= 5,

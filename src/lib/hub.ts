@@ -1,7 +1,7 @@
 // The Hub (v1.23.0): one place for every part of Buddy, hub and spoke. Pure, so Node can test it.
 
 /** Every tile, in its resting order. Journal, Goals, Tasks and Today are tabs, so they aren't tiles. */
-export const HUB_IDS = ['time', 'habits', 'drift', 'renewals', 'notes', 'reading', 'money', 'people', 'review', 'insights', 'health', 'buddy', 'settings'] as const;
+export const HUB_IDS = ['time', 'habits', 'drift', 'renewals', 'files', 'notes', 'reading', 'money', 'people', 'review', 'insights', 'health', 'buddy', 'settings'] as const;
 export type HubId = (typeof HUB_IDS)[number];
 
 /** Pinned until the user changes it: Time & focus, and Habits (which lost its tab to the Hub). */

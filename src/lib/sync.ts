@@ -3,6 +3,7 @@
 //   pull: every server row whose `synced_at` is past our cursor (server clock, so device clock skew can't hide rows)
 import { AppState } from 'react-native';
 import { create } from 'zustand';
+import { flushFileUploads } from './fileStore';
 import { flushUploads } from './media';
 import { supabase } from './supabase.ts';
 import { useStore } from './store.ts';
@@ -77,6 +78,7 @@ async function doSync() {
     }
     // Photos and voice notes added offline or signed out go up now.
     void flushUploads();
+    void flushFileUploads();
   } catch (e) {
     useSyncStatus.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
   }
