@@ -80,7 +80,7 @@ export const KIND_INFO: Record<FileKind, { icon: string; word: string; color: st
   text: { icon: 'reader-outline', word: 'Text', color: '#64748B' },
   audio: { icon: 'musical-notes-outline', word: 'Audio', color: '#EC4899' },
   video: { icon: 'film-outline', word: 'Video', color: '#06B6D4' },
-  archive: { icon: 'archive-outline', word: 'Zip', color: '#A16207' },
+  archive: { icon: 'archive-outline', word: 'Zip', color: '#78716C' },
   other: { icon: 'document-attach-outline', word: 'File', color: '#64748B' },
 };
 

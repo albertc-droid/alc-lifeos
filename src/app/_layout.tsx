@@ -77,6 +77,8 @@ export default function RootLayout() {
           <Stack.Screen name="asset" />
           <Stack.Screen name="files" />
           <Stack.Screen name="file" />
+          <Stack.Screen name="decisions" />
+          <Stack.Screen name="decision" />
           <Stack.Screen name="money" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />

@@ -49,7 +49,7 @@ export async function uploadInto(parent: ID | null, from: 'file' | 'library' | '
 /** A file's icon in a soft tile of its colour. */
 export function FileIcon({ f, size = 40 }: { f: FileItem; size?: number }) {
   const t = useTheme();
-  const k = f.kind === 'folder' ? { icon: 'folder-outline', color: '#6366F1' } : KIND_INFO[kindOfFile(f)];
+  const k = f.kind === 'folder' ? { icon: 'folder-outline', color: '#A16207' } : KIND_INFO[kindOfFile(f)];
   return (
     <View style={{ width: size, height: size, borderRadius: size / 3.4, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k.color}${t.dark ? '33' : '1A'}` }}>
       <Ionicons name={k.icon as never} size={size * 0.48} color={k.color} />

@@ -3,7 +3,7 @@
 -- and writable only by its owner. Any type of file, up to 50 MB each (the free plan's limit). Safe to run more than once.
 alter table public.items drop constraint if exists items_collection_check;
 alter table public.items add constraint items_collection_check
-  check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health','people','money','spends','bills','pots','wants','worth','blocks','focus','plans','notes','reads','prefs','drift','assets','files'));
+  check (collection in ('areas','tasks','goals','habits','journal','reviews','telos','sparks','friction','entries','health','people','money','spends','bills','pots','wants','worth','blocks','focus','plans','notes','reads','prefs','drift','assets','decisions','files'));
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('files', 'files', false, 52428800, null)

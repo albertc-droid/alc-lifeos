@@ -182,7 +182,7 @@ test('lean tools: only the everyday seven, and the full list is unchanged', () =
   const tools = leanTools(buddyTools(true));
   assert.deepEqual(tools.map((t) => t.name).sort(), [...LEAN_TOOL_NAMES].sort());
   assert.equal(buddyTools(true).length, BUDDY_TOOLS.length + 1);
-  assert.ok(JSON.stringify(tools).length < 5000); // 7 tools since v1.36.0 (log_done; 6 since v1.31.0); log_done's renewal fields since v1.38.0
+  assert.ok(JSON.stringify(tools).length < 5600); // 7 tools since v1.36.0 (log_done; 6 since v1.31.0); log_done's renewal fields since v1.38.0; save_note's decision fields since v1.39.0
 });
 
 // ---------- buddy-free: the pure parts ----------

@@ -20,11 +20,12 @@ import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMoney } from '@/lib/money';
 import { reachOut } from '@/lib/people';
-import { selectAssets, selectDrift, selectFiles, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
 import { fmtSize, totals } from '@/lib/files';
 import { usePendingCount } from '@/lib/fileStore';
+import { dueReviews, outcomeLine, reviewStatus, statusLine } from '@/lib/decisions';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
 import { Badge, badgeKey } from '@/components/Shortcuts';
@@ -180,6 +181,7 @@ function useTiles(d: string): Tile[] {
   const people = useStore(useShallow(selectPeople));
   const drift = useStore(useShallow(selectDrift));
   const assets = useStore(useShallow(selectAssets));
+  const decisions = useStore(useShallow(selectDecisions));
   const files = useStore(useShallow(selectFiles));
   const filesUp = usePendingCount();
   const m = useMoney();
@@ -211,6 +213,11 @@ function useTiles(d: string): Tile[] {
   const lateR = closeR.filter((x) => renewalState(x.date, x.asset.kind, d).status === 'late').length;
   const allR = flatten(assets);
   const nextR = allR.sort((a, b) => a.date.due.localeCompare(b.date.due))[0];
+
+  // Decisions
+  const dueC = dueReviews(decisions, d, 9);
+  const topC = dueC[0];
+  const nextC = decisions.filter((x) => reviewStatus(x, d) === 'waiting').sort((a, b) => (a.reviewOn ?? '').localeCompare(b.reviewOn ?? ''))[0];
 
   // Files
   const ft = totals(files);
@@ -274,7 +281,14 @@ function useTiles(d: string): Tile[] {
         : allR.length || assets.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/renewals') },
     }),
     tile({
-      id: 'files', title: 'Files', icon: 'folder-open-outline', color: '#6366F1',
+      id: 'decisions', title: 'Decisions', icon: 'git-branch-outline', color: '#6366F1', alert: dueC.length > 0,
+      glance: topC ? `Look back: ${topC.title}` : nextC ? `Next look back: ${statusLine(nextC, d).replace(/^Look back /, '')}` : decisions.length ? outcomeLine(decisions) || `${decisions.length} kept` : 'Note a decision, look back later',
+      more: dueC.length > 1 ? `${dueC.length} to look back on` : topC ? 'How did it turn out?' : undefined,
+      open: () => router.push('/decisions'),
+      action: topC ? { label: 'Look back', icon: 'arrow-forward', run: () => router.push({ pathname: '/decision', params: { id: topC.id } }) } : { label: 'Add', icon: 'add', run: () => router.push('/decisions') },
+    }),
+    tile({
+      id: 'files', title: 'Files', icon: 'folder-open-outline', color: '#A16207',
       glance: filesUp ? `Uploading ${filesUp} ${filesUp === 1 ? 'file' : 'files'}…` : ft.files ? `${ft.files} ${ft.files === 1 ? 'file' : 'files'} · ${fmtSize(ft.bytes)}` : 'PDFs, scans and receipts, on every device',
       more: newestFile ? `Latest: ${newestFile.name}` : undefined,
       open: () => router.push('/files'),
