@@ -7,6 +7,7 @@ import { mainText } from '@/lib/buddyChat';
 import { daysBetween, dueLabel, fmtDay, pastDayLabel } from '@/lib/dates';
 import { gapLabel, lastDone } from '@/lib/drift';
 import { fmtDate, kindOf, repeatLabel, whenText } from '@/lib/renewals';
+import { outcomeOf } from '@/lib/decisions';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
@@ -169,6 +170,13 @@ function useLook(a: BuddyAction): Look {
         details: [`${label} ${fmtDate(a.due, d)} (${left < 0 ? `passed ${whenText(left)}` : whenText(left)})`, repeatLabel(a.everyMonths),
           a.renewedOn && a.renewedOn !== d ? `Renewed ${pastDayLabel(a.renewedOn, d)}` : null, a.was && a.was !== a.due ? `Was ${fmtDate(a.was, d)}` : null].filter(Boolean) as string[] };
     }
+    case 'decision':
+      return { icon: 'git-branch-outline', label: 'Decision journal', doneLabel: 'Saved to your decisions', yes: 'Save it', title: a.title, editable: true,
+        details: [a.why ? `Why: ${a.why}` : null, a.expect ? `You expect: ${a.expect}` : null,
+          a.reviewOn ? `Look back ${whenText(daysBetween(d, a.reviewOn))} · ${fmtDate(a.reviewOn, d)}` : 'No look back', area(a.areaId)].filter(Boolean) as string[] };
+    case 'decision_review':
+      return { icon: 'git-branch-outline', label: 'Decision · looked back', doneLabel: 'Outcome saved', yes: 'Save it', title: a.title, editable: false,
+        details: [outcomeOf(a.outcome)?.label ?? null, a.note].filter(Boolean) as string[] };
     case 'add_reading':
       return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,
         doneLabel: 'On your reading list', yes: 'Add it', title: a.title, editable: true, details: [a.by ? `by ${a.by}` : null, area(a.areaId)].filter(Boolean) as string[] };

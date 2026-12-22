@@ -103,3 +103,12 @@ test('search: finds renewal things and the Renewals page (v1.38.0)', () => {
   assert.ok([searchAll('insurance', d, T).top, ...searchAll('insurance', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key === 'asset:car'));
   assert.ok([searchAll('passport', d, T).top, ...searchAll('passport', d, T).groups.flatMap((g) => g.hits)].some((h) => h?.key.endsWith('renewals') && h.kind === 'page'));
 });
+
+test('search: finds decisions and the Decisions page (v1.39.0)', () => {
+  const d = base({ decisions: [{ id: 'gym', title: 'Switch to the gym near work', why: 'closer to the office', date: '2026-09-01', reviewOn: '2026-12-01', review: null, createdAt: T, updatedAt: T }] });
+  const all = (q: string) => { const r = searchAll(q, d, T); return [r.top, ...r.groups.flatMap((g) => g.hits)]; };
+  assert.equal(searchAll('gym', d, T).top?.key, 'decision:gym');
+  assert.deepEqual(searchAll('gym', d, T).top?.href, { pathname: '/decision', params: { id: 'gym' } });
+  assert.ok(all('office').some((h) => h?.key === 'decision:gym'));
+  assert.ok(all('decision journal').some((h) => h?.key.endsWith('decisions') && h.kind === 'page'));
+});

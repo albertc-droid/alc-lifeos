@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.39.0 (2026-12-22)
+- **Decision journal: Hub → Decisions.** Note a decision in one line ("Took the new job because it's closer to home"), then add what you expect to happen. In 3 months (or when you pick: a month, 6 months, a year, a day of your own) it comes back on Today with one question: how did it turn out? Tap Better, As expected or Worse, say whether you'd make the same call again, and add a note. "Not yet" asks again in two weeks. Nothing shows on Today until a look-back day comes.
+- **Tell Buddy instead.** "Log a decision: I'm switching gyms because the new one opens at 6" saves it (with an Undo), and when a look-back day comes Buddy may ask how it went; telling him ("the gym switch worked out better than I thought") saves the answer. Works whichever AI answers: your local model, Groq, Cloudflare, OpenRouter or Claude. A decision that mentions a price isn't logged as a spend too.
+- Search finds your decisions, and why you made them.
+
 ## 1.38.2 (2026-12-19)
 - **Buddy logs every spend you list in one message, whichever AI answers.** "Spent 70k on haircut and 50k on tip" gives two spends. When a backup AI only *says* it logged something without really doing it (Cloudflare answered "Spent 100k on flazz top up" with "Logged." and nothing reached Money), Buddy now logs the spends you wrote himself. Money coming in ("got paid", "refund") and plans ("should I spend…", "tomorrow") are left alone.
 - **No more strange "[Did log_spend …]" text in Buddy's replies.** That's a note the app keeps for itself; a backup AI copied it into its answer. It's now taken out of every reply, and out of what the AI reads next time, so it doesn't get copied again.

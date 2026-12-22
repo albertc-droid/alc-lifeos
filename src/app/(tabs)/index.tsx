@@ -7,6 +7,7 @@ import { BrainCard } from '@/components/Brain';
 import { BriefingCard } from '@/components/Briefing';
 import { MoneyCard } from '@/components/Money';
 import { DriftCard } from '@/components/Drift';
+import { LookBackCard } from '@/components/Decisions';
 import { RenewalsCard } from '@/components/Renewals';
 import { ReachOutCard } from '@/components/People';
 import { TimeCard } from '@/components/Time';
@@ -102,6 +103,7 @@ function Morning({ d }: { d: string }) {
       <OnDeck d={d} />
       <DriftCard d={d} />
       <RenewalsCard d={d} />
+      <LookBackCard d={d} />
       <ReachOutCard d={d} />
       <MoneyCard d={d} />
       <BrainCard d={d} />

@@ -9,11 +9,12 @@ import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { fmtMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
-import type { Area, Asset, Bill, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
+import { reviewStatus, statusLine } from './decisions.ts';
+import type { Area, Asset, Bill, Decision, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
-  | 'drift' | 'asset' | 'entry' | 'spark' | 'money' | 'block';
+  | 'drift' | 'asset' | 'decision' | 'entry' | 'spark' | 'money' | 'block';
 
 export type HitHref = string | { pathname: string; params: Record<string, string> };
 
@@ -68,6 +69,7 @@ export interface SearchData {
   drift?: Drift[];
   /** Renewals (v1.38.0); missing = none */
   assets?: Asset[];
+  decisions?: Decision[];
   entries: Entry[];
   sparks: Spark[];
   spends: Spend[];
@@ -83,7 +85,7 @@ export interface SearchData {
 
 export const GROUP_LABEL: Record<HitKind, string> = {
   action: 'Actions', page: 'Pages', task: 'Tasks', goal: 'Goals', habit: 'Habits', note: 'Notes', read: 'Reading list',
-  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
+  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', decision: 'Decisions', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
 };
 
 /** How many hits a group shows before "Show n more". */
@@ -219,6 +221,7 @@ export const PAGES: Place[] = [
   { id: 'people', title: 'People', sub: 'Keep in touch', icon: 'people-outline', href: '/people', words: 'friends family contacts birthdays relationships' },
   { id: 'drift', title: 'Drift', sub: 'Days since the every-so-often things', icon: 'hourglass-outline', href: '/drift', words: 'days since last done haircut oil change filter vet dentist routine maintenance due again' },
   { id: 'renewals', title: 'Renewals', sub: 'Insurance, road tax, passport and warranty dates', icon: 'shield-checkmark-outline', href: '/renewals', words: 'renewal renew expiry expires insurance road tax stnk passport licence license visa warranty registration assets car documents' },
+  { id: 'decisions', title: 'Decisions', sub: 'Your decision journal: look back on how they turned out', icon: 'git-branch-outline', href: '/decisions', words: 'decision journal decided choice choose why expect outcome look back review reflect' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
   { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
@@ -347,6 +350,11 @@ function candidates(d: SearchData): Cand[] {
     const sub = first ? `${(a.dates.length > 1 || first.label !== kindOf(a.kind).date) ? `${first.label}: ` : ''}${statusText(first, a.kind, d.today).toLowerCase()} · ${fmtDate(first.due, d.today)}` : 'No date yet';
     out.push({ hit: { key: `asset:${a.id}`, kind: 'asset', title: a.name, sub, icon: kindOf(a.kind).icon, href: idHref('/asset', a.id), at: a.updatedAt },
       title: a.name, more: [(a.dates ?? []).map((x) => x.label).join(' ')], boost: st && st.status !== 'ok' ? 4 : 2 });
+  }
+  for (const x of d.decisions ?? []) {
+    if (x.deleted) continue;
+    out.push({ hit: { key: `decision:${x.id}`, kind: 'decision', title: x.title, sub: statusLine(x, d.today), icon: 'git-branch-outline', href: idHref('/decision', x.id), at: x.updatedAt },
+      title: x.title, more: [x.why ?? '', x.expect ?? '', x.options ?? '', x.review?.note ?? ''], boost: reviewStatus(x, d.today) === 'due' ? 4 : 2 });
   }
   for (const e of d.entries) {
     if (e.deleted) continue;

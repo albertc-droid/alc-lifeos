@@ -15,11 +15,12 @@ import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { driftSummary, matchDrift } from './drift.ts';
+import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDecision, OUTCOMES, parseDecisionLine, parseLookBack } from './decisions.ts';
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, Coll, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -29,14 +30,14 @@ Personality: playful, kind and honest. Stoic at heart: help them focus on what i
 
 How you answer:
 - Short. Usually 2 to 4 sentences in one paragraph, under about 80 words, unless they ask for more. Plain text: no headings, no tables, no bold. A short list only for steps.
-- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…, d:…). Those are only for tool calls.
+- Talk like a person: say dates the way people do (today, tomorrow, Friday, 3 Dec), never as YYYY-MM-DD, and never show the ids from the snapshot (t:…, g:…, h:…, n:…, d:…, r:…, c:…). Those are only for tool calls.
 - Specific to their life: use the snapshot below and name their actual tasks, goals, habits, moods and patterns. Never invent data. If something isn't in the snapshot, say you can't see it.
 - Lines in square brackets in the chat, like [Did …], [Suggested …], [Looked up …] or [Note from the app …], are written by the app to tell you what happened. Never write one yourself: to do something, call the tool. Text alone changes nothing, so never say you logged or added something unless you called the tool for it in this reply.
 - If you need to ask, ask one question at a time.
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -138,11 +139,17 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'save_note',
-    description: 'Save a note or idea to their notes inbox (their second brain).',
+    description: 'Save a note to their notes inbox. decision true = a decision for their decision journal; decision_id + outcome = how one turned out.',
     input_schema: obj({
       asked,
-      text: str('The note, in their words where possible. First line reads as its title.'),
+      text: str('The note in their words (first line = title); a decision: what they decided; an outcome: what happened.'),
       area: str('Optional: one of the user\'s life area names.'),
+      decision: { type: 'boolean', description: 'true for a decision they made.' },
+      why: str('Decision, if said: why.'),
+      expect: str('Decision, if said: what they expect.'),
+      review: str('Decision, if said: when to look back ("in 6 months").'),
+      decision_id: str('Outcome: c: id from DECISIONS.'),
+      outcome: { type: 'string', enum: ['better', 'as_expected', 'worse'] },
     }, ['asked', 'text']),
   },
   {
@@ -219,7 +226,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, log a decision or how one turned out (save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -267,6 +274,10 @@ export type BuddyAction =
    * Renewals (v1.38.0), through log_done: set a date (due from chat) or renew one (renewedOn). assetId null = a new thing called
    * `thing`; dateId null = a new date on it called `label`.
    */
+  /** Decision journal (v1.39.0), through save_note: a new decision, with a day to look back (null = none) */
+  | { kind: 'decision'; title: string; why: string | null; expect: string | null; date: string; reviewOn: string | null; areaId: string | null }
+  /** How a decision turned out (v1.39.0), through save_note with decision_id + outcome */
+  | { kind: 'decision_review'; decisionId: string; title: string; outcome: DecisionOutcome; note: string | null; on: string }
   | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
 
 export type FileAs = 'task' | 'goal' | 'journal' | 'spark' | 'reading' | 'note';
@@ -286,6 +297,8 @@ export interface ActionData {
   drift?: Pick<Drift, 'id' | 'name' | 'deleted'>[];
   /** Renewals (v1.38.0, through log_done): things with dates that come round */
   assets?: Asset[];
+  /** Decision journal (v1.39.0, through save_note) */
+  decisions?: Pick<Decision, 'id' | 'title' | 'deleted' | 'review'>[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
 }
@@ -440,6 +453,9 @@ const SPENT_RE = /\b(spent|paid|bought|tipped|topped up|habis|bayar|bayarin|beli
  */
 export function aboutSpending(said: string | undefined, done: { name: string; input: unknown }[], replied = ''): boolean {
   if (done.some((c) => c.name === 'log_spend' && actsNow(c.name, c.input))) return true;
+  // "Log a decision: bought a car instead of leasing for 300jt" (v1.39.0) is a decision, not a spend to log, unless the
+  // model logged one from it.
+  if (aboutDecision(said)) return false;
   if (SPENT_RE.test(said ?? '')) return true;
   return /\[Did log_spend|\blogged\b|\bcatat|\btercatat/i.test(replied);
 }
@@ -777,7 +793,31 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     }
     case 'save_note': {
       const text = typeof i.text === 'string' ? i.text.trim().slice(0, 2000) : '';
-      return text ? { kind: 'save_note', text, areaId: areaIdFor(i.area, data.areas) } : null;
+      // How a decision turned out (v1.39.0): an outcome and a decision it names (c:id or words from its title).
+      const outcome = OUTCOMES.find((o) => o.value === i.outcome)?.value;
+      const ref = clean(i.decision_id, 120);
+      if (outcome || ref) {
+        const hit = matchDecision(ref ?? '', (data.decisions ?? []) as Decision[]);
+        if (!hit || !outcome) return null;
+        return { kind: 'decision_review', decisionId: hit.id, title: hit.title, outcome, note: text || null, on: data.today ?? '' };
+      }
+      if (!text) return null;
+      // A decision (v1.39.0): flagged by the model, or a note saved from a message about a decision (a small model that
+      // forgot the flag), so every route keeps decisions the same way.
+      if (i.decision === true || (data.said !== undefined && aboutDecision(data.said) && i.decision !== false)) {
+        const line = parseDecisionLine(text.split('\n')[0]);
+        const rest = text.split('\n').slice(1).join(' ').trim();
+        const why = clean(i.why, 600) ?? line.why ?? (rest || null);
+        const date = data.today ?? '';
+        if (!date) return null;
+        const raw = clean(i.review, 40);
+        const reviewOn = raw ? (parseLookBack(raw, date) ?? cleanDate(raw)) : null;
+        return {
+          kind: 'decision', title: line.title.slice(0, 200), why, expect: clean(i.expect, 600), date,
+          reviewOn: reviewOn && reviewOn > date ? reviewOn : lookBackOn(date, DEFAULT_LOOK_BACK), areaId: areaIdFor(i.area, data.areas),
+        };
+      }
+      return { kind: 'save_note', text, areaId: areaIdFor(i.area, data.areas) };
     }
     case 'file_note': {
       const noteId = stripPrefix(i.note_id, 'n');
@@ -890,6 +930,8 @@ export interface BuddyData {
   drift?: Drift[];
   /** Renewals (v1.38.0): things with dates that come round (never their notes) */
   assets?: Asset[];
+  /** Decision journal (v1.39.0) */
+  decisions?: Decision[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
 }
@@ -937,6 +979,10 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   // Renewals (v1.38.0) are in the lean snapshot too, so every brain can renew the right date from chat.
   const rs = renewalSummary(d.assets ?? [], today, lean ? 8 : 20);
   if (rs.length) L.push('', 'RENEWALS (dates that come round for things they own or hold; COMING UP = inside its warning window, PASSED = gone by. When they renew one or tell you a new date, log_done it with its r: id. Mention one only when it fits):', ...rs);
+
+  // Decisions (v1.39.0) are in the lean snapshot too (titles and dates only), so every brain can log one and record how it turned out.
+  const dcs = decisionSummary(d.decisions ?? [], today, { lean });
+  if (dcs.length) L.push('', 'DECISIONS (their decision journal; LOOK BACK DUE = the day they set to look back has come. When it fits, once, ask how that one turned out, and when they tell you, save_note it with its c: id and an outcome. Never judge the decision by its outcome alone):', ...dcs);
 
   const ms = d.money && !lean ? moneySummary(d.money, today) : [];
   if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);
@@ -1069,7 +1115,7 @@ export function stripIds(text: string, ids: Iterable<string>): string {
   for (const id of ids) {
     if (!id) continue;
     const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghndr]:${esc}\\s*[)\\]]|\\b[tghndr]:${esc}\\b`, 'g'), '');
+    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghndrc]:${esc}\\s*[)\\]]|\\b[tghndrc]:${esc}\\b`, 'g'), '');
   }
   return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1').trim();
 }
