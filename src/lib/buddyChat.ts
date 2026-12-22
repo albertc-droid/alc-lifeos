@@ -37,6 +37,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
       drift: Object.values(s.drift ?? {}),
       assets: Object.values(s.assets ?? {}),
+      decisions: Object.values(s.decisions ?? {}),
     },
     { now: new Date(), day, today: today(), includeEntries, lean },
   );
@@ -117,7 +118,7 @@ async function runBuddy(day: string): Promise<void> {
     // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
     // later round fails, what was already done still stands.
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), today: today(), said: last };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), today: today(), said: last };
     const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, messages, (asked) =>
       askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
       (c) => !!parseAction(c.name, c.input, data));
@@ -147,7 +148,7 @@ async function runBuddy(day: string): Promise<void> {
       actions.push(item);
     }
     // Ids are for tool calls only; take any that slipped into the text back out.
-    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id))]);
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id)), ...Object.keys(s.decisions ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({
@@ -222,6 +223,7 @@ export function mainText(a: BuddyAction): string | null {
     case 'add_habit': return a.name;
     case 'start_journal': return a.prompt;
     case 'save_note': return a.text;
+    case 'decision': return a.title;
     case 'add_reading': return a.title;
     case 'file_note': return a.as === 'note' || a.as === 'journal' ? null : a.title ?? (useStore.getState().notes[a.noteId]?.text.split('\n')[0].trim() ?? null);
     default: return null;
@@ -234,6 +236,7 @@ function withText(a: BuddyAction, text: string): BuddyAction {
     case 'add_habit': return { ...a, name: text };
     case 'start_journal': return { ...a, prompt: text };
     case 'save_note': return { ...a, text };
+    case 'decision': return { ...a, title: text };
     case 'add_reading': return { ...a, title: text };
     case 'file_note': return a.as === 'note' || a.as === 'journal' ? a : { ...a, title: text };
     default: return a;
@@ -363,6 +366,21 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       const id = uid();
       s.upsert('assets', { id, name: a.thing, kind: a.assetKind, dates: [newDate(uid(), a.assetKind, a.due, { label: a.label, everyMonths: a.everyMonths })], createdAt: now, updatedAt: now });
       return { remove: [{ coll: 'assets', id }] };
+    }
+    case 'decision': {
+      // Decision journal (v1.40.0): kept with a day to look back.
+      const id = uid();
+      s.upsert('decisions', {
+        id, title: a.title, why: a.why ?? undefined, expect: a.expect ?? undefined, date: a.date || today(), reviewOn: a.reviewOn,
+        areaId: a.areaId, review: null, createdAt: now, updatedAt: now,
+      });
+      return { remove: [{ coll: 'decisions', id }] };
+    }
+    case 'decision_review': {
+      const x = s.decisions?.[a.decisionId];
+      if (!x || x.deleted) return undefined;
+      s.patch('decisions', x.id, { review: { on: a.on || today(), outcome: a.outcome, ...(a.note ? { note: a.note } : {}), again: x.review?.again ?? null } });
+      return { patch: [{ coll: 'decisions', id: x.id, changes: { review: x.review ?? null } }] };
     }
     case 'start_journal':
       router.push({ pathname: '/entry', params: { kind: 'free', date: day, prompt: a.prompt } });

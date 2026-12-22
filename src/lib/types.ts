@@ -214,6 +214,32 @@ export interface Asset extends Base {
   createdAt: number;
 }
 
+/** How a decision turned out, looking back (Decision journal, v1.40.0). */
+export type DecisionOutcome = 'better' | 'as_expected' | 'worse';
+
+/**
+ * A decision worth remembering (Decision journal, v1.40.0): what was decided, why, what else was weighed and what they expect,
+ * with a day to look back. On that day it comes back with one question: how did it turn out?
+ */
+export interface Decision extends Base {
+  /** What they decided ("Switch to the gym near work") */
+  title: string;
+  /** Why they chose it */
+  why?: string;
+  /** What else they weighed */
+  options?: string;
+  /** What they expect to happen */
+  expect?: string;
+  /** The day it was decided, YYYY-MM-DD */
+  date: string;
+  /** The day to look back, YYYY-MM-DD; null = no look back */
+  reviewOn?: string | null;
+  areaId?: ID | null;
+  /** Set once they looked back. `again`: knowing what they knew then, would they decide the same? */
+  review?: { on: string; outcome: DecisionOutcome; note?: string; again?: boolean | null } | null;
+  createdAt: number;
+}
+
 /** A spending category with an optional monthly budget (Money, v1.17.0). */
 export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
 /** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
@@ -446,7 +472,8 @@ export interface Entities {
   prefs: Prefs;
   drift: Drift;
   assets: Asset;
+  decisions: Decision;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions'];
