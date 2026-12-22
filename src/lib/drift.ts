@@ -175,6 +175,40 @@ export function matchDrift<T extends Pick<Drift, 'id' | 'name'>>(name: string, i
   return all.length === 1 ? all[0] : null;
 }
 
+// A spend that is also a drift item (v1.39.0): "70k on haircut" resets Haircut, so they don't tell Buddy twice. Stricter
+// than matchDrift on purpose: every word of the item's name has to be in the spend's note (or a word that means the same),
+// so "cooking oil" never resets "Oil change" and "lunch" never resets "Lunch with Dad". Never makes a new item.
+const SPEND_STOP = new Set(['a', 'an', 'the', 'my', 'our', 'his', 'her', 'their', 'of', 'for', 'to', 'at', 'and', 'with', 'in', 'on', 'from', 'by', 'di', 'ke', 'dan', 'untuk', 'buat']);
+/** Words that only say what kind of visit it was; "Vet visit" is "vet". */
+const SPEND_FILLER = new Set(['visit', 'appointment', 'appt', 'session', 'checkup', 'trip']);
+/** Phrases first ("hair cut" → haircut), then single words that mean the same thing. */
+const SPEND_PHRASES: [RegExp, string][] = [
+  [/\bhair\s*cuts?\b/g, 'haircut'], [/\bpotong\s+rambut\b/g, 'haircut'], [/\bcar\s*wash(es)?\b/g, 'carwash'],
+  [/\bblood\s*(work|tests?)\b/g, 'bloodwork'], [/\bteeth\s+clean(ing)?\b/g, 'dentist'],
+];
+const SPEND_SAME: Record<string, string> = {
+  barber: 'haircut', barbershop: 'haircut', hairdresser: 'haircut', trim: 'haircut', cukur: 'haircut', pangkas: 'haircut',
+  dental: 'dentist', vet: 'vet', veterinary: 'vet', veterinarian: 'vet', carwash: 'carwash',
+};
+function spendWords(s: string): string[] {
+  let t = s.toLowerCase();
+  for (const [re, w] of SPEND_PHRASES) t = t.replace(re, ` ${w} `);
+  return t.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter((w) => w && !SPEND_STOP.has(w))
+    .map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)).map((w) => SPEND_SAME[w] ?? w);
+}
+
+/** The one drift item a spend's note clearly is ("haircut" → Haircut, "barber" → Haircut, "vet bill" → Vet visit), or null. */
+export function driftForSpend<T extends Pick<Drift, 'id' | 'name' | 'deleted'>>(note: string, items: T[]): T | null {
+  const said = new Set(spendWords(note));
+  if (!said.size) return null;
+  const hits = items.filter((x) => {
+    if (x.deleted) return false;
+    const core = spendWords(x.name).filter((w) => !SPEND_FILLER.has(w));
+    return core.length > 0 && core.every((w) => said.has(w));
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
+
 /** Lines for Buddy's snapshot, most pressing first (d:id so a tool call can name it). */
 export function driftSummary(items: Drift[], today: string, max = 20): string[] {
   return sortDrift(items.filter((x) => !x.deleted), today).slice(0, max).map((x) => {

@@ -147,8 +147,11 @@ function useLook(a: BuddyAction): Look {
     case 'log_spend': {
       const m = moneyOrDefault(money);
       const cat = m.categories.find((c) => c.id === a.categoryId)?.name;
-      return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
-        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null].filter(Boolean) as string[] };
+      // A spend that is a drift item resets it too (v1.39.0): say so on the card, so nobody tells Buddy twice.
+      const item = a.driftId ? drift?.[a.driftId] : undefined;
+      const resets = item && !item.deleted ? item.name : null;
+      return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: resets ? `Logged in Money, and ${resets} reset in Drift` : 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
+        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[] };
     }
     case 'start_focus': {
       const task = a.taskId ? tasks[a.taskId]?.title : undefined;
