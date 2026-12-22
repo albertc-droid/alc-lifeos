@@ -22,10 +22,11 @@ export function QuickSpend({ d, categoryId, onLogged }: { d: string; categoryId?
   const p = parseSpend(text, m.categories, d);
   const cat = m.categories.find((c) => c.id === (p.categoryId ?? categoryId ?? 'other'));
   const log = () => {
-    const s = logSpendText(text, d, categoryId);
-    if (!s) return;
+    const got = logSpendText(text, d, categoryId);
+    if (!got) return;
+    const s = got.spend;
     setText('');
-    setDone(`Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}`);
+    setDone(`Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}${got.driftName ? ` · ${got.driftName} reset in Drift` : ''}`);
     onLogged?.();
   };
   return (

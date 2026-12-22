@@ -214,11 +214,11 @@ export interface Asset extends Base {
   createdAt: number;
 }
 
-/** How a decision turned out, looking back (Decision journal, v1.39.0). */
+/** How a decision turned out, looking back (Decision journal, v1.40.0). */
 export type DecisionOutcome = 'better' | 'as_expected' | 'worse';
 
 /**
- * A decision worth remembering (Decision journal, v1.39.0): what was decided, why, what else was weighed and what they expect,
+ * A decision worth remembering (Decision journal, v1.40.0): what was decided, why, what else was weighed and what they expect,
  * with a day to look back. On that day it comes back with one question: how did it turn out?
  */
 export interface Decision extends Base {

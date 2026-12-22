@@ -2,6 +2,7 @@
 import * as Haptics from 'expo-haptics';
 import { LayoutAnimation, Platform } from 'react-native';
 import { addDays } from './dates';
+import { addToLog, driftForSpend } from './drift';
 import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, payBill, settleAutoBills, worthStart } from './money';
 import { selectBills, selectWorth, uid, useStore } from './store';
 import type { Bill, MoneySettings, Pot, Spend, Want } from './types';
@@ -19,8 +20,11 @@ export function setMoney(changes: Partial<MoneySettings>) {
   useStore.getState().upsert('money', { ...getMoney(), ...changes, id: MONEY_ID });
 }
 
-/** Log a spend from one line ("12.50 lunch #food"); `categoryId` is the picked chip, a #tag wins. Null if no amount. */
-export function logSpendText(text: string, today: string, categoryId?: string | null): Spend | null {
+/**
+ * Log a spend from one line ("12.50 lunch #food"); `categoryId` is the picked chip, a #tag wins. Null if no amount.
+ * A spend that is a drift item ("70k haircut") resets that item too (v1.39.0); `driftName` says which.
+ */
+export function logSpendText(text: string, today: string, categoryId?: string | null): { spend: Spend; driftName: string | null } | null {
   const m = getMoney();
   const p = parseSpend(text, m.categories, today);
   if (p.amount === null) return null;
@@ -29,8 +33,11 @@ export function logSpendText(text: string, today: string, categoryId?: string | 
     createdAt: Date.now(), updatedAt: Date.now(),
   };
   smooth();
-  useStore.getState().upsert('spends', s);
-  return s;
+  const st = useStore.getState();
+  st.upsert('spends', s);
+  const d = s.note ? driftForSpend(s.note, Object.values(st.drift ?? {})) : null;
+  if (d && !(d.log ?? []).includes(s.date)) st.patch('drift', d.id, { log: addToLog(d.log, s.date) });
+  return { spend: s, driftName: d?.name ?? null };
 }
 
 export function payBillNow(bill: Bill, today: string) {

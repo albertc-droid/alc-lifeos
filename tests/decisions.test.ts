@@ -1,4 +1,4 @@
-// Decision journal (v1.39.0): the pure helpers, and Buddy keeping decisions the same way on every AI route.
+// Decision journal (v1.40.0): the pure helpers, and Buddy keeping decisions the same way on every AI route.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

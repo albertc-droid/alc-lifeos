@@ -14,7 +14,7 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
-import { driftSummary, matchDrift } from './drift.ts';
+import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
 import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDecision, OUTCOMES, parseDecisionLine, parseLookBack } from './decisions.ts';
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
@@ -37,7 +37,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -263,7 +263,8 @@ export type BuddyAction =
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
   | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
   | { kind: 'start_journal'; prompt: string }
-  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string }
+  /** driftId (v1.39.0): a drift item the spend clearly is ("haircut" → Haircut); logging it resets that item too */
+  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null }
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
@@ -274,9 +275,9 @@ export type BuddyAction =
    * Renewals (v1.38.0), through log_done: set a date (due from chat) or renew one (renewedOn). assetId null = a new thing called
    * `thing`; dateId null = a new date on it called `label`.
    */
-  /** Decision journal (v1.39.0), through save_note: a new decision, with a day to look back (null = none) */
+  /** Decision journal (v1.40.0), through save_note: a new decision, with a day to look back (null = none) */
   | { kind: 'decision'; title: string; why: string | null; expect: string | null; date: string; reviewOn: string | null; areaId: string | null }
-  /** How a decision turned out (v1.39.0), through save_note with decision_id + outcome */
+  /** How a decision turned out (v1.40.0), through save_note with decision_id + outcome */
   | { kind: 'decision_review'; decisionId: string; title: string; outcome: DecisionOutcome; note: string | null; on: string }
   | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
 
@@ -297,7 +298,7 @@ export interface ActionData {
   drift?: Pick<Drift, 'id' | 'name' | 'deleted'>[];
   /** Renewals (v1.38.0, through log_done): things with dates that come round */
   assets?: Asset[];
-  /** Decision journal (v1.39.0, through save_note) */
+  /** Decision journal (v1.40.0, through save_note) */
   decisions?: Pick<Decision, 'id' | 'title' | 'deleted' | 'review'>[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
@@ -307,6 +308,20 @@ export interface ActionData {
 export function dayWordIn(text: string | undefined): string | null {
   const found = new Set((text ?? '').toLowerCase().match(/\b(yesterday|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/g) ?? []);
   return found.size === 1 ? [...found][0] : null;
+}
+
+/**
+ * One reset per drift item per message (v1.39.0): a spend leaves its drift item alone when the same message also marks that item
+ * done (log_done) or an earlier spend already resets it ("70k on haircut, 20k haircut tip" resets Haircut once).
+ */
+export function linkSpendsToDrift(actions: BuddyAction[]): BuddyAction[] {
+  const taken = new Set(actions.flatMap((a) => (a.kind === 'log_done' && a.driftId ? [a.driftId] : [])));
+  return actions.map((a) => {
+    if (a.kind !== 'log_spend' || !a.driftId) return a;
+    if (taken.has(a.driftId)) { const { driftId: _, ...rest } = a; return rest; }
+    taken.add(a.driftId);
+    return a;
+  });
 }
 
 /** The tools that can act straight away when the user asked for exactly that (v1.31.0); the rest always wait for a tap. */
@@ -453,7 +468,7 @@ const SPENT_RE = /\b(spent|paid|bought|tipped|topped up|habis|bayar|bayarin|beli
  */
 export function aboutSpending(said: string | undefined, done: { name: string; input: unknown }[], replied = ''): boolean {
   if (done.some((c) => c.name === 'log_spend' && actsNow(c.name, c.input))) return true;
-  // "Log a decision: bought a car instead of leasing for 300jt" (v1.39.0) is a decision, not a spend to log, unless the
+  // "Log a decision: bought a car instead of leasing for 300jt" (v1.40.0) is a decision, not a spend to log, unless the
   // model logged one from it.
   if (aboutDecision(said)) return false;
   if (SPENT_RE.test(said ?? '')) return true;
@@ -734,7 +749,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
       const date = data.today ? spendDate(given ?? dayWordIn(data.said), data.today) : cleanDate(i.date);
       if (!date) return null;
-      return { kind: 'log_spend', amount, note, categoryId, date };
+      const drift = data.drift ? driftForSpend(note, data.drift) : null;
+      return { kind: 'log_spend', amount, note, categoryId, date, ...(drift ? { driftId: drift.id } : {}) };
     }
     case 'start_focus': {
       const m = typeof i.minutes === 'number' ? i.minutes : Number(clean(i.minutes, 6));
@@ -793,7 +809,7 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     }
     case 'save_note': {
       const text = typeof i.text === 'string' ? i.text.trim().slice(0, 2000) : '';
-      // How a decision turned out (v1.39.0): an outcome and a decision it names (c:id or words from its title).
+      // How a decision turned out (v1.40.0): an outcome and a decision it names (c:id or words from its title).
       const outcome = OUTCOMES.find((o) => o.value === i.outcome)?.value;
       const ref = clean(i.decision_id, 120);
       if (outcome || ref) {
@@ -802,7 +818,7 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
         return { kind: 'decision_review', decisionId: hit.id, title: hit.title, outcome, note: text || null, on: data.today ?? '' };
       }
       if (!text) return null;
-      // A decision (v1.39.0): flagged by the model, or a note saved from a message about a decision (a small model that
+      // A decision (v1.40.0): flagged by the model, or a note saved from a message about a decision (a small model that
       // forgot the flag), so every route keeps decisions the same way.
       if (i.decision === true || (data.said !== undefined && aboutDecision(data.said) && i.decision !== false)) {
         const line = parseDecisionLine(text.split('\n')[0]);
@@ -930,7 +946,7 @@ export interface BuddyData {
   drift?: Drift[];
   /** Renewals (v1.38.0): things with dates that come round (never their notes) */
   assets?: Asset[];
-  /** Decision journal (v1.39.0) */
+  /** Decision journal (v1.40.0) */
   decisions?: Decision[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
@@ -980,7 +996,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const rs = renewalSummary(d.assets ?? [], today, lean ? 8 : 20);
   if (rs.length) L.push('', 'RENEWALS (dates that come round for things they own or hold; COMING UP = inside its warning window, PASSED = gone by. When they renew one or tell you a new date, log_done it with its r: id. Mention one only when it fits):', ...rs);
 
-  // Decisions (v1.39.0) are in the lean snapshot too (titles and dates only), so every brain can log one and record how it turned out.
+  // Decisions (v1.40.0) are in the lean snapshot too (titles and dates only), so every brain can log one and record how it turned out.
   const dcs = decisionSummary(d.decisions ?? [], today, { lean });
   if (dcs.length) L.push('', 'DECISIONS (their decision journal; LOOK BACK DUE = the day they set to look back has come. When it fits, once, ask how that one turned out, and when they tell you, save_note it with its c: id and an outcome. Never judge the decision by its outcome alone):', ...dcs);
 

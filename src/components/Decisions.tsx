@@ -104,7 +104,7 @@ export function LookBack({ x, d, last }: { x: Decision; d: string; last?: boolea
 }
 
 /**
- * Today's "Look back" card (v1.39.0): only decisions whose look-back day has come, at most three, and the ones answered today
+ * Today's "Look back" card (v1.40.0): only decisions whose look-back day has come, at most three, and the ones answered today
  * (so Undo stays in reach). Nothing due: no card at all, so it never nags.
  */
 export function LookBackCard({ d }: { d: string }) {

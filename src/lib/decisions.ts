@@ -1,4 +1,4 @@
-// Decision journal (v1.39.0): note a decision, why you made it, what else you weighed and what you expect, with a day to look
+// Decision journal (v1.40.0): note a decision, why you made it, what else you weighed and what you expect, with a day to look
 // back. On that day it comes back (Today card, Hub tile, Buddy) with one question: how did it turn out? Kept light, like Drift
 // and Renewals. Pure functions, so Node can test them.
 import { addDays, daysBetween, isValidYmd } from './dates.ts';

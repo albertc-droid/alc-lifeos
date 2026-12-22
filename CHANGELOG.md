@@ -4,10 +4,14 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.39.0 (2026-12-22)
+## 1.40.0 (2026-12-22)
 - **Decision journal: Hub → Decisions.** Note a decision in one line ("Took the new job because it's closer to home"), then add what you expect to happen. In 3 months (or when you pick: a month, 6 months, a year, a day of your own) it comes back on Today with one question: how did it turn out? Tap Better, As expected or Worse, say whether you'd make the same call again, and add a note. "Not yet" asks again in two weeks. Nothing shows on Today until a look-back day comes.
 - **Tell Buddy instead.** "Log a decision: I'm switching gyms because the new one opens at 6" saves it (with an Undo), and when a look-back day comes Buddy may ask how it went; telling him ("the gym switch worked out better than I thought") saves the answer. Works whichever AI answers: your local model, Groq, Cloudflare, OpenRouter or Claude. A decision that mentions a price isn't logged as a spend too.
 - Search finds your decisions, and why you made them.
+
+## 1.39.0 (2026-12-22)
+- **A spend that is one of your Drift items resets it too.** Tell Buddy "Spent 70k on haircut" and it logs the spend in Money and resets Haircut in Drift, so you don't have to say it twice. The spend's card says "Resets Haircut in Drift", and one Undo takes back both. It works whichever AI answers, and also when you type a spend on the Money page ("70k haircut").
+- **It only resets when the spend clearly is that thing:** every word of the Drift name has to be in the spend ("barber", "hair cut" and "potong rambut" count as a haircut; "vet bill" counts as a vet visit). "Cooking oil" never resets "Oil change", "lunch" never resets "Lunch with Dad", and a spend never starts tracking something new.
 
 ## 1.38.2 (2026-12-19)
 - **Buddy logs every spend you list in one message, whichever AI answers.** "Spent 70k on haircut and 50k on tip" gives two spends. When a backup AI only *says* it logged something without really doing it (Cloudflare answered "Spent 100k on flazz top up" with "Logged." and nothing reached Money), Buddy now logs the spends you wrote himself. Money coming in ("got paid", "refund") and plans ("should I spend…", "tomorrow") are left alone.

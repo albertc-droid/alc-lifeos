@@ -9,7 +9,7 @@ import { fmtDate } from '@/lib/renewals';
 import { selectDecisions, today, useStore } from '@/lib/store';
 
 /**
- * Decisions (v1.39.0): a decision journal. Note what you decided and why, what you expect, and a day to look back; on that day
+ * Decisions (v1.40.0): a decision journal. Note what you decided and why, what you expect, and a day to look back; on that day
  * it comes back with one question, how did it turn out? Kept light: one line to add, the rest on the decision's own page.
  */
 export default function DecisionsPage() {

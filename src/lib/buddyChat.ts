@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -127,9 +127,13 @@ async function runBuddy(day: string): Promise<void> {
     const actions: ActionItem[] = [];
     let missed = 0;
     let acted = 0;
-    for (const c of reply.calls) {
-      const action = parseAction(c.name, c.input, data);
-      if (!action) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
+    const parsed = reply.calls.map((c) => ({ c, action: parseAction(c.name, c.input, data) }));
+    // A spend that is a drift item resets it once per message (v1.39.0), whichever brain answered.
+    const linked = linkSpendsToDrift(parsed.flatMap((p) => (p.action ? [p.action] : [])));
+    let n = 0;
+    for (const { c, action: raw } of parsed) {
+      if (!raw) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
+      const action = linked[n++];
       const item: ActionItem = { id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' };
       // Asked for in so many words (v1.31.0): done straight away, with an Undo on its card. A focus timer that would end the
       // one running, or anything past MAX_ACTS, waits for a tap instead.
@@ -265,6 +269,12 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     case 'log_spend': {
       const id = uid();
       s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, createdAt: now, updatedAt: now });
+      // A spend that is a drift item resets it too (v1.39.0); one Undo takes back both.
+      const d = a.driftId ? s.drift?.[a.driftId] : undefined;
+      if (d && !d.deleted && !(d.log ?? []).includes(a.date)) {
+        s.patch('drift', d.id, { log: addToLog(d.log, a.date) });
+        return { remove: [{ coll: 'spends', id }], patch: [{ coll: 'drift', id: d.id, changes: { log: d.log ?? [] } }] };
+      }
       return { remove: [{ coll: 'spends', id }] };
     }
     case 'start_focus': {
@@ -358,7 +368,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       return { remove: [{ coll: 'assets', id }] };
     }
     case 'decision': {
-      // Decision journal (v1.39.0): kept with a day to look back.
+      // Decision journal (v1.40.0): kept with a day to look back.
       const id = uid();
       s.upsert('decisions', {
         id, title: a.title, why: a.why ?? undefined, expect: a.expect ?? undefined, date: a.date || today(), reviewOn: a.reviewOn,

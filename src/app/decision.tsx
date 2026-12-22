@@ -9,7 +9,7 @@ import { fmtDate } from '@/lib/renewals';
 import { today, useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
-/** One decision (v1.39.0): what, why, what else was weighed, what you expect, when to look back, and how it turned out. */
+/** One decision (v1.40.0): what, why, what else was weighed, what you expect, when to look back, and how it turned out. */
 export default function DecisionPage() {
   const t = useTheme();
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
