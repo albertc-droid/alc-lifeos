@@ -2,7 +2,7 @@
 // a wait list (30-day rule) and no-spend days. Everything is typed in by the user. Pure, so Node can test it.
 import { addDays, daysBetween, fmtDay, pad } from './dates.ts';
 import { parseBirthday } from './people.ts';
-import type { Bill, BillEvery, Journal, MoneyAccount, MoneyCategory, MoneySettings, Pot, Spend, Want, Worth } from './types.ts';
+import type { AccountKind, Bill, BillEvery, Journal, MoneyAccount, MoneyCategory, MoneySettings, Pot, Spend, Want, Worth } from './types.ts';
 
 export const MONEY_ID = 'main';
 
@@ -72,8 +72,11 @@ export function parseAmount(input: string): number | null {
 /** "฿1,250", "$12.50", "€3", or "1,250" when no currency is chosen. Whole numbers drop the decimals. */
 export function fmtMoney(n: number, currency?: string | null, opts: { sign?: boolean } = {}): string {
   const abs = Math.abs(n);
-  const whole = Math.abs(abs - Math.round(abs)) < 0.005;
+  // Rupiah and yen have no small change in practice, so they are never shown with decimals.
+  const whole = currency === 'IDR' || currency === 'JPY' || Math.abs(abs - Math.round(abs)) < 0.005;
   const minus = n < 0 ? '−' : opts.sign && n > 0 ? '+' : '';
+  // Rupiah the way it is written here: Rp5.394.765
+  if (currency === 'IDR') return `${minus}Rp${String(Math.round(abs)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
   try {
     const f = new Intl.NumberFormat(undefined, currency
       ? { style: 'currency', currency, maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 2 }
@@ -440,3 +443,101 @@ export function moneySummary(d: MoneyData, today: string): string[] {
   if (saved > 0) L.push(`- Saved by waiting and deciding against: ${f(saved)}.`);
   return L;
 }
+
+// ---------- history and charts (v1.41.0) ----------
+
+/** An amount small enough for a calendar day: "950", "55k", "7.5jt" (rupiah) or "7.5M". */
+export function shortMoney(n: number, currency?: string | null): string {
+  const abs = Math.abs(n);
+  const one = (x: number) => String(Math.round(x * 10) / 10);
+  if (abs >= 999_950) return `${one(abs / 1_000_000)}${currency === 'IDR' ? 'jt' : 'M'}`;
+  if (abs >= 1000) return `${one(abs / 1000)}k`;
+  return String(Math.round(abs * 100) / 100);
+}
+
+/** What shows instead of an amount while amounts are hidden: "$ ••••". */
+export const maskMoney = (currency?: string | null) => fmtMoney(0, currency).replace('0', '••••');
+
+/** Total spent on each day of a month that has spends. */
+export function dayTotals(spends: Spend[], month: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of spends) if (!s.deleted && monthOf(s.date) === month) out[s.date] = round2((out[s.date] ?? 0) + s.amount);
+  return out;
+}
+
+/** A month as calendar rows, Sunday first (as in the look Money was redrawn after); null where the row belongs to another month. */
+export function calendarRows(month: string): (string | null)[][] {
+  const lead = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).getDay();
+  const cells: (string | null)[] = [...Array<null>(lead).fill(null), ...Array.from({ length: daysInMonth(month) }, (_, i) => `${month}-${pad(i + 1)}`)];
+  while (cells.length % 7) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
+
+export interface WeekTotal { label: string; from: number; to: number; total: number }
+/** Spending by week of the month: days 1–7, 8–14, 15–21, 22–28 and the rest. */
+export function weekTotals(spends: Spend[], month: string): WeekTotal[] {
+  const days = daysInMonth(month);
+  const totals = dayTotals(spends, month);
+  return Array.from({ length: Math.ceil(days / 7) }, (_, i) => {
+    const from = i * 7 + 1;
+    const to = Math.min(from + 6, days);
+    let total = 0;
+    for (let d = from; d <= to; d++) total += totals[`${month}-${pad(d)}`] ?? 0;
+    return { label: `W${i + 1}`, from, to, total: round2(total) };
+  });
+}
+
+export interface CategoryShare { cat: MoneyCategory; spent: number; share: number }
+/** A month's spending by category, in the categories' own order; removed categories count under Other. */
+export function categoryShares(m: MoneySettings, spends: Spend[], month: string): CategoryShare[] {
+  const lines = budgetStatus(m, spends, `${month}-01`, month).lines.filter((l) => l.spent > 0);
+  const total = lines.reduce((a, l) => a + l.spent, 0);
+  return lines.map((l) => ({ cat: l.cat, spent: l.spent, share: total ? l.spent / total : 0 }));
+}
+
+/** History search: every word typed is in the note or the category's name, or is the amount ("40k"). */
+export function searchSpends(spends: Spend[], cats: MoneyCategory[], query: string): Spend[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return spends;
+  return spends.filter((s) => {
+    const cat = cats.find((c) => c.id === s.categoryId) ?? cats.find((c) => c.id === 'other');
+    const hay = `${s.note ?? ''} ${cat?.name ?? ''}`.toLowerCase();
+    return words.every((w) => hay.includes(w) || parseAmount(w) === s.amount);
+  });
+}
+
+/** Spends (already newest first) grouped under their day. */
+export function byDay(spends: Spend[]): { date: string; spends: Spend[] }[] {
+  const out: { date: string; spends: Spend[] }[] = [];
+  for (const s of spends) {
+    const g = out[out.length - 1];
+    if (g?.date === s.date) g.spends.push(s);
+    else out.push({ date: s.date, spends: [s] });
+  }
+  return out;
+}
+
+// ---------- accounts (v1.41.0) ----------
+
+export const ACCOUNT_KINDS: { kind: AccountKind; label: string }[] = [
+  { kind: 'bank', label: 'Bank' },
+  { kind: 'wallet', label: 'Digital wallet' },
+  { kind: 'cash', label: 'Cash' },
+  { kind: 'invest', label: 'Investment' },
+  { kind: 'card', label: 'Credit card' },
+  { kind: 'loan', label: 'Loan' },
+];
+export const LIQUID: AccountKind[] = ['bank', 'wallet', 'cash'];
+export const accountKind = (a: MoneyAccount): AccountKind => a.kind ?? (a.debt ? 'loan' : 'bank');
+
+/** What the accounts of these kinds add up to (debts as positive amounts owed). */
+export const kindTotal = (values: Record<string, number>, accounts: MoneyAccount[], kinds: AccountKind[]) =>
+  round2(accounts.filter((a) => kinds.includes(accountKind(a))).reduce((n, a) => n + (values[a.id] ?? 0), 0));
+
+/** One account's value month by month, oldest first. */
+export const assetSeries = (worth: Worth[], id: string): { month: string; value: number }[] =>
+  worth.filter((w) => !w.deleted && w.values?.[id] !== undefined).sort((a, b) => a.month.localeCompare(b.month))
+    .map((w) => ({ month: w.month, value: w.values[id] }));
+
+/** "17th", "1st": the day of the month a card's statement or payment falls on. */
+export const nth = (d: number) => `${d}${d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th'}`;

@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.41.0 (2026-12-23)
+- **Money has a whole new look**, copied screen for screen from the app you showed. It has its own bottom bar: **Home**, **Pockets**, **Budgets**, **History** and **Settings**.
+- **Home:** your net worth, big, with an eye to hide every amount. Chips underneath open your liquid assets, investments, credit card and analytics. The black tab on the right flips to **Actions**: bills, wait list, monthly check-in.
+- **Pockets:** your savings pots, now as stacked coloured cards. **Budgets:** a ring that fills as you spend.
+- **History:** a searchable list, or a calendar that shows what each day cost. **Expense analytics:** week by week, and where it went.
+- **New:** liquid assets (bank, e-wallet, cash), an investment chart against what you paid, and a credit card gauge with its statement and due days. Tap an account's name under Net worth to set its type.
+- **One difference from their app:** logging a spend doesn't change your account balances. Those show what you last typed.
+- Rupiah now reads Rp5.394.765, and rupiah and yen no longer show cents.
+
 ## 1.40.0 (2026-12-22)
 - **Decision journal: Hub → Decisions.** Note a decision in one line ("Took the new job because it's closer to home"), then add what you expect to happen. In 3 months (or when you pick: a month, 6 months, a year, a day of your own) it comes back on Today with one question: how did it turn out? Tap Better, As expected or Worse, say whether you'd make the same call again, and add a note. "Not yet" asks again in two weeks. Nothing shows on Today until a look-back day comes.
 - **Tell Buddy instead.** "Log a decision: I'm switching gyms because the new one opens at 6" saves it (with an Undo), and when a look-back day comes Buddy may ask how it went; telling him ("the gym switch worked out better than I thought") saves the answer. Works whichever AI answers: your local model, Groq, Cloudflare, OpenRouter or Claude. A decision that mentions a price isn't logged as a spend too.
