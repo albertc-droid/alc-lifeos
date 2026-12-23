@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.41.0 (2026-12-22)
+- **Files: Buddy as your own cloud storage.** A new Files tile in the Hub keeps PDFs, scans, receipts, office documents and pictures in your private storage, so they open on your phones and the website. Only your account can open them.
+- **Add a file** opens your phone's file picker (Files on iPhone), **Scan** takes a photo of a receipt or a letter, and **Photo** adds pictures from your library. On the website, **Upload files** opens the computer's chooser, or you can drop files anywhere on the Files page. Up to 20 at a time, each up to 50 MB (the free plan's limit).
+- **Folders:** make folders (and folders inside them), move files between them, rename and delete. Deleting a folder never deletes files: what was inside moves up a level.
+- **Open** shows a file with the iPhone's viewer (with its share button, to send it on or save it to the Files app), the matching app on Android, or a new browser tab on the website, which also has **Download**. Pictures show a preview on their page.
+- **Search finds files and folders** by name, and by the folder they sit in ("insurance" finds the folder and the policy inside it).
+- **The storage meter** on the Files page shows how much of your free 1 GB is used, by files and by photos and voice notes, and says when it's getting full.
+- Works without reinstalling: the file picker and viewer were already built into the phone apps, so this arrives over the air.
+
 ## 1.40.0 (2026-12-22)
 - **Decision journal: Hub → Decisions.** Note a decision in one line ("Took the new job because it's closer to home"), then add what you expect to happen. In 3 months (or when you pick: a month, 6 months, a year, a day of your own) it comes back on Today with one question: how did it turn out? Tap Better, As expected or Worse, say whether you'd make the same call again, and add a note. "Not yet" asks again in two weeks. Nothing shows on Today until a look-back day comes.
 - **Tell Buddy instead.** "Log a decision: I'm switching gyms because the new one opens at 6" saves it (with an Undo), and when a look-back day comes Buddy may ask how it went; telling him ("the gym switch worked out better than I thought") saves the answer. Works whichever AI answers: your local model, Groq, Cloudflare, OpenRouter or Claude. A decision that mentions a price isn't logged as a spend too.
