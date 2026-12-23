@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  billsDue, budgetStatus, byDay, calendarRows, categoryShares, dayTotals, DEFAULT_CATEGORIES, maskMoney, searchSpends, shortMoney, weekTotals, fmtMoney, moneyOrDefault, moneySummary, monthlyCost, netWorth, nextDue, noSpendStreak,
+  accountKind, assetSeries, billsDue, budgetStatus, kindTotal, nth, byDay, calendarRows, categoryShares, dayTotals, DEFAULT_CATEGORIES, worthStart, maskMoney, searchSpends, shortMoney, weekTotals, fmtMoney, moneyOrDefault, moneySummary, monthlyCost, netWorth, nextDue, noSpendStreak,
   parseAmount, parseDue, parseMonth, parseSpend, parseWant, potPlan, savedByWaiting, settleAutoBills, wantsReady, worthDue, worthSeries,
 } from '../src/lib/money.ts';
 import type { Bill, Journal, MoneySettings, Spend, Want } from '../src/lib/types.ts';
@@ -27,7 +27,8 @@ test('money: amounts typed any way', () => {
   assert.equal(fmtMoney(12.5, 'USD'), '$12.50');
   assert.equal(fmtMoney(-3, 'EUR'), '−€3');
   assert.equal(fmtMoney(1250, null), '1,250');
-  assert.ok(!fmtMoney(359333.33, 'IDR').includes('.33')); // no small change in rupiah
+  assert.equal(fmtMoney(5394765, 'IDR'), 'Rp5.394.765');
+  assert.equal(fmtMoney(-359333.33, 'IDR'), '−Rp359.333');
   assert.equal(fmtMoney(5, 'XX!'), 'XX! 5'); // a bad code never crashes
 });
 
@@ -130,9 +131,10 @@ test('money: Buddy summary (and none when switched off)', () => {
 test('money: short amounts for calendar days, dots when hidden', () => {
   assert.equal(shortMoney(950, 'USD'), '950');
   assert.equal(shortMoney(55_000, 'IDR'), '55k');
-  assert.equal(shortMoney(555_200, 'IDR'), '555k');
+  assert.equal(shortMoney(555_200, 'IDR'), '555.2k');
   assert.equal(shortMoney(7_500_000, 'IDR'), '7.5jt');
-  assert.equal(shortMoney(999_800, 'IDR'), '1jt');
+  assert.equal(shortMoney(999_800, 'IDR'), '999.8k');
+  assert.equal(shortMoney(999_990, 'IDR'), '1jt');
   assert.equal(shortMoney(1_200_000, 'USD'), '1.2M');
   assert.equal(maskMoney('USD'), '$••••');
   assert.equal(maskMoney(null), '••••');
@@ -141,9 +143,9 @@ test('money: short amounts for calendar days, dots when hidden', () => {
 test('money: calendar, weeks and categories of a month', () => {
   const list = [sp(10, '2026-12-01'), sp(5, '2026-12-01', 'transport'), sp(7, '2026-12-29', 'gone'), sp(99, '2026-11-30')];
   assert.deepEqual(dayTotals(list, '2026-12'), { '2026-12-01': 15, '2026-12-29': 7 });
-  const rows = calendarRows('2026-12'); // 1 Dec 2026 is a Tuesday
-  assert.equal(rows[0][0], null);
-  assert.equal(rows[0][1], '2026-12-01');
+  const rows = calendarRows('2026-12'); // 1 Dec 2026 is a Tuesday; weeks start on Sunday
+  assert.equal(rows[0][1], null);
+  assert.equal(rows[0][2], '2026-12-01');
   assert.ok(rows.every((r) => r.length === 7));
   assert.equal(rows.flat().filter(Boolean).length, 31);
   assert.deepEqual(weekTotals(list, '2026-12').map((w) => w.total), [15, 0, 0, 0, 7]);
@@ -161,4 +163,18 @@ test('money: history search and days', () => {
   assert.deepEqual(searchSpends(list, DEFAULT_CATEGORIES, 'coffee food').map((s) => s.amount), [30000]);
   assert.equal(searchSpends(list, DEFAULT_CATEGORIES, '  ').length, 3);
   assert.deepEqual(byDay(list).map((g) => [g.date, g.spends.length]), [['2026-12-02', 2], ['2026-12-01', 1]]);
+});
+
+test('money: kinds of account, balances carried over, one asset over time', () => {
+  const accounts = [{ id: 'a', name: 'BCA' }, { id: 'b', name: 'GoPay', kind: 'wallet' as const }, { id: 'c', name: 'Gold', kind: 'invest' as const }, { id: 'd', name: 'Car loan', debt: true }];
+  assert.deepEqual(accounts.map(accountKind), ['bank', 'wallet', 'invest', 'loan']);
+  const worth = [
+    { id: '2026-11', month: '2026-11', values: { a: 100, c: 50 }, updatedAt: 1 },
+    { id: '2026-12', month: '2026-12', values: { b: 7 }, updatedAt: 1 },
+  ];
+  const now = worthStart(worth, '2026-11');
+  assert.deepEqual(now, { a: 100, c: 50 });
+  assert.equal(kindTotal(now, accounts, ['bank', 'wallet', 'cash']), 100);
+  assert.deepEqual(assetSeries(worth, 'c'), [{ month: '2026-11', value: 50 }]);
+  assert.deepEqual([1, 2, 3, 11, 17, 21].map(nth), ['1st', '2nd', '3rd', '11th', '17th', '21st']);
 });

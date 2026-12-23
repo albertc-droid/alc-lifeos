@@ -225,9 +225,9 @@ export const PAGES: Place[] = [
   { id: 'renewals', title: 'Renewals', sub: 'Insurance, road tax, passport and warranty dates', icon: 'shield-checkmark-outline', href: '/renewals', words: 'renewal renew expiry expires insurance road tax stnk passport licence license visa warranty registration assets car documents' },
   { id: 'decisions', title: 'Decisions', sub: 'Your decision journal: look back on how they turned out', icon: 'git-branch-outline', href: '/decisions', words: 'decision journal decided choice choose why expect outcome look back review reflect' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
-  { id: 'history', title: 'Spending history', sub: 'Money · calendar and every spend', icon: 'calendar-outline', href: '/money-history', words: 'history calendar transactions past spends chart' },
+  { id: 'history', title: 'Spending history', sub: 'Money · calendar and every spend', icon: 'calendar-outline', href: { pathname: '/money', params: { tab: 'history' } }, words: 'history calendar transactions past spends chart' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
-  { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
+  { id: 'pots', title: 'Pockets (savings pots)', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
   { id: 'worth', title: 'Net worth', sub: 'Money', icon: 'trending-up-outline', href: { pathname: '/money', params: { tab: 'worth' } }, words: 'accounts bank balance debt' },
   { id: 'wait', title: 'Wait list', sub: 'Money · the 30-day rule', icon: 'hourglass-outline', href: { pathname: '/money', params: { tab: 'wait' } }, words: 'want buy later 30 day rule' },
   { id: 'notes', title: 'Notes', sub: 'Second brain', icon: 'bulb-outline', href: '/notes', words: 'ideas second brain' },
@@ -377,7 +377,7 @@ function candidates(d: SearchData): Cand[] {
     if (s.deleted) continue;
     const c = cat(s.categoryId);
     const title = s.note?.trim() || c?.name || 'Spend';
-    out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money-history', params: { view: 'list' } }, at: s.updatedAt },
+    out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money', params: { tab: 'history' } }, at: s.updatedAt },
       title, more: [c?.name ?? '', money(s.amount)], amounts: [s.amount] });
   }
   for (const b of d.bills) {

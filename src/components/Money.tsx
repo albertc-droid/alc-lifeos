@@ -10,9 +10,9 @@ import {
 import { decideWant, logSpendText, payBillNow, runAutoBills, smooth, toggleNoSpend } from '@/lib/moneyActions';
 import { tick } from '@/lib/haptics';
 import { selectBills, selectSpends, selectWants, selectWorth, useStore } from '@/lib/store';
-import type { MoneyCategory, Spend } from '@/lib/types';
+import type { MoneyCategory } from '@/lib/types';
 import { useTheme } from '@/theme';
-import { Btn, Chip, Field, GlassIconButton, Muted, Progress, RemoveX, Row, Section, T, type IconName } from './ui';
+import { Btn, Chip, Field, GlassIconButton, Muted, Progress, Row, Section, T, type IconName } from './ui';
 
 export const useMoney = () => moneyOrDefault(useStore((s) => s.money?.[MONEY_ID]));
 
@@ -42,26 +42,6 @@ export function CatIcon({ cat }: { cat?: MoneyCategory }) {
     <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.block, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name={(cat?.icon ?? 'pricetag-outline') as IconName} size={16} color={t.ink2} />
     </View>
-  );
-}
-
-/** One spend in a list: category icon, what it was, amount and ×. `meta` is the line under it. */
-export function SpendRow({ s, meta }: { s: Spend; meta?: string }) {
-  const t = useTheme();
-  const m = useMoney();
-  const { f } = useMoneyFmt();
-  const cat = m.categories.find((c) => c.id === s.categoryId) ?? m.categories.find((c) => c.id === 'other');
-  const name = cat?.name ?? 'Other';
-  return (
-    <Row style={{ minHeight: 52, borderBottomWidth: 1, borderColor: t.lineSoft }}>
-      <CatIcon cat={cat} />
-      <View style={{ flex: 1, gap: 1, paddingVertical: 4 }}>
-        <T v="bodyMedium" numberOfLines={1}>{s.note || name}</T>
-        <T v="meta" c="mute">{meta ? `${meta} · ` : ''}{name}{s.billId ? ' · bill' : ''}</T>
-      </View>
-      <T v="smallMedium">{f(s.amount)}</T>
-      <RemoveX label={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()} onPress={() => { smooth(); useStore.getState().remove('spends', s.id); }} />
-    </Row>
   );
 }
 

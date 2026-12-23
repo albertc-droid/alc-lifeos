@@ -243,7 +243,19 @@ export interface Decision extends Base {
 /** A spending category with an optional monthly budget (Money, v1.17.0). */
 export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
 /** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
-export interface MoneyAccount { id: ID; name: string; debt?: boolean }
+export interface MoneyAccount {
+  id: ID; name: string; debt?: boolean;
+  /** v1.41.0. Missing = bank, or loan when it is a debt. */
+  kind?: AccountKind;
+  /** Investments: what was paid for it (the break-even line) */
+  cost?: number | null;
+  /** Credit cards */
+  issuer?: string;
+  limit?: number | null;
+  statementDay?: number | null;
+  dueDay?: number | null;
+}
+export type AccountKind = 'bank' | 'wallet' | 'cash' | 'invest' | 'card' | 'loan';
 
 /** Money settings, one record id `main`: currency, categories with budgets, net-worth accounts, Buddy's access. */
 export interface MoneySettings extends Base {

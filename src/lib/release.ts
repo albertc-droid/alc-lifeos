@@ -2,5 +2,5 @@
 // (tests fail if `version` doesn't match app.json). Plain words, under ~70 characters.
 export const RELEASE = {
   version: '1.41.0',
-  note: 'New in Money: a spending calendar, charts, search and hidden amounts.',
+  note: 'Money has a new look: net worth, pockets, budgets and history.',
 };
