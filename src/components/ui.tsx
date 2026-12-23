@@ -20,7 +20,7 @@ type Variant = keyof typeof type;
 
 /** Text in the type scale. `c` picks a token colour. */
 export function T({ v = 'body', c = 'ink', style, children, ...rest }: {
-  v?: Variant; c?: Ink; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; selectable?: boolean;
+  v?: Variant; c?: Ink; style?: StyleProp<TextStyle>; children: ReactNode; numberOfLines?: number; selectable?: boolean; adjustsFontSizeToFit?: boolean;
   accessibilityLabel?: string; accessibilityRole?: 'header' | 'text';
 }) {
   const t = useTheme();
@@ -83,8 +83,10 @@ function usePullToSearch(on: boolean) {
   };
 }
 
-export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
+export function Screen({ eyebrow, title, sub, right, back, aside, float, children }: {
   eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
+  /** A button that stays at the bottom of the page, under the thumb (Money's Log a spend). */
+  float?: ReactNode;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -104,7 +106,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
       contentContainerStyle={{
         paddingTop: insets.top + (wide ? 48 : 22),
         // Room for the floating bar, + and Buddy buttons on phones.
-        paddingBottom: wide ? 64 : insets.bottom + 190,
+        paddingBottom: (wide ? 64 : insets.bottom + 190) + (float ? 40 : 0),
         paddingHorizontal: wide ? 32 : 22,
       }}
       keyboardShouldPersistTaps="handled"
@@ -138,6 +140,11 @@ export function Screen({ eyebrow, title, sub, right, back, aside, children }: {
         )}
       </View>
     </Animated.ScrollView>
+    {float ? (
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 12, alignItems: 'center' }}>
+        {float}
+      </View>
+    ) : null}
     {pullOn ? (
       // The magnifier that fades and grows in above the title as the page is pulled down.
       <Animated.View pointerEvents="none" style={{

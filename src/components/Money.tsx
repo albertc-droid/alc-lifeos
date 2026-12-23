@@ -5,17 +5,68 @@ import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  billsDue, budgetStatus, fmtMoney, MONEY_ID, moneyOrDefault, noSpendStreak, parseSpend, wantsReady, worthDue,
+  billsDue, budgetStatus, fmtMoney, maskMoney, MONEY_ID, moneyOrDefault, noSpendStreak, parseSpend, shortMoney, wantsReady, worthDue,
 } from '@/lib/money';
-import { decideWant, logSpendText, payBillNow, runAutoBills, toggleNoSpend } from '@/lib/moneyActions';
+import { decideWant, logSpendText, payBillNow, runAutoBills, smooth, toggleNoSpend } from '@/lib/moneyActions';
+import { tick } from '@/lib/haptics';
 import { selectBills, selectSpends, selectWants, selectWorth, useStore } from '@/lib/store';
+import type { MoneyCategory, Spend } from '@/lib/types';
 import { useTheme } from '@/theme';
-import { Btn, Chip, Field, Muted, Progress, Row, Section, T } from './ui';
+import { Btn, Chip, Field, GlassIconButton, Muted, Progress, RemoveX, Row, Section, T, type IconName } from './ui';
 
 export const useMoney = () => moneyOrDefault(useStore((s) => s.money?.[MONEY_ID]));
 
+/** Amounts as they should be shown: dots while the eye is closed (kept on this device only). */
+export function useMoneyFmt() {
+  const currency = useStore((s) => s.money?.[MONEY_ID]?.currency);
+  const hidden = useStore((s) => !!s.settings.hideMoney);
+  return {
+    hidden,
+    f: (n: number, opts?: { sign?: boolean }) => (hidden ? maskMoney(currency) : fmtMoney(n, currency, opts)),
+    short: (n: number) => (hidden ? '••' : shortMoney(n, currency)),
+  };
+}
+
+/** The eye at the top of Money and History: hide or show every amount. */
+export function HideAmounts() {
+  const { hidden } = useMoneyFmt();
+  return (
+    <GlassIconButton icon={hidden ? 'eye-off-outline' : 'eye-outline'} label={hidden ? 'Show amounts' : 'Hide amounts'}
+      onPress={() => { tick(); useStore.setState((s) => ({ settings: { ...s.settings, hideMoney: !s.settings.hideMoney } })); }} />
+  );
+}
+
+export function CatIcon({ cat }: { cat?: MoneyCategory }) {
+  const t = useTheme();
+  return (
+    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.block, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={(cat?.icon ?? 'pricetag-outline') as IconName} size={16} color={t.ink2} />
+    </View>
+  );
+}
+
+/** One spend in a list: category icon, what it was, amount and ×. `meta` is the line under it. */
+export function SpendRow({ s, meta }: { s: Spend; meta?: string }) {
+  const t = useTheme();
+  const m = useMoney();
+  const { f } = useMoneyFmt();
+  const cat = m.categories.find((c) => c.id === s.categoryId) ?? m.categories.find((c) => c.id === 'other');
+  const name = cat?.name ?? 'Other';
+  return (
+    <Row style={{ minHeight: 52, borderBottomWidth: 1, borderColor: t.lineSoft }}>
+      <CatIcon cat={cat} />
+      <View style={{ flex: 1, gap: 1, paddingVertical: 4 }}>
+        <T v="bodyMedium" numberOfLines={1}>{s.note || name}</T>
+        <T v="meta" c="mute">{meta ? `${meta} · ` : ''}{name}{s.billId ? ' · bill' : ''}</T>
+      </View>
+      <T v="smallMedium">{f(s.amount)}</T>
+      <RemoveX label={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()} onPress={() => { smooth(); useStore.getState().remove('spends', s.id); }} />
+    </Row>
+  );
+}
+
 /** One-line spend logger: "12.50 lunch #food". Shows what it understood, then a quiet "Logged" line. */
-export function QuickSpend({ d, categoryId, onLogged }: { d: string; categoryId?: string | null; onLogged?: () => void }) {
+export function QuickSpend({ d, categoryId, onLogged, autoFocus }: { d: string; categoryId?: string | null; onLogged?: () => void; autoFocus?: boolean }) {
   const m = useMoney();
   const [text, setText] = useState('');
   const [done, setDone] = useState('');
@@ -33,7 +84,7 @@ export function QuickSpend({ d, categoryId, onLogged }: { d: string; categoryId?
     <View style={{ gap: 6 }}>
       <Row>
         <View style={{ flex: 1 }}>
-          <Field value={text} onChangeText={(v) => { setText(v); setDone(''); }} onSubmitEditing={log} returnKeyType="done"
+          <Field value={text} onChangeText={(v) => { setText(v); setDone(''); }} onSubmitEditing={log} returnKeyType="done" autoFocus={autoFocus} {...(autoFocus ? { submitBehavior: 'submit' as const, blurOnSubmit: false } : null)}
             placeholder="12.50 lunch #food" accessibilityLabel="Log a spend" />
         </View>
         <Btn label="Log" icon="add" onPress={log} disabled={p.amount === null} />
@@ -69,6 +120,7 @@ export function NoSpendChip({ d }: { d: string }) {
 export function MoneyCard({ d, compact }: { d: string; compact?: boolean }) {
   const t = useTheme();
   const m = useMoney();
+  const { f } = useMoneyFmt();
   const started = useStore((s) => !!s.money?.[MONEY_ID] || Object.keys(s.spends ?? {}).length > 0);
   const spends = useStore(useShallow(selectSpends));
   const bills = useStore(useShallow(selectBills));
@@ -86,7 +138,6 @@ export function MoneyCard({ d, compact }: { d: string; compact?: boolean }) {
     );
   }
 
-  const f = (n: number) => fmtMoney(n, m.currency);
   const b = budgetStatus(m, spends, d);
   const due = billsDue(bills, d, 3);
   const ready = wantsReady(wants, d);

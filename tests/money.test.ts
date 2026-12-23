@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  billsDue, budgetStatus, DEFAULT_CATEGORIES, fmtMoney, moneyOrDefault, moneySummary, monthlyCost, netWorth, nextDue, noSpendStreak,
+  billsDue, budgetStatus, byDay, calendarRows, categoryShares, dayTotals, DEFAULT_CATEGORIES, maskMoney, searchSpends, shortMoney, weekTotals, fmtMoney, moneyOrDefault, moneySummary, monthlyCost, netWorth, nextDue, noSpendStreak,
   parseAmount, parseDue, parseMonth, parseSpend, parseWant, potPlan, savedByWaiting, settleAutoBills, wantsReady, worthDue, worthSeries,
 } from '../src/lib/money.ts';
 import type { Bill, Journal, MoneySettings, Spend, Want } from '../src/lib/types.ts';
@@ -27,6 +27,7 @@ test('money: amounts typed any way', () => {
   assert.equal(fmtMoney(12.5, 'USD'), '$12.50');
   assert.equal(fmtMoney(-3, 'EUR'), '−€3');
   assert.equal(fmtMoney(1250, null), '1,250');
+  assert.ok(!fmtMoney(359333.33, 'IDR').includes('.33')); // no small change in rupiah
   assert.equal(fmtMoney(5, 'XX!'), 'XX! 5'); // a bad code never crashes
 });
 
@@ -124,4 +125,40 @@ test('money: Buddy summary (and none when switched off)', () => {
   assert.match(text, /net-worth check-in isn't done/);
   assert.deepEqual(moneySummary({ ...data, money: { ...m, buddy: false } }, '2026-12-10'), []);
   assert.deepEqual(moneySummary({ money: null, spends: [], bills: [], pots: [], wants: [], worth: [], journal: {} }, '2026-12-10'), []);
+});
+
+test('money: short amounts for calendar days, dots when hidden', () => {
+  assert.equal(shortMoney(950, 'USD'), '950');
+  assert.equal(shortMoney(55_000, 'IDR'), '55k');
+  assert.equal(shortMoney(555_200, 'IDR'), '555k');
+  assert.equal(shortMoney(7_500_000, 'IDR'), '7.5jt');
+  assert.equal(shortMoney(999_800, 'IDR'), '1jt');
+  assert.equal(shortMoney(1_200_000, 'USD'), '1.2M');
+  assert.equal(maskMoney('USD'), '$••••');
+  assert.equal(maskMoney(null), '••••');
+});
+
+test('money: calendar, weeks and categories of a month', () => {
+  const list = [sp(10, '2026-12-01'), sp(5, '2026-12-01', 'transport'), sp(7, '2026-12-29', 'gone'), sp(99, '2026-11-30')];
+  assert.deepEqual(dayTotals(list, '2026-12'), { '2026-12-01': 15, '2026-12-29': 7 });
+  const rows = calendarRows('2026-12'); // 1 Dec 2026 is a Tuesday
+  assert.equal(rows[0][0], null);
+  assert.equal(rows[0][1], '2026-12-01');
+  assert.ok(rows.every((r) => r.length === 7));
+  assert.equal(rows.flat().filter(Boolean).length, 31);
+  assert.deepEqual(weekTotals(list, '2026-12').map((w) => w.total), [15, 0, 0, 0, 7]);
+  assert.equal(weekTotals(list, '2027-02').length, 4);
+  const shares = categoryShares(moneyOrDefault(null), list, '2026-12');
+  assert.deepEqual(shares.map((x) => [x.cat.id, x.spent]), [['food', 10], ['transport', 5], ['other', 7]]);
+  assert.ok(Math.abs(shares.reduce((a, x) => a + x.share, 0) - 1) < 1e-9);
+});
+
+test('money: history search and days', () => {
+  const list: Spend[] = [{ ...sp(40000, '2026-12-02', 'transport'), note: 'toll' }, { ...sp(30000, '2026-12-02'), note: 'coffee' }, sp(46000, '2026-12-01')];
+  assert.deepEqual(searchSpends(list, DEFAULT_CATEGORIES, 'toll').map((s) => s.amount), [40000]);
+  assert.deepEqual(searchSpends(list, DEFAULT_CATEGORIES, 'food').map((s) => s.amount), [30000, 46000]);
+  assert.deepEqual(searchSpends(list, DEFAULT_CATEGORIES, '40k').map((s) => s.amount), [40000]);
+  assert.deepEqual(searchSpends(list, DEFAULT_CATEGORIES, 'coffee food').map((s) => s.amount), [30000]);
+  assert.equal(searchSpends(list, DEFAULT_CATEGORIES, '  ').length, 3);
+  assert.deepEqual(byDay(list).map((g) => [g.date, g.spends.length]), [['2026-12-02', 2], ['2026-12-01', 1]]);
 });

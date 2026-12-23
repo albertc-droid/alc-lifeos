@@ -5,7 +5,7 @@ import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { markDone } from '@/components/Drift';
 import { renewNow } from '@/components/Renewals';
-import { useMoney } from '@/components/Money';
+import { useMoney, useMoneyFmt } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
 import { GlassIconButton, Screen, T, type IconName } from '@/components/ui';
@@ -17,7 +17,7 @@ import { success, tick } from '@/lib/haptics';
 import { healthLine, healthToday } from '@/lib/health';
 import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
-import { budgetStatus, fmtMoney } from '@/lib/money';
+import { budgetStatus } from '@/lib/money';
 import { reachOut } from '@/lib/people';
 import { selectAssets, selectDecisions, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
@@ -221,7 +221,7 @@ function useTiles(d: string): Tile[] {
 
   // Money
   const b = m.currency ? budgetStatus(m, spends, d) : null;
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f } = useMoneyFmt();
 
   // People
   const ro = reachOut(people, d, 1)[0];
@@ -297,7 +297,7 @@ function useTiles(d: string): Tile[] {
       glance: !b ? 'Set up your money' : b.left !== null ? (b.left >= 0 ? `${f(b.left)} left this month` : `${f(-b.left)} over budget`) : `${f(b.spent)} spent this month`,
       more: b ? `${f(b.spent)} spent so far` : undefined,
       open: () => router.push('/money'),
-      action: b ? { label: 'Spend', icon: 'add', run: () => router.push({ pathname: '/money', params: { tab: 'spend' } }) } : undefined,
+      action: b ? { label: 'Spend', icon: 'add', run: () => router.push('/spend') } : undefined,
     }),
     tile({
       id: 'people', title: 'People', icon: 'people-outline', color: '#F43F5E', alert: !!ro,

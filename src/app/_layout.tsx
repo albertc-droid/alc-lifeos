@@ -78,6 +78,7 @@ export default function RootLayout() {
           <Stack.Screen name="decisions" />
           <Stack.Screen name="decision" />
           <Stack.Screen name="money" />
+          <Stack.Screen name="money-history" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />
           <Stack.Screen name="habits" />
@@ -91,6 +92,7 @@ export default function RootLayout() {
           <Stack.Screen name="add" options={sheet} />
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
+          <Stack.Screen name="spend" options={sheet} />
           <Stack.Screen name="shortcuts" options={sheet} />
           <Stack.Screen name="search" options={searchSheet} />
         </Stack>

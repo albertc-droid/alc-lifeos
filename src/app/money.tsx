@@ -1,24 +1,25 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { NoSpendChip, QuickSpend, Sparkline, useMoney } from '@/components/Money';
+import { CatIcon, HideAmounts, NoSpendChip, SpendRow, Sparkline, useMoney, useMoneyFmt } from '@/components/Money';
+import { MonthCharts } from '@/components/MoneyCharts';
 import {
-  Btn, Callout, Chip, Empty, Field, Muted, Progress, RemoveX, Row, Screen, Section, Segmented, T, Toggle, type IconName,
+  Btn, Callout, Chip, Empty, Field, Muted, Progress, RemoveX, Row, Screen, Section, Segmented, T, Toggle,
 } from '@/components/ui';
 import { addDays, daysBetween, fmtDay } from '@/lib/dates';
 import {
-  budgetStatus, CURRENCIES, dueText, EVERY, fmtMoney, fmtMonth, fmtMonthShort, monthlyCost, monthOf, netWorth, noSpendInMonth,
+  budgetStatus, CURRENCIES, dueText, EVERY, fmtMonth, fmtMonthShort, monthlyCost, monthOf, netWorth, noSpendInMonth,
   noSpendStreak, parseAmount, parseDue, parseMonth, parseWant, potPlan, potSaved, savedByWaiting, WAITS, wantsReady, wantsWaiting,
   worthSeries, worthStart,
 } from '@/lib/money';
 import {
   addToPot, confirmWorth, decideWant, getMoney, payBillNow, runAutoBills, setMoney, setWorthValue, smooth,
 } from '@/lib/moneyActions';
+import { useKeyboardOpen } from '@/lib/keyboard';
 import { selectBills, selectPots, selectSpends, selectWants, selectWorth, today, uid, useStore } from '@/lib/store';
 import type { BillEvery, MoneyCategory, Pot, Want } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 
 type Tab = 'spend' | 'bills' | 'pots' | 'worth' | 'wait';
 const TABS: { value: Tab; label: string }[] = [
@@ -35,15 +36,18 @@ export default function Money() {
   const [tab, setTab] = useState<Tab>(TABS.some((x) => x.value === params.tab) ? (params.tab as Tab) : 'spend');
   useEffect(() => { if (params.tab && TABS.some((x) => x.value === params.tab)) setTab(params.tab as Tab); }, [params.tab]);
   const m = useMoney();
-  const spends = useStore(useShallow(selectSpends));
   const d = today();
   useEffect(() => { runAutoBills(d); }, [d]);
-  const b = budgetStatus(m, spends, d);
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const typing = useKeyboardOpen();
+  const t = useTheme();
 
   return (
-    <Screen eyebrow="Money" title="Money" back
-      sub={`${f(b.spent)} spent in ${fmtMonth(b.month, d)}${b.budget !== null ? ` · ${b.left! >= 0 ? `${f(b.left!)} left` : `${f(-b.left!)} over`}` : ''}`}>
+    <Screen eyebrow="Money" title="Money" back right={<HideAmounts />}
+      float={tab === 'spend' && !typing ? (
+        <View style={{ borderRadius: radius.m, shadowColor: '#000', shadowOpacity: t.dark ? 0.6 : 0.22, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 }}>
+          <Btn label="Log a spend" icon="add" onPress={() => router.push('/spend')} />
+        </View>
+      ) : null}>
       {!m.currency ? <CurrencyPicker /> : null}
       <Segmented label="Money section" value={tab} options={TABS} onChange={(v) => { smooth(false); setTab(v); }} />
       {tab === 'spend' ? <SpendTab d={d} /> : tab === 'bills' ? <BillsTab d={d} /> : tab === 'pots' ? <PotsTab d={d} /> : tab === 'worth' ? <WorthTab d={d} /> : <WaitTab d={d} />}
@@ -76,56 +80,48 @@ function CurrencyPicker({ bare }: { bare?: boolean }) {
 // ---------- Spend ----------
 
 function SpendTab({ d }: { d: string }) {
-  const t = useTheme();
   const m = useMoney();
   const spends = useStore(useShallow(selectSpends));
   const journal = useStore((s) => s.journal);
-  const [cat, setCat] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
   const [editBudgets, setEditBudgets] = useState(false);
   const b = budgetStatus(m, spends, d);
   const last = budgetStatus(m, spends, d, monthOf(addDays(`${b.month}-01`, -1)));
-  const f = (n: number) => fmtMoney(n, m.currency);
-  const month = spends.filter((s) => monthOf(s.date) === b.month);
-  const shown = all ? month : month.slice(0, 8);
+  const { f } = useMoneyFmt();
   const bills = useStore(useShallow(selectBills));
   const billsMonthly = bills.reduce((a, x) => a + monthlyCost(x), 0);
   const billsNoBudget = bills.length > 0 && !m.categories.find((c) => c.id === 'bills')?.budget;
   const streak = noSpendStreak(journal, spends, d);
   const nsMonth = noSpendInMonth(journal, spends, b.month);
+  const over = b.left !== null && b.left < 0;
 
   return (
     <>
-      <Section label="Log a spend" gap={10} hint="Amount and what it was. Add #food, #transport… or pick a category below. “yesterday” works too.">
-        <Row wrap style={{ gap: 6 }}>
-          {m.categories.map((c) => <Chip key={c.id} label={c.name} active={cat === c.id} onPress={() => setCat(cat === c.id ? null : c.id)} />)}
-        </Row>
-        <QuickSpend d={d} categoryId={cat} />
+      {/* The one big number. */}
+      <View style={{ gap: 8 }}>
+        <View style={{ gap: 2 }}>
+          <T v="title" c="mute">{b.left === null ? `Spent in ${fmtMonth(b.month, d)}` : over ? 'Over budget by' : 'Left this month'}</T>
+          <T v="display" c={over ? 'ember' : 'ink'} style={{ fontSize: 46, lineHeight: 52 }} numberOfLines={1} adjustsFontSizeToFit>
+            {f(b.left === null ? b.spent : Math.abs(b.left))}
+          </T>
+        </View>
+        {b.budget !== null ? <Progress value={(b.budget - b.left!) / b.budget} /> : null}
+        <Muted>
+          {b.budget === null ? 'Set budgets below to see what\'s left. ' : `${f(b.spent)} spent of ${f(b.budget)}. `}
+          {b.perDay !== null && b.left! > 0 ? `About ${f(b.perDay)} a day keeps you on budget, ${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} to go.` : ''}
+        </Muted>
+      </View>
+
+      <Section label="Latest" gap={2} right={<Btn small kind="quiet" icon="calendar-outline" label="History" onPress={() => router.push('/money-history')} />}>
+        {spends.length ? spends.slice(0, 4).map((s) => <SpendRow key={s.id} s={s} meta={s.date === d ? 'Today' : fmtDay(s.date)} />)
+          : <Empty text="Nothing logged yet." />}
       </Section>
 
-      <Section label={fmtMonth(b.month)} meta={b.daysLeft ? `${b.daysLeft} ${b.daysLeft === 1 ? 'day' : 'days'} to go` : undefined} gap={10}>
-        {b.budget !== null ? (
-          <View style={{ gap: 6 }}>
-            <Row style={{ alignItems: 'baseline' }}>
-              <T v="number">{f(b.left! >= 0 ? b.left! : -b.left!)}</T>
-              <T v="small" c={b.left! >= 0 ? 'mute' : 'ember'}>{b.left! >= 0 ? `left of ${f(b.budget)}` : 'over budget'}</T>
-            </Row>
-            <Progress value={(b.budget - b.left!) / b.budget} />
-            <Muted>
-              {b.perDay !== null && b.left! > 0 ? `About ${f(b.perDay)} a day keeps you on budget. ` : ''}
-              {b.spent > 0 ? `At this pace the month ends near ${f(b.pace)}.` : ''}
-            </Muted>
-          </View>
-        ) : (
-          <View style={{ gap: 6 }}>
-            <Row style={{ alignItems: 'baseline' }}><T v="number">{f(b.spent)}</T><T v="small" c="mute">spent so far</T></Row>
-            <Muted>Set a monthly budget per category to see what's left.</Muted>
-          </View>
-        )}
+      <Section label="Budgets" meta={fmtMonth(b.month)} gap={10}>
+        {b.budget !== null && b.spent > 0 ? <Muted>At this pace the month ends near {f(b.pace)}.</Muted> : null}
         {b.unbudgeted > 0 ? <Muted>Plus {f(b.unbudgeted)} in categories without a budget{billsNoBudget ? `. Your bills come to about ${f(billsMonthly)} a month: set that as the Bills budget to count them.` : '.'}</Muted> : null}
         {last.spent > 0 ? <Muted>{fmtMonth(last.month, d)}: {f(last.spent)} spent{last.budget !== null ? ` of ${f(last.budget)}` : ''}.</Muted> : null}
         <View style={{ gap: 2 }}>
-          {b.lines.filter((l) => l.spent > 0 || l.budget !== null || editBudgets).map((l) => (
+          {b.lines.filter((l) => l.budget !== null || editBudgets).map((l) => (
             <CategoryRow key={l.cat.id} cat={l.cat} spent={l.spent} budget={l.budget} edit={editBudgets} />
           ))}
         </View>
@@ -134,44 +130,21 @@ function SpendTab({ d }: { d: string }) {
         </View>
       </Section>
 
+      <MonthCharts month={b.month} />
+
       <Section label="No-spend days" gap={8} meta={nsMonth ? `${nsMonth} this month${streak > 1 ? ` · streak ${streak}` : ''}` : undefined}
         hint="A day with nothing bought. Tap it in the evening; logging a spend that day undoes it.">
         <NoSpendChip d={d} />
         {spends.some((s) => s.date === d) ? <Muted>You logged a spend today, so today isn't a no-spend day.</Muted> : null}
       </Section>
-
-      <Section label="This month's spends" gap={2}>
-        {shown.length ? shown.map((s) => (
-          <Row key={s.id} style={{ minHeight: 48, borderBottomWidth: 1, borderColor: t.lineSoft }}>
-            <CatIcon cat={m.categories.find((c) => c.id === s.categoryId)} />
-            <View style={{ flex: 1, gap: 1, paddingVertical: 4 }}>
-              <T v="bodyMedium" numberOfLines={1}>{s.note || (m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other')}</T>
-              <T v="meta" c="mute">{fmtDay(s.date)} · {m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}{s.billId ? ' · bill' : ''}</T>
-            </View>
-            <T v="smallMedium">{f(s.amount)}</T>
-            <RemoveX label={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()} onPress={() => { smooth(); useStore.getState().remove('spends', s.id); }} />
-          </Row>
-        )) : <Empty text="Nothing logged this month yet." />}
-        {month.length > shown.length ? <View style={{ alignItems: 'flex-start', paddingTop: 6 }}><Btn small kind="quiet" label={`Show all ${month.length}`} onPress={() => setAll(true)} /></View> : null}
-      </Section>
     </>
-  );
-}
-
-function CatIcon({ cat }: { cat?: MoneyCategory }) {
-  const t = useTheme();
-  return (
-    <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: t.block, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name={(cat?.icon ?? 'pricetag-outline') as IconName} size={16} color={t.ink2} />
-    </View>
   );
 }
 
 function CategoryRow({ cat, spent, budget, edit }: { cat: MoneyCategory; spent: number; budget: number | null; edit: boolean }) {
   const t = useTheme();
-  const m = useMoney();
   const [val, setVal] = useState(budget ? String(budget) : '');
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f, hidden } = useMoneyFmt();
   const save = () => {
     const n = val.trim() ? parseAmount(val) : null;
     if (val.trim() && n === null) return;
@@ -185,7 +158,7 @@ function CategoryRow({ cat, spent, budget, edit }: { cat: MoneyCategory; spent: 
         <T v="body" style={{ flex: 1 }} numberOfLines={1}>{cat.name}</T>
         {edit ? (
           <View style={{ width: 120 }}>
-            <Field value={val} onChangeText={setVal} onBlur={save} onSubmitEditing={save} placeholder="Budget" keyboardType="decimal-pad" accessibilityLabel={`Monthly budget for ${cat.name}`} style={{ textAlign: 'right' }} />
+            <Field value={val} onChangeText={setVal} onBlur={save} onSubmitEditing={save} placeholder="Budget" secureTextEntry={hidden} keyboardType="decimal-pad" accessibilityLabel={`Monthly budget for ${cat.name}`} style={{ textAlign: 'right' }} />
           </View>
         ) : (
           <T v="small" c={over ? 'ember' : 'ink2'}>{f(spent)}{budget !== null ? ` / ${f(budget)}` : ''}</T>
@@ -200,9 +173,8 @@ function CategoryRow({ cat, spent, budget, edit }: { cat: MoneyCategory; spent: 
 
 function BillsTab({ d }: { d: string }) {
   const t = useTheme();
-  const m = useMoney();
   const bills = useStore(useShallow(selectBills));
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f } = useMoneyFmt();
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [every, setEvery] = useState<BillEvery>('month');
@@ -305,8 +277,7 @@ function PotsTab({ d }: { d: string }) {
 
 function PotRow({ p, d }: { p: Pot; d: string }) {
   const t = useTheme();
-  const m = useMoney();
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f, hidden } = useMoneyFmt();
   const [amt, setAmt] = useState('');
   const [open, setOpen] = useState(false);
   const saved = potSaved(p);
@@ -336,8 +307,8 @@ function PotRow({ p, d }: { p: Pot; d: string }) {
           {[...p.log].reverse().map((e) => (
             <Row key={e.id} style={{ minHeight: 36 }}>
               <T v="small" c="ink2" style={{ flex: 1 }}>{fmtDay(e.date)}</T>
-              <T v="small">{fmtMoney(e.amount, m.currency, { sign: true })}</T>
-              <RemoveX label={`Remove ${fmtMoney(e.amount, m.currency)} on ${fmtDay(e.date)}`} onPress={() => useStore.getState().patch('pots', p.id, { log: p.log.filter((x) => x.id !== e.id) })} />
+              <T v="small">{f(e.amount, { sign: true })}</T>
+              <RemoveX label={`Remove ${f(e.amount)} on ${fmtDay(e.date)}`} onPress={() => useStore.getState().patch('pots', p.id, { log: p.log.filter((x) => x.id !== e.id) })} />
             </Row>
           ))}
         </Toggle>
@@ -359,7 +330,7 @@ function WorthTab({ d }: { d: string }) {
   const series = worthSeries(worth, m.accounts);
   const total = netWorth(values, m.accounts);
   const prev = series.filter((x) => x.month < month).pop();
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f } = useMoneyFmt();
   const [name, setName] = useState('');
   const [debt, setDebt] = useState(false);
   const [history, setHistory] = useState(false);
@@ -379,7 +350,7 @@ function WorthTab({ d }: { d: string }) {
           <>
             <Row style={{ alignItems: 'baseline' }}>
               <T v="number">{f(total)}</T>
-              {prev ? <T v="small" c={total - prev.total < 0 ? 'ember' : 'mute'}>{Math.abs(total - prev.total) < 0.005 ? 'no change' : fmtMoney(total - prev.total, m.currency, { sign: true })} since {fmtMonth(prev.month, d)}</T> : null}
+              {prev ? <T v="small" c={total - prev.total < 0 ? 'ember' : 'mute'}>{Math.abs(total - prev.total) < 0.005 ? 'no change' : f(total - prev.total, { sign: true })} since {fmtMonth(prev.month, d)}</T> : null}
             </Row>
             <Sparkline values={[...series.filter((x) => x.month < month).map((x) => x.total), total]} />
             {m.accounts.map((a) => <AccountRow key={a.id} id={a.id} name={a.name} debt={!!a.debt} month={month} value={values[a.id]} />)}
@@ -416,6 +387,7 @@ function WorthTab({ d }: { d: string }) {
 
 function AccountRow({ id, name, debt, month, value }: { id: string; name: string; debt: boolean; month: string; value?: number }) {
   const t = useTheme();
+  const { hidden } = useMoneyFmt();
   const [val, setVal] = useState(value !== undefined ? String(value) : '');
   useEffect(() => { setVal(value !== undefined ? String(value) : ''); }, [value]);
   const save = () => {
@@ -430,7 +402,7 @@ function AccountRow({ id, name, debt, month, value }: { id: string; name: string
         {debt ? <T v="meta" c="mute">owed</T> : null}
       </View>
       <View style={{ width: 140 }}>
-        <Field value={val} onChangeText={setVal} onBlur={save} onSubmitEditing={save} placeholder="0" keyboardType="decimal-pad" accessibilityLabel={`${name} this month`} style={{ textAlign: 'right' }} />
+        <Field value={val} onChangeText={setVal} onBlur={save} onSubmitEditing={save} placeholder="0" secureTextEntry={hidden} keyboardType="decimal-pad" accessibilityLabel={`${name} this month`} style={{ textAlign: 'right' }} />
       </View>
       <RemoveX label={`Remove account ${name}`} onPress={() => { smooth(); setMoney({ accounts: getMoney().accounts.filter((a) => a.id !== id) }); }} />
     </Row>
@@ -441,9 +413,8 @@ function AccountRow({ id, name, debt, month, value }: { id: string; name: string
 
 function WaitTab({ d }: { d: string }) {
   const t = useTheme();
-  const m = useMoney();
   const wants = useStore(useShallow(selectWants));
-  const f = (n: number) => fmtMoney(n, m.currency);
+  const { f } = useMoneyFmt();
   const [text, setText] = useState('');
   const [wait, setWait] = useState(30);
   const [past, setPast] = useState(false);
@@ -501,13 +472,13 @@ function WaitTab({ d }: { d: string }) {
 
 function WantRow({ w, d, ready }: { w: Want; d: string; ready?: boolean }) {
   const t = useTheme();
-  const m = useMoney();
+  const { f } = useMoneyFmt();
   const left = daysBetween(d, w.until);
   return (
     <View style={{ gap: 8, paddingVertical: 6, borderBottomWidth: ready ? 0 : 1, borderColor: t.lineSoft }}>
       <Row>
         <View style={{ flex: 1, gap: 1 }}>
-          <T v="bodyMedium" numberOfLines={1}>{w.name}{w.price ? ` · ${fmtMoney(w.price, m.currency)}` : ''}</T>
+          <T v="bodyMedium" numberOfLines={1}>{w.name}{w.price ? ` · ${f(w.price)}` : ''}</T>
           <T v="meta" c="mute">{ready ? `Parked ${daysBetween(w.addedOn, d)} days ago` : `${left} ${left === 1 ? 'day' : 'days'} to go · ask again ${fmtDay(w.until)}`}</T>
         </View>
         {!ready ? <RemoveX label={`Remove ${w.name}`} onPress={() => { smooth(); useStore.getState().remove('wants', w.id); }} /> : null}

@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.41.0 (2026-12-23)
+- **Money has a new front page.** One big number up top (what's left this month, or what you've spent if there's no budget yet), your latest spends under it, and a **Log a spend** button at the bottom, under your thumb. The sheet stays open, so you can enter several in a row.
+- **History: a calendar of your spending.** Each day shows its total, the dearest day of the month stands out, and you can tap a day or go back month by month. Switch to **List** to search every spend ("coffee", "transport", "40k").
+- **Charts:** spending week by week, and a ring showing where the money went.
+- **The eye button** hides every amount on this device: Money, History, Today, the Hub and search. Tap it again to show them.
+- Rupiah and yen no longer show cents.
+
 ## 1.40.0 (2026-12-22)
 - **Decision journal: Hub → Decisions.** Note a decision in one line ("Took the new job because it's closer to home"), then add what you expect to happen. In 3 months (or when you pick: a month, 6 months, a year, a day of your own) it comes back on Today with one question: how did it turn out? Tap Better, As expected or Worse, say whether you'd make the same call again, and add a note. "Not yet" asks again in two weeks. Nothing shows on Today until a look-back day comes.
 - **Tell Buddy instead.** "Log a decision: I'm switching gyms because the new one opens at 6" saves it (with an Undo), and when a look-back day comes Buddy may ask how it went; telling him ("the gym switch worked out better than I thought") saves the answer. Works whichever AI answers: your local model, Groq, Cloudflare, OpenRouter or Claude. A decision that mentions a price isn't logged as a spend too.

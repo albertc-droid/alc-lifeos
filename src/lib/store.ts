@@ -38,6 +38,8 @@ export interface Settings {
   calendarIds?: string[] | null;
   /** Keyboard shortcuts on the website (v1.28.0). Missing = on. ⌘K / Ctrl K (search) works either way. */
   shortcutsOn?: boolean;
+  /** Money amounts hidden behind dots on this device (the eye on Money, v1.41.0) */
+  hideMoney?: boolean;
   /** Last focus length picked, in minutes */
   focusMins?: number;
   /** App version last opened on this device, for the "Buddy was updated" note */
