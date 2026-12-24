@@ -290,6 +290,15 @@ export interface MoneySettings extends Base {
 }
 
 /** One spend (Money, v1.17.0). */
+/** Money that came in (v1.43.0): salary, a refund, a sale. Its own list, so it can never be counted as spending. */
+export interface Income extends Base {
+  amount: number;
+  note?: string;
+  /** YYYY-MM-DD, local */
+  date: string;
+  createdAt: number;
+}
+
 export interface Spend extends Base {
   amount: number;
   categoryId: ID;
@@ -494,6 +503,7 @@ export interface Entities {
   people: Person;
   money: MoneySettings;
   spends: Spend;
+  incomes: Income;
   bills: Bill;
   pots: Pot;
   wants: Want;
@@ -511,4 +521,4 @@ export interface Entities {
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes'];

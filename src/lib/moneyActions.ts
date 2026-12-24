@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { LayoutAnimation, Platform } from 'react-native';
 import { addDays } from './dates';
 import { addToLog, driftForSpend } from './drift';
-import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, payBill, settleAutoBills, worthStart } from './money';
+import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, typedIncome, payBill, settleAutoBills, worthStart } from './money';
 import { selectBills, selectWorth, uid, useStore } from './store';
 import type { Bill, MoneySettings, Pot, Spend, Want } from './types';
 
@@ -23,11 +23,19 @@ export function setMoney(changes: Partial<MoneySettings>) {
 /**
  * Log a spend from one line ("12.50 lunch #food"); `categoryId` is the picked chip, a #tag wins. Null if no amount.
  * A spend that is a drift item ("70k haircut") resets that item too (v1.39.0); `driftName` says which.
+ * Money in ("+8jt salary", "50k refund") goes to its own list and comes back as `income` (v1.43.0).
  */
-export function logSpendText(text: string, today: string, categoryId?: string | null): { spend: Spend; driftName: string | null } | null {
+export function logSpendText(text: string, today: string, categoryId?: string | null): { spend: Spend; driftName: string | null; income?: boolean } | null {
   const m = getMoney();
-  const p = parseSpend(text, m.categories, today);
+  const came = typedIncome(text);
+  const p = parseSpend(came ?? text, m.categories, today);
   if (p.amount === null) return null;
+  if (came !== null) {
+    const x = { id: uid(), amount: p.amount, note: p.note || undefined, date: p.date, createdAt: Date.now(), updatedAt: Date.now() };
+    smooth();
+    useStore.getState().upsert('incomes', x);
+    return { spend: { ...x, categoryId: 'other' }, driftName: null, income: true };
+  }
   const s: Spend = {
     id: uid(), amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date,
     createdAt: Date.now(), updatedAt: Date.now(),

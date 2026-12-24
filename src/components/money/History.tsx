@@ -5,10 +5,10 @@ import { Pressable, TextInput, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useMoney, useMoneyFmt } from '@/components/Money';
 import { tick } from '@/lib/haptics';
-import { addMonths, budgetStatus, byDay, calendarRows, dayTotals, fmtMonth, monthOf, searchSpends } from '@/lib/money';
+import { addMonths, byDay, calendarRows, dayTotals, fmtMonth, monthOf, searchSpends } from '@/lib/money';
 import { smooth } from '@/lib/moneyActions';
-import { selectSpends, useStore } from '@/lib/store';
-import type { Spend } from '@/lib/types';
+import { selectIncomes, selectSpends, useStore } from '@/lib/store';
+import type { Income, Spend } from '@/lib/types';
 import type { IconName } from '../ui';
 import { Card, Circle, M, shadow, useInk } from './kit';
 import { filled } from './colors';
@@ -40,29 +40,40 @@ export function History({ d, view, onView }: { d: string; view: HistoryView; onV
   );
 }
 
-function SpendLine({ s }: { s: Spend }) {
+/** One row of the history: a spend, or money that came in (v1.43.0). */
+type Entry = (Spend & { income?: undefined }) | (Income & { income: true });
+const newestFirst = (a: Entry, b: Entry) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+function useEntries(): { spends: Spend[]; incomes: Entry[]; all: Entry[] } {
+  const spends = useStore(useShallow(selectSpends));
+  const list = useStore(useShallow(selectIncomes));
+  const incomes: Entry[] = list.map((x) => ({ ...x, income: true }));
+  return { spends, incomes, all: [...spends, ...incomes].sort(newestFirst) };
+}
+
+function SpendLine({ s }: { s: Entry }) {
   const k = useInk();
   const m = useMoney();
   const { f } = useMoneyFmt();
   const [open, setOpen] = useState(false);
-  const cat = m.categories.find((c) => c.id === s.categoryId) ?? m.categories.find((c) => c.id === 'other');
-  const amount = `-${f(s.amount)}`;
+  const cat = s.income ? undefined : m.categories.find((c) => c.id === s.categoryId) ?? m.categories.find((c) => c.id === 'other');
+  const name = s.income ? 'Money in' : cat?.name ?? 'Other';
+  const amount = `${s.income ? '+' : '-'}${f(s.amount)}`;
   return (
     <View>
-      <Pressable onPress={() => { tick(); smooth(false); setOpen((v) => !v); }} accessibilityRole="button" accessibilityLabel={`${cat?.name ?? 'Other'}${s.note ? `, ${s.note}` : ''}, ${f(s.amount)}`} aria-expanded={open}
+      <Pressable onPress={() => { tick(); smooth(false); setOpen((v) => !v); }} accessibilityRole="button" accessibilityLabel={`${name}${s.note ? `, ${s.note}` : ''}, ${f(s.amount)}`} aria-expanded={open}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 74, opacity: pressed ? 0.6 : 1 })}>
         <View style={{ width: 54, height: 54, borderRadius: 18, backgroundColor: k.soft, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name={filled(cat?.icon as IconName)} size={22} color={k.ink} />
+          <Ionicons name={s.income ? 'arrow-down' : filled(cat?.icon as IconName)} size={22} color={s.income ? k.green : k.ink} />
         </View>
         <View style={{ flex: 1 }}>
-          {s.billId ? <M s={11} c={k.grey}>Bill</M> : null}
-          <M s={15} w={700} lines={1}>{cat?.name ?? 'Other'}</M>
+          {!s.income && s.billId ? <M s={11} c={k.grey}>Bill</M> : null}
+          <M s={15} w={700} lines={1}>{name}</M>
           {s.note ? <M s={13} c={k.sub} lines={1}>{s.note}</M> : null}
         </View>
-        <M s={15} w={700}>{amount}</M>
+        <M s={15} w={700} c={s.income ? k.green : undefined}>{amount}</M>
       </Pressable>
       {open ? (
-        <Pressable onPress={() => { smooth(); useStore.getState().remove('spends', s.id); }} accessibilityRole="button" accessibilityLabel={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()}
+        <Pressable onPress={() => { smooth(); useStore.getState().remove(s.income ? 'incomes' : 'spends', s.id); }} accessibilityRole="button" accessibilityLabel={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()}
           style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: k.soft, marginBottom: 6 }}>
           <Ionicons name="trash-outline" size={15} color={k.rust} />
           <M s={13} w={600} c={k.rust}>Delete</M>
@@ -72,7 +83,7 @@ function SpendLine({ s }: { s: Spend }) {
   );
 }
 
-function Days({ spends }: { spends: Spend[] }) {
+function Days({ spends }: { spends: Entry[] }) {
   const k = useInk();
   return (
     <>
@@ -90,13 +101,18 @@ function List() {
   const k = useInk();
   const m = useMoney();
   const { f } = useMoneyFmt();
-  const spends = useStore(useShallow(selectSpends));
+  const { spends, incomes, all } = useEntries();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string | null>(null);
   const [filters, setFilters] = useState(false);
   const [count, setCount] = useState(PAGE_SIZE);
-  const found = searchSpends(spends, m.categories, q).filter((s) => !cat || s.categoryId === cat);
-  const total = found.reduce((a, s) => a + s.amount, 0);
+  const out = searchSpends(spends, m.categories, q).filter((s) => !cat || s.categoryId === cat);
+  // A category filter is about spending; words and amounts find money in too.
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const came = cat ? [] : incomes.filter((x) => words.every((w) => `money in ${x.note ?? ''} ${x.amount}`.toLowerCase().includes(w)));
+  const found: Entry[] = came.length ? [...out, ...came].sort(newestFirst) : out;
+  const total = out.reduce((a, s) => a + s.amount, 0);
+  const totalIn = came.reduce((a, s) => a + s.amount, 0);
   return (
     <>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
@@ -118,8 +134,8 @@ function List() {
           ))}
         </View>
       ) : null}
-      {q.trim() || cat ? <M s={13} c={k.sub}>{found.length ? `${found.length} ${found.length === 1 ? 'spend' : 'spends'} · ${f(total)}` : 'No spend matches that.'}</M> : null}
-      {spends.length ? <Days spends={found.slice(0, count)} /> : <M s={14} c={k.sub}>Nothing logged yet.</M>}
+      {q.trim() || cat ? <M s={13} c={k.sub}>{!found.length ? 'Nothing matches that.' : came.length ? `${found.length} found · spent ${f(total)} · in ${f(totalIn)}` : `${found.length} ${found.length === 1 ? 'spend' : 'spends'} · ${f(total)}`}</M> : null}
+      {all.length ? <Days spends={found.slice(0, count)} /> : <M s={14} c={k.sub}>Nothing logged yet.</M>}
       {found.length > count ? (
         <Pressable onPress={() => setCount(count + PAGE_SIZE)} accessibilityRole="button" style={{ alignSelf: 'center', padding: 12 }}><M s={14} w={700}>Show more</M></Pressable>
       ) : null}
@@ -129,13 +145,15 @@ function List() {
 
 function Calendar({ d }: { d: string }) {
   const k = useInk();
-  const spends = useStore(useShallow(selectSpends));
+  const { spends, incomes, all } = useEntries();
   const { short, f } = useMoneyFmt();
   const [month, setMonth] = useState(monthOf(d));
   const [day, setDay] = useState<string | null>(null);
   const totals = dayTotals(spends, month);
+  const ins = dayTotals(incomes, month);
+  const tall = Object.keys(ins).length > 0;
   const move = (n: number) => { smooth(); setMonth(addMonths(month, n)); setDay(null); };
-  const picked = day ? spends.filter((s) => s.date === day) : [];
+  const picked = day ? all.filter((s) => s.date === day) : [];
   return (
     <>
       <Card style={{ paddingHorizontal: 10, gap: 8 }}>
@@ -154,14 +172,16 @@ function Calendar({ d }: { d: string }) {
             {row.map((date, j) => {
               if (!date) return <View key={j} style={{ flex: 1 }} />;
               const spent = totals[date] ?? 0;
+              const got = ins[date] ?? 0;
               return (
                 <Pressable key={date} onPress={() => { tick(); setDay(date); }} accessibilityRole="button" aria-selected={day === date}
-                  accessibilityLabel={`${longDay(date)}, ${spent ? `${f(spent)} spent` : 'nothing spent'}`}
-                  style={{ flex: 1, height: 62, alignItems: 'center', paddingTop: 4 }}>
+                  accessibilityLabel={`${longDay(date)}, ${spent ? `${f(spent)} spent` : 'nothing spent'}${got ? `, ${f(got)} in` : ''}`}
+                  style={{ flex: 1, height: tall ? 74 : 62, alignItems: 'center', paddingTop: 4 }}>
                   <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: date === d ? 1.5 : 0, borderColor: k.ink, backgroundColor: day === date ? k.soft : 'transparent' }}>
                     <M s={14} w={700}>{Number(date.slice(8, 10))}</M>
                   </View>
                   <M s={10.5} w={700} c={k.rust} lines={1}>{spent ? `-${short(spent)}` : ''}</M>
+                  {got ? <M s={10.5} w={700} c={k.green} lines={1}>{`+${short(got)}`}</M> : null}
                 </Pressable>
               );
             })}
@@ -172,18 +192,17 @@ function Calendar({ d }: { d: string }) {
         <Ionicons name="finger-print-outline" size={15} color={k.grey} />
         <M s={13} c={k.grey}>Tap any date to inspect all transactions</M>
       </View>
-      {day ? (picked.length ? <Days spends={picked} /> : <M s={14} c={k.sub} style={{ textAlign: 'center' }}>{`Nothing spent on ${longDay(day)}.`}</M>) : null}
+      {day ? (picked.length ? <Days spends={picked} /> : <M s={14} c={k.sub} style={{ textAlign: 'center' }}>{`Nothing logged on ${longDay(day)}.`}</M>) : null}
     </>
   );
 }
 
-/** ↙ what's left of the budget · ↗ what's gone out this month. */
+/** ↙ money that came in this month · ↗ what's gone out. */
 export function FlowPill({ d }: { d: string }) {
   const k = useInk();
-  const m = useMoney();
   const { f } = useMoneyFmt();
-  const spends = useStore(useShallow(selectSpends));
-  const b = budgetStatus(m, spends, d);
+  const { spends, incomes } = useEntries();
+  const sum = (list: { date: string; amount: number }[]) => list.reduce((a, x) => a + (monthOf(x.date) === monthOf(d) ? x.amount : 0), 0);
   const bit = (color: string, icon: IconName, value: string, label: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessible accessibilityLabel={`${label} ${value}`}>
       <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
@@ -194,13 +213,9 @@ export function FlowPill({ d }: { d: string }) {
   );
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, height: 54, paddingHorizontal: 16, borderRadius: 27, backgroundColor: k.card, borderWidth: 1, borderColor: k.line }, shadow(k.dark)]}>
-      {b.left !== null ? (
-        <>
-          {bit('#3E5A43', 'arrow-down', f(b.left), 'Left this month')}
-          <View style={{ width: 1, height: 24, backgroundColor: k.line }} />
-        </>
-      ) : null}
-      {bit('#A0503E', 'arrow-up', f(b.spent), 'Spent this month')}
+      {bit('#3E5A43', 'arrow-down', f(sum(incomes)), 'Money in this month')}
+      <View style={{ width: 1, height: 24, backgroundColor: k.line }} />
+      {bit('#A0503E', 'arrow-up', f(sum(spends)), 'Spent this month')}
     </View>
   );
 }

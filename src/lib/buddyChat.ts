@@ -27,7 +27,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       journal: Object.values(s.journal), reviews: Object.values(s.reviews), entries: Object.values(s.entries),
       friction: Object.values(s.friction), sparks: Object.values(s.sparks), telos: s.telos.main, health: Object.values(s.health ?? {}), people: Object.values(s.people ?? {}),
       money: {
-        money: s.money?.main, spends: Object.values(s.spends ?? {}), bills: Object.values(s.bills ?? {}), pots: Object.values(s.pots ?? {}),
+        money: s.money?.main, spends: Object.values(s.spends ?? {}), incomes: Object.values(s.incomes ?? {}), bills: Object.values(s.bills ?? {}), pots: Object.values(s.pots ?? {}),
         wants: Object.values(s.wants ?? {}), worth: Object.values(s.worth ?? {}), journal: s.journal,
       },
       time: {
@@ -276,6 +276,11 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
         return { remove: [{ coll: 'spends', id }], patch: [{ coll: 'drift', id: d.id, changes: { log: d.log ?? [] } }] };
       }
       return { remove: [{ coll: 'spends', id }] };
+    }
+    case 'log_income': {
+      const id = uid();
+      s.upsert('incomes', { id, amount: a.amount, note: a.note || undefined, date: a.date, createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'incomes', id }] };
     }
     case 'start_focus': {
       const title = a.title ?? (a.taskId ? s.tasks[a.taskId]?.title ?? null : null);

@@ -2,7 +2,7 @@
 // a wait list (30-day rule) and no-spend days. Everything is typed in by the user. Pure, so Node can test it.
 import { addDays, daysBetween, fmtDay, pad } from './dates.ts';
 import { parseBirthday } from './people.ts';
-import type { AccountKind, Bill, BillEvery, Journal, MoneyAccount, MoneyCategory, MoneySettings, Pot, Spend, Want, Worth } from './types.ts';
+import type { AccountKind, Bill, BillEvery, Journal, MoneyAccount, MoneyCategory, MoneySettings, Pot, Spend, Income, Want, Worth } from './types.ts';
 
 export const MONEY_ID = 'main';
 
@@ -120,6 +120,27 @@ export function parseSpend(text: string, cats: MoneyCategory[], today: string): 
     words.push(w);
   }
   return { amount, categoryId, note: words.join(' '), date };
+}
+
+// ---------- money coming in (v1.43.0) ----------
+
+/** Words that mean money came in even beside a spending word ("got paid", "paid me back"). */
+const IN_SURE = /\b(?:got|get|getting|was|were|been) paid\b|\bpaid me\b|\btransferred me\b|\bsold\b|\bearned\b/i;
+/** Words that mean money came in unless the same words say they spent ("paid the salary" is a spend). */
+const IN_WEAK = /\b(?:received|income|salary|refund(?:ed)?|cashback|bonus|reimburse(?:d|ment)?|gave me|sent me|gaji(?:an)?|terima|diterima|dapat|dapet|masuk)\b/i;
+export const SPEND_VERB = /\b(spent|spend|paid|pay|bought|buy|tipped|topped up|habis|bayar|bayarin|beli|belanja|keluar)\b/i;
+
+/** "Got paid 8jt", "50k refund", "gaji masuk" (not "paid the salary", not an entry ticket: "tiket masuk"). */
+export function readsAsIncome(words: string): boolean {
+  const t = words.replace(/\b(tiket|biaya|htm|karcis) masuk\b/gi, '');
+  return IN_SURE.test(t) || (IN_WEAK.test(t) && !SPEND_VERB.test(t));
+}
+
+/** A line typed into the spend box that means money in: it starts with "+", or says so. */
+export function typedIncome(text: string): string | null {
+  const t = text.trim();
+  if (t.startsWith('+')) return t.replace(/^\+\s*/, '');
+  return readsAsIncome(t) ? t : null;
 }
 
 // ---------- months and budgets ----------
@@ -390,6 +411,7 @@ export function noSpendInMonth(journal: Record<string, Journal | undefined>, spe
 export interface MoneyData {
   money?: MoneySettings | null;
   spends: Spend[];
+  incomes?: Income[];
   bills: Bill[];
   pots: Pot[];
   wants: Want[];
@@ -405,7 +427,8 @@ export function moneySummary(d: MoneyData, today: string): string[] {
   const bills = d.bills.filter((b) => !b.deleted);
   const pots = d.pots.filter((p) => !p.deleted);
   const wants = d.wants.filter((w) => !w.deleted);
-  if (!spends.length && !bills.length && !pots.length && !wants.length && !m.accounts.length) return [];
+  const incomes = (d.incomes ?? []).filter((x) => !x.deleted);
+  if (!spends.length && !incomes.length && !bills.length && !pots.length && !wants.length && !m.accounts.length) return [];
   const f = (n: number) => fmtMoney(n, m.currency);
   const L: string[] = [];
   const b = budgetStatus(m, spends, today);
@@ -414,6 +437,8 @@ export function moneySummary(d: MoneyData, today: string): string[] {
     .map((l) => `${l.cat.name} ${f(l.spent)}${l.budget !== null ? `/${f(l.budget)}${l.left! < 0 ? ' OVER' : ''}` : ''}`);
   if (cats.length) L.push(`- By category: ${cats.join(', ')}.`);
   const last = budgetStatus(m, spends, today, addMonths(b.month, -1));
+  const came = incomes.filter((x) => monthOf(x.date) === b.month).sort((a, b) => b.date.localeCompare(a.date));
+  if (came.length) L.push(`- Money in this month: ${f(round2(came.reduce((a, x) => a + x.amount, 0)))} (${came.slice(0, 8).map((x) => `${x.note || 'Money in'} ${f(x.amount)}`).join(', ')}).`);
   if (last.spent > 0) L.push(`- Last month (${fmtMonth(last.month, today)}): spent ${f(last.spent)}.`);
   const streak = noSpendStreak(d.journal, spends, today);
   const nsMonth = noSpendInMonth(d.journal, spends, b.month);
@@ -459,7 +484,7 @@ export function shortMoney(n: number, currency?: string | null): string {
 export const maskMoney = (currency?: string | null) => fmtMoney(0, currency).replace('0', '••••');
 
 /** Total spent on each day of a month that has spends. */
-export function dayTotals(spends: Spend[], month: string): Record<string, number> {
+export function dayTotals(spends: { date: string; amount: number; deleted?: boolean }[], month: string): Record<string, number> {
   const out: Record<string, number> = {};
   for (const s of spends) if (!s.deleted && monthOf(s.date) === month) out[s.date] = round2((out[s.date] ?? 0) + s.amount);
   return out;
@@ -507,8 +532,8 @@ export function searchSpends(spends: Spend[], cats: MoneyCategory[], query: stri
 }
 
 /** Spends (already newest first) grouped under their day. */
-export function byDay(spends: Spend[]): { date: string; spends: Spend[] }[] {
-  const out: { date: string; spends: Spend[] }[] = [];
+export function byDay<T extends { date: string }>(spends: T[]): { date: string; spends: T[] }[] {
+  const out: { date: string; spends: T[] }[] = [];
   for (const s of spends) {
     const g = out[out.length - 1];
     if (g?.date === s.date) g.spends.push(s);

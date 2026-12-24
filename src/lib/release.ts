@@ -1,6 +1,6 @@
 // What's new in this version, in one line, for the "Buddy was updated" note. Update it with every version bump
 // (tests fail if `version` doesn't match app.json). Plain words, under ~70 characters.
 export const RELEASE = {
-  version: '1.42.1',
-  note: 'Money has a new typeface: Garamond titles and amounts.',
+  version: '1.43.0',
+  note: 'Tell Buddy about money coming in: "got paid 8jt".',
 };

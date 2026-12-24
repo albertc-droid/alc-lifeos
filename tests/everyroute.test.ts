@@ -55,8 +55,6 @@ test('nothing is logged when the message isn\'t money spent', async () => {
   const cases = [
     'Should I spend 200k on a keyboard?',
     'I have 40k for parking left',
-    'Got paid 5jt for the project',
-    'Received a 50k refund for the shoes',
     'Will pay 50k for parking tomorrow',
   ];
   for (const said of cases) {
