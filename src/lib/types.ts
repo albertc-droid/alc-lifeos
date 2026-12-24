@@ -240,6 +240,28 @@ export interface Decision extends Base {
   createdAt: number;
 }
 
+/**
+ * A folder or a file in Files (v1.42.0): Buddy's private cloud storage. A file's bytes live in the private Storage
+ * bucket `files` (`<user id>/<id>.<ext>`); this record keeps its name, folder, type and size. Folders hold files and
+ * other folders through `parent`.
+ */
+export interface FileItem extends Base {
+  kind: 'file' | 'folder';
+  /** "Lease 2026.pdf", "Receipts" */
+  name: string;
+  /** The folder it sits in; null or missing = the top of Files */
+  parent?: ID | null;
+  /** Files only: the extension, lower case, no dot ("pdf"; "" when the name has none) */
+  ext?: string;
+  /** Files only: the type it's stored as ("application/pdf") */
+  mime?: string;
+  /** Files only: size in bytes */
+  size?: number;
+  /** Files only: false while it's still on its way up from the device that added it */
+  uploaded?: boolean;
+  createdAt: number;
+}
+
 /** A spending category with an optional monthly budget (Money, v1.17.0). */
 export interface MoneyCategory { id: ID; name: string; icon?: string; budget?: number | null }
 /** A net-worth account (bank, savings, investments, a loan…). `debt` counts it as minus. */
@@ -485,7 +507,8 @@ export interface Entities {
   drift: Drift;
   assets: Asset;
   decisions: Decision;
+  files: FileItem;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files'];

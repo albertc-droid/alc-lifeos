@@ -5,6 +5,7 @@ import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { markDone } from '@/components/Drift';
 import { renewNow } from '@/components/Renewals';
+import { uploadInto } from '@/components/Files';
 import { useMoney, useMoneyFmt } from '@/components/Money';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
@@ -19,9 +20,11 @@ import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus } from '@/lib/money';
 import { reachOut } from '@/lib/people';
-import { selectAssets, selectDecisions, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
+import { fmtSize, totals } from '@/lib/files';
+import { usePendingCount } from '@/lib/fileStore';
 import { dueReviews, outcomeLine, reviewStatus, statusLine } from '@/lib/decisions';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
 import { radius, type, useEvening, useTheme, useWide } from '@/theme';
@@ -179,6 +182,8 @@ function useTiles(d: string): Tile[] {
   const drift = useStore(useShallow(selectDrift));
   const assets = useStore(useShallow(selectAssets));
   const decisions = useStore(useShallow(selectDecisions));
+  const files = useStore(useShallow(selectFiles));
+  const filesUp = usePendingCount();
   const m = useMoney();
   const entries = useStore((s) => s.entries);
   const journal = useStore((s) => s.journal);
@@ -213,6 +218,10 @@ function useTiles(d: string): Tile[] {
   const dueC = dueReviews(decisions, d, 9);
   const topC = dueC[0];
   const nextC = decisions.filter((x) => reviewStatus(x, d) === 'waiting').sort((a, b) => (a.reviewOn ?? '').localeCompare(b.reviewOn ?? ''))[0];
+
+  // Files
+  const ft = totals(files);
+  const newestFile = files.filter((x) => x.kind === 'file').sort((a, b) => b.createdAt - a.createdAt)[0];
 
   // Second brain
   const inbox = inboxNotes(notes);
@@ -277,6 +286,14 @@ function useTiles(d: string): Tile[] {
       more: dueC.length > 1 ? `${dueC.length} to look back on` : topC ? 'How did it turn out?' : undefined,
       open: () => router.push('/decisions'),
       action: topC ? { label: 'Look back', icon: 'arrow-forward', run: () => router.push({ pathname: '/decision', params: { id: topC.id } }) } : { label: 'Add', icon: 'add', run: () => router.push('/decisions') },
+    }),
+    tile({
+      id: 'files', title: 'Files', icon: 'folder-open-outline', color: '#A16207',
+      glance: filesUp ? `Uploading ${filesUp} ${filesUp === 1 ? 'file' : 'files'}…` : ft.files ? `${ft.files} ${ft.files === 1 ? 'file' : 'files'} · ${fmtSize(ft.bytes)}` : 'PDFs, scans and receipts, on every device',
+      more: newestFile ? `Latest: ${newestFile.name}` : undefined,
+      open: () => router.push('/files'),
+      // Upload starts from the tap itself (the website's file chooser only opens straight from a tap), then the page opens.
+      action: { label: 'Upload', icon: 'cloud-upload-outline', run: () => { void uploadInto(null, 'file'); router.push('/files'); } },
     }),
     tile({
       id: 'notes', title: 'Notes', icon: 'bulb-outline', color: '#F59E0B', alert: inbox.length >= 5,

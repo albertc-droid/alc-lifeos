@@ -73,7 +73,7 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -221,8 +221,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -242,6 +242,7 @@ export const selectTelos = (s: State) => (s.telos?.[TELOS_ID]?.deleted ? undefin
 export const selectPeople = (s: State) => live(s.people ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectAssets = (s: State) => live(s.assets ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectDecisions = (s: State) => live(s.decisions ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+export const selectFiles = (s: State) => live(s.files ?? {});
 export const selectDrift = (s: State) => live(s.drift ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectSpends = (s: State) => live(s.spends ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 export const selectBills = (s: State) => live(s.bills ?? {}).sort((a, b) => a.due.localeCompare(b.due));

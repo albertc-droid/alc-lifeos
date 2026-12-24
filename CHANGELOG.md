@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.42.0 (2026-12-24)
+- **Files: Buddy as your own cloud storage.** A new Files tile in the Hub keeps PDFs, scans, receipts, office documents and pictures in your private storage, so they open on your phones and the website. Only your account can open them.
+- **Add a file** opens your phone's file picker (Files on iPhone), **Scan** takes a photo of a receipt or a letter, and **Photo** adds pictures from your library. On the website, **Upload files** opens the computer's chooser, or you can drop files anywhere on the Files page. Up to 20 at a time, each up to 50 MB (the free plan's limit).
+- **Folders:** make folders (and folders inside them), move files between them, rename and delete. Deleting a folder never deletes files: what was inside moves up a level.
+- **Open** shows a file with the iPhone's viewer (with its share button, to send it on or save it to the Files app), the matching app on Android, or a new browser tab on the website, which also has **Download**. Pictures show a preview on their page.
+- **Search finds files and folders** by name, and by the folder they sit in ("insurance" finds the folder and the policy inside it).
+- **The storage meter** on the Files page shows how much of your free 1 GB is used, by files and by photos and voice notes, and says when it's getting full.
+- Works without reinstalling: the file picker and viewer were already built into the phone apps, so this arrives over the air.
+
 ## 1.41.0 (2026-12-23)
 - **Money has a whole new look**, copied screen for screen from the app you showed. It has its own bottom bar: **Home**, **Pockets**, **Budgets**, **History** and **Settings**.
 - **Home:** your net worth, big, with an eye to hide every amount. Chips underneath open your liquid assets, investments, credit card and analytics. The black tab on the right flips to **Actions**: bills, wait list, monthly check-in.
