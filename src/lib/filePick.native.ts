@@ -1,4 +1,4 @@
-// Files on phones (v1.41.0): the system file picker (Files on iPhone, the document picker on Android), photos and
+// Files on phones (v1.42.0): the system file picker (Files on iPhone, the document picker on Android), photos and
 // camera scans. A picked file is copied into the app's own folder until it's uploaded (so adding works offline), then
 // that copy is deleted. Opening downloads it to the cache and shows it with Quick Look (iPhone) or the app that opens
 // that type (Android). All from expo-file-system and expo-image-picker, which are already in the app: no reinstall.

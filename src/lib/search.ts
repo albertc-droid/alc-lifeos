@@ -6,7 +6,7 @@
 // Every word typed has to appear somewhere in the thing (in any order, accents and capitals ignored); a word that
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
 import { addDays, dueLabel, fmtDay } from './dates.ts';
-import { fmtMoney, parseAmount } from './money.ts';
+import { fmtMoney, maskMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
 import { reviewStatus, statusLine } from './decisions.ts';
@@ -71,7 +71,7 @@ export interface SearchData {
   /** Renewals (v1.38.0); missing = none */
   assets?: Asset[];
   decisions?: Decision[];
-  /** Files and folders (v1.41.0); missing = none */
+  /** Files and folders (v1.42.0); missing = none */
   files?: FileItem[];
   entries: Entry[];
   sparks: Spark[];
@@ -82,6 +82,8 @@ export interface SearchData {
   blocks: Block[];
   categories: MoneyCategory[];
   currency?: string | null;
+  /** Money amounts show as dots (the eye on Money) */
+  hideMoney?: boolean;
   /** Show the keyboard shortcuts page (website only) */
   web?: boolean;
 }
@@ -227,8 +229,9 @@ export const PAGES: Place[] = [
   { id: 'decisions', title: 'Decisions', sub: 'Your decision journal: look back on how they turned out', icon: 'git-branch-outline', href: '/decisions', words: 'decision journal decided choice choose why expect outcome look back review reflect' },
   { id: 'files', title: 'Files', sub: 'Your private storage for documents', icon: 'folder-open-outline', href: '/files', words: 'documents document vault cloud storage drive upload pdf scan scans receipts receipt papers folders attachments' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
+  { id: 'history', title: 'Spending history', sub: 'Money · calendar and every spend', icon: 'calendar-outline', href: { pathname: '/money', params: { tab: 'history' } }, words: 'history calendar transactions past spends chart' },
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
-  { id: 'pots', title: 'Savings pots', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
+  { id: 'pots', title: 'Pockets (savings pots)', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
   { id: 'worth', title: 'Net worth', sub: 'Money', icon: 'trending-up-outline', href: { pathname: '/money', params: { tab: 'worth' } }, words: 'accounts bank balance debt' },
   { id: 'wait', title: 'Wait list', sub: 'Money · the 30-day rule', icon: 'hourglass-outline', href: { pathname: '/money', params: { tab: 'wait' } }, words: 'want buy later 30 day rule' },
   { id: 'notes', title: 'Notes', sub: 'Second brain', icon: 'bulb-outline', href: '/notes', words: 'ideas second brain' },
@@ -278,7 +281,7 @@ interface Cand { hit: Omit<Hit, 'score' | 'marks' | 'snippet'>; title: string; m
 function candidates(d: SearchData): Cand[] {
   const area = (id?: string | null) => d.areas.find((a) => a.id === id);
   const cat = (id?: string | null) => d.categories.find((c) => c.id === id);
-  const money = (n: number) => fmtMoney(n, d.currency);
+  const money = (n: number) => (d.hideMoney ? maskMoney(d.currency) : fmtMoney(n, d.currency));
   const out: Cand[] = [];
   const place = (p: Place, kind: 'page' | 'action'): Cand => ({
     hit: { key: `${kind}:${p.id}`, kind, title: p.title, sub: p.sub, icon: p.icon, href: p.href, tab: typeof p.href === 'string' && TAB_HREFS.includes(p.href) },
@@ -390,7 +393,7 @@ function candidates(d: SearchData): Cand[] {
     if (s.deleted) continue;
     const c = cat(s.categoryId);
     const title = s.note?.trim() || c?.name || 'Spend';
-    out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money', params: { tab: 'spend' } }, at: s.updatedAt },
+    out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money', params: { tab: 'history' } }, at: s.updatedAt },
       title, more: [c?.name ?? '', money(s.amount)], amounts: [s.amount] });
   }
   for (const b of d.bills) {

@@ -14,7 +14,7 @@ import { useTheme } from '@/theme';
 const web = Platform.OS === 'web';
 
 /**
- * Files (v1.41.0): Buddy as private cloud storage. Upload any file (PDFs, scans, receipts, office files, pictures),
+ * Files (v1.42.0): Buddy as private cloud storage. Upload any file (PDFs, scans, receipts, office files, pictures),
  * sort them into folders, and open them on any device. The top level shows how much of the free 1 GB is used.
  * `?folder=<id>` shows one folder; on the website files can also be dropped onto the page.
  */

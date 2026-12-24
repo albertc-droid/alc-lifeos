@@ -1,4 +1,4 @@
--- Files (v1.41.0): Buddy as private cloud storage. Records (folders and files) sync in `items` as collection 'files';
+-- Files (v1.42.0): Buddy as private cloud storage. Records (folders and files) sync in `items` as collection 'files';
 -- the files themselves go to a private Storage bucket `files`, one folder per account (`<user id>/<file>`), readable
 -- and writable only by its owner. Any type of file, up to 50 MB each (the free plan's limit). Safe to run more than once.
 alter table public.items drop constraint if exists items_collection_check;

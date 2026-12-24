@@ -1,4 +1,4 @@
-// Files (v1.41.0): adding, uploading, opening and deleting files, and the storage meter. The records sync like
+// Files (v1.42.0): adding, uploading, opening and deleting files, and the storage meter. The records sync like
 // everything else (collection `files`); the files themselves go to the private Storage bucket `files`. Pure helpers
 // are in files.ts, the platform parts (picker, opening) in filePick.ts / filePick.native.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';

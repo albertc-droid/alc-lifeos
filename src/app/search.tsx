@@ -78,6 +78,7 @@ function useSearchData(): SearchData {
     areas: x.areas, tasks: x.tasks, goals: x.goals, habits: x.habits, notes: x.notes, reads: x.reads, people: x.people, drift: x.drift, assets: x.assets, decisions: x.decisions, files: x.files, entries: x.entries,
     sparks: x.sparks, spends: x.spends, bills: x.bills, pots: x.pots, wants: x.wants, blocks: x.blocks, money: x.money,
   })));
+  const hideMoney = useStore((x) => !!x.settings.hideMoney);
   const d = today();
   return useMemo(() => {
     const v = <T extends { deleted?: boolean }>(o: Record<string, T> | undefined) => Object.values(o ?? {}).filter((x) => !x.deleted);
@@ -85,9 +86,9 @@ function useSearchData(): SearchData {
     return {
       today: d, areas: v(s.areas), tasks: v(s.tasks), goals: v(s.goals), habits: v(s.habits), notes: v(s.notes), reads: v(s.reads),
       people: v(s.people), drift: v(s.drift), assets: v(s.assets), decisions: v(s.decisions), files: v(s.files), entries: v(s.entries), sparks: v(s.sparks), spends: v(s.spends), bills: v(s.bills), pots: v(s.pots),
-      wants: v(s.wants), blocks: v(s.blocks), categories: m.categories, currency: m.currency, web,
+      wants: v(s.wants), blocks: v(s.blocks), categories: m.categories, currency: m.currency, hideMoney, web,
     };
-  }, [s, d]);
+  }, [s, d, hideMoney]);
 }
 
 /**

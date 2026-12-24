@@ -1,4 +1,4 @@
-// Files (v1.41.0): Buddy as private cloud storage for documents (PDFs, scans, receipts, office files, pictures).
+// Files (v1.42.0): Buddy as private cloud storage for documents (PDFs, scans, receipts, office files, pictures).
 // Pure (no React, no store), so Node can test it. Uploading, opening and the storage meter are in fileStore.ts;
 // the pages are src/app/files.tsx (a folder) and src/app/file.tsx (one file).
 //

@@ -57,4 +57,4 @@ grant select, insert, update on table public.items to service_role;
 
 -- Photos and voice notes (v1.21.0): private Storage bucket `media`, one folder per account. See migrations/2026-12-02d_second_brain.sql.
 
--- Files (v1.41.0): private Storage bucket `files`, any type up to 50 MB, one folder per account. See migrations/2026-12-22_files.sql.
+-- Files (v1.42.0): private Storage bucket `files`, any type up to 50 MB, one folder per account. See migrations/2026-12-22_files.sql.

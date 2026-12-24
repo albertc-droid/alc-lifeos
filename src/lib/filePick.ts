@@ -1,4 +1,4 @@
-// Files on the website (v1.41.0): the browser's own file chooser (and drag and drop, see src/app/files.tsx);
+// Files on the website (v1.42.0): the browser's own file chooser (and drag and drop, see src/app/files.tsx);
 // a picked file goes straight up to Storage from the browser, nothing is kept in the browser.
 import type { Picked } from './filePickTypes';
 

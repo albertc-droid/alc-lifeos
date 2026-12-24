@@ -12,7 +12,7 @@ import { useTheme } from '@/theme';
 
 const web = Platform.OS === 'web';
 
-/** One file (v1.41.0): open it, download it (website), rename, move to a folder, delete. Pictures show a preview. */
+/** One file (v1.42.0): open it, download it (website), rename, move to a folder, delete. Pictures show a preview. */
 export default function FilePage() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
