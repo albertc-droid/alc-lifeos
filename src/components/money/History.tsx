@@ -104,7 +104,7 @@ function List() {
           <Ionicons name="search" size={20} color={k.ink} />
           <TextInput value={q} onChangeText={(v) => { setQ(v); setCount(PAGE_SIZE); }} placeholder="Search transactions..." placeholderTextColor={k.grey}
             accessibilityLabel="Search transactions" autoCorrect={false} returnKeyType="search"
-            style={{ flex: 1, fontFamily: 'Figtree_500Medium', fontSize: 15, color: k.ink, height: 50 }} />
+            style={{ flex: 1, fontFamily: 'Inter_500Medium', fontSize: 15, color: k.ink, height: 50 }} />
         </View>
         <Circle size={58} icon="options-outline" label="Filter by category" filled={!!cat} onPress={() => { smooth(false); setFilters((v) => !v); }} />
       </View>

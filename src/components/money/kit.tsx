@@ -1,4 +1,4 @@
-// Money's own look (v1.41.0), redrawn after the screens the user showed: white, a rounded grotesk, a black pill button
+// Money's own look (v1.41.0), redrawn after the screens the user showed: white, a black pill button
 // over a five-icon bar, soft cards. Only Money uses it; the rest of Buddy keeps its own look.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
@@ -7,7 +7,7 @@ import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tick } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
-import { useTheme } from '@/theme';
+import { font, useTheme } from '@/theme';
 import type { IconName } from '../ui';
 
 export function useInk() {
@@ -22,7 +22,11 @@ export function useInk() {
 /** The deep card colours of the pockets and category badges; white text reads on all of them. */
 export const DEEP = ['#2C4230', '#7B6346', '#9C5440', '#3F4F6B', '#6B4E66', '#35615F', '#8A7433', '#55565C'];
 
-const WEIGHT = { 400: 'Figtree_400Regular', 500: 'Figtree_500Medium', 600: 'Figtree_600SemiBold', 700: 'Figtree_700Bold' } as const;
+// Titles and big amounts are EB Garamond (v1.42.1, the user's pick); everything small is Buddy's Inter, which Garamond
+// is too fine to replace.
+const WEIGHT = { 400: font.sans, 500: font.sansMedium, 600: font.sansSemi, 700: font.sansBold } as const;
+export const DISPLAY = 'EBGaramond_600SemiBold';
+const BIG = 20;
 
 export function M({ s = 15, w = 500, c, style, children, lines, label, header }: {
   s?: number; w?: keyof typeof WEIGHT; c?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; label?: string; header?: boolean;
@@ -31,7 +35,7 @@ export function M({ s = 15, w = 500, c, style, children, lines, label, header }:
   return (
     <Text numberOfLines={lines} adjustsFontSizeToFit={lines === 1 && s > 30} accessibilityLabel={label} accessibilityRole={header ? 'header' : undefined}
       maxFontSizeMultiplier={1.3}
-      style={[{ fontFamily: WEIGHT[w], fontSize: s, lineHeight: Math.round(s * 1.25), color: c ?? k.ink, letterSpacing: s > 24 ? -s / 60 : 0 }, style]}>
+      style={[{ fontFamily: s >= BIG ? DISPLAY : WEIGHT[w], fontSize: s, lineHeight: Math.round(s * (s >= BIG ? 1.3 : 1.25)), color: c ?? k.ink, letterSpacing: s > 24 ? -s / 60 : 0 }, style]}>
       {children}
     </Text>
   );

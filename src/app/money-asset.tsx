@@ -114,7 +114,7 @@ function Chart({ series, cost, short, full, hidden }: { series: { month: string;
       {w > 0 ? (
         <Svg width={w} height={H}>
           {[1, 0.66, 0.33, 0].map((part) => (
-            <SvgText key={part} x={w} y={y(max * part) + 4} fontSize={10} fontFamily="Figtree_500Medium" fill={k.grey} textAnchor="end">{part ? short(max * part) : '0'}</SvgText>
+            <SvgText key={part} x={w} y={y(max * part) + 4} fontSize={10} fontFamily="Inter_500Medium" fill={k.grey} textAnchor="end">{part ? short(max * part) : '0'}</SvgText>
           ))}
           {series.length > 1 ? <Path d={`${line} L ${x(last)} ${y(0)} L ${x(0)} ${y(0)} Z`} fill={k.green} opacity={0.1} /> : null}
           <Path d={line} stroke={k.green} strokeWidth={2.5} fill="none" />
@@ -122,12 +122,12 @@ function Chart({ series, cost, short, full, hidden }: { series: { month: string;
             <>
               <Line x1={0} y1={y(cost)} x2={w - right} y2={y(cost)} stroke="#C9A376" strokeWidth={1.5} strokeDasharray="6 6" />
               <Rect x={4} y={y(cost) + 6} width={128} height={20} rx={8} fill={k.soft} />
-              <SvgText x={68} y={y(cost) + 20} fontSize={10} fontFamily="Figtree_700Bold" fill={k.brown} textAnchor="middle">{`BEP: ${full(cost)}`}</SvgText>
+              <SvgText x={68} y={y(cost) + 20} fontSize={10} fontFamily="Inter_700Bold" fill={k.brown} textAnchor="middle">{`BEP: ${full(cost)}`}</SvgText>
             </>
           ) : null}
           {series.map((p, i) => <Dot key={p.month} cx={x(i)} cy={y(p.value)} r={i === last ? 6 : 4} fill={k.green} />)}
-          <SvgText x={x(0)} y={H - 4} fontSize={10} fontFamily="Figtree_500Medium" fill={k.grey} textAnchor={series.length === 1 ? 'middle' : 'start'}>{fmtMonthShort(series[0].month)}</SvgText>
-          {series.length > 1 ? <SvgText x={x(last)} y={H - 4} fontSize={10} fontFamily="Figtree_500Medium" fill={k.grey} textAnchor="end">{fmtMonthShort(series[last].month)}</SvgText> : null}
+          <SvgText x={x(0)} y={H - 4} fontSize={10} fontFamily="Inter_500Medium" fill={k.grey} textAnchor={series.length === 1 ? 'middle' : 'start'}>{fmtMonthShort(series[0].month)}</SvgText>
+          {series.length > 1 ? <SvgText x={x(last)} y={H - 4} fontSize={10} fontFamily="Inter_500Medium" fill={k.grey} textAnchor="end">{fmtMonthShort(series[last].month)}</SvgText> : null}
         </Svg>
       ) : null}
     </View>

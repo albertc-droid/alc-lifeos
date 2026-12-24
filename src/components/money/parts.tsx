@@ -16,6 +16,7 @@ import { addToPot, confirmWorth, decideWant, getMoney, payBillNow, setMoney, set
 import { selectBills, selectWants, selectWorth, today, uid, useStore } from '@/lib/store';
 import type { AccountKind, BillEvery, MoneyCategory, Pot, Want } from '@/lib/types';
 import { useTheme } from '@/theme';
+import { DISPLAY } from './kit';
 
 export function CurrencyPicker({ bare }: { bare?: boolean }) {
   const m = useMoney();
@@ -209,7 +210,7 @@ export function WorthTab({ d }: { d: string }) {
         {m.accounts.length ? (
           <>
             <Row style={{ alignItems: 'baseline' }}>
-              <T v="number">{f(total)}</T>
+              <T v="number" style={{ fontFamily: DISPLAY }}>{f(total)}</T>
               {prev ? <T v="small" c={total - prev.total < 0 ? 'ember' : 'mute'}>{Math.abs(total - prev.total) < 0.005 ? 'no change' : f(total - prev.total, { sign: true })} since {fmtMonth(prev.month, d)}</T> : null}
             </Row>
             <Sparkline values={[...series.filter((x) => x.month < month).map((x) => x.total), total]} />
