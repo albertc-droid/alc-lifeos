@@ -131,7 +131,7 @@ function Gauge({ part, label }: { part: number; label: string }) {
       })}
       <G rotation={part * 180 - 90} origin={`${tx}, ${ty}`}>
         <Rect x={tx - 16} y={ty - 25} width={32} height={50} rx={14} fill="#08080A" />
-        <SvgText x={tx} y={ty + 3} fontSize={10} fontWeight="700" fill="#FFFFFF" textAnchor="middle" fontFamily="Figtree_700Bold" transform={`rotate(${part < 0.5 ? 90 : -90} ${tx} ${ty})`}>{label}</SvgText>
+        <SvgText x={tx} y={ty + 3} fontSize={10} fontWeight="700" fill="#FFFFFF" textAnchor="middle" fontFamily="Inter_700Bold" transform={`rotate(${part < 0.5 ? 90 : -90} ${tx} ${ty})`}>{label}</SvgText>
       </G>
     </Svg>
   );

@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.42.1 (2026-12-24)
+- **Money has new fonts:** titles and big amounts are in **EB Garamond**, the small text in the same clean font as the rest of Buddy. Layout and colours are unchanged.
+
 ## 1.42.0 (2026-12-24)
 - **Files: Buddy as your own cloud storage.** A new Files tile in the Hub keeps PDFs, scans, receipts, office documents and pictures in your private storage, so they open on your phones and the website. Only your account can open them.
 - **Add a file** opens your phone's file picker (Files on iPhone), **Scan** takes a photo of a receipt or a letter, and **Photo** adds pictures from your library. On the website, **Upload files** opens the computer's chooser, or you can drop files anywhere on the Files page. Up to 20 at a time, each up to 50 MB (the free plan's limit).

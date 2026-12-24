@@ -102,7 +102,7 @@ export function SideTab({ side, onSide }: { side: HomeSide; onSide: (s: HomeSide
     <Pressable onPress={() => { tick(); onSide(value); }} accessibilityRole="tab" aria-selected={side === value} accessibilityLabel={label} hitSlop={8}
       style={{ width: 34, height: 92, alignItems: 'center', justifyContent: 'center' }}>
       <Text maxFontSizeMultiplier={1}
-        style={{ width: 88, flexShrink: 0, textAlign: 'center', fontFamily: 'Figtree_700Bold', fontSize: 11.5, color: side === value ? '#FFFFFF' : '#77787F', transform: [{ rotate: '-90deg' }] }}>
+        style={{ width: 88, flexShrink: 0, textAlign: 'center', fontFamily: 'Inter_700Bold', fontSize: 11.5, color: side === value ? '#FFFFFF' : '#77787F', transform: [{ rotate: '-90deg' }] }}>
         {label}
       </Text>
     </Pressable>

@@ -7,10 +7,7 @@ import { Newsreader_400Regular } from '@expo-google-fonts/newsreader/400Regular'
 import { Newsreader_400Regular_Italic } from '@expo-google-fonts/newsreader/400Regular_Italic';
 import { Newsreader_500Medium } from '@expo-google-fonts/newsreader/500Medium';
 import { useFonts } from 'expo-font';
-import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
-import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
-import { Figtree_600SemiBold } from '@expo-google-fonts/figtree/600SemiBold';
-import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
+import { EBGaramond_600SemiBold } from '@expo-google-fonts/eb-garamond/600SemiBold';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -39,7 +36,7 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Newsreader_400Regular, Newsreader_400Regular_Italic, Newsreader_500Medium,
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
-    Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Figtree_700Bold,
+    EBGaramond_600SemiBold,
   });
   const ready = hydrated && (fontsLoaded || !!fontError);
   const path = usePathname();
