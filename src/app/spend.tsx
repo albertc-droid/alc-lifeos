@@ -14,7 +14,7 @@ export default function SpendSheet() {
       <Row wrap style={{ gap: 6 }}>
         {m.categories.map((c) => <Chip key={c.id} label={c.name} active={cat === c.id} onPress={() => setCat(cat === c.id ? null : c.id)} />)}
       </Row>
-      <Muted>Amount and what it was: “40k toll”. Add “yesterday” if it was.</Muted>
+      <Muted>Amount and what it was: “40k toll”. Money in: “+8jt salary”. Add “yesterday” if it was.</Muted>
     </Sheet>
   );
 }

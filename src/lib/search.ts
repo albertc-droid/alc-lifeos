@@ -11,7 +11,7 @@ import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
 import { reviewStatus, statusLine } from './decisions.ts';
 import { fileLine, KIND_INFO, kindOfFile, whereText } from './files.ts';
-import type { Area, Asset, Bill, Decision, FileItem, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Spend, Task, Want } from './types.ts';
+import type { Area, Asset, Bill, Decision, FileItem, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Income, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
@@ -76,6 +76,7 @@ export interface SearchData {
   entries: Entry[];
   sparks: Spark[];
   spends: Spend[];
+  incomes?: Income[];
   bills: Bill[];
   pots: Pot[];
   wants: Want[];
@@ -395,6 +396,12 @@ function candidates(d: SearchData): Cand[] {
     const title = s.note?.trim() || c?.name || 'Spend';
     out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money', params: { tab: 'history' } }, at: s.updatedAt },
       title, more: [c?.name ?? '', money(s.amount)], amounts: [s.amount] });
+  }
+  for (const x of d.incomes ?? []) {
+    if (x.deleted) continue;
+    const title = x.note?.trim() || 'Money in';
+    out.push({ hit: { key: `income:${x.id}`, kind: 'money', title, sub: `+${money(x.amount)} · Money in · ${fmtDay(x.date)}`, icon: 'arrow-down-circle-outline', href: { pathname: '/money', params: { tab: 'history' } }, at: x.updatedAt },
+      title, more: ['money in', money(x.amount)], amounts: [x.amount] });
   }
   for (const b of d.bills) {
     if (b.deleted) continue;

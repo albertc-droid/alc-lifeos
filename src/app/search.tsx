@@ -76,7 +76,7 @@ if (native) {
 function useSearchData(): SearchData {
   const s = useStore(useShallow((x) => ({
     areas: x.areas, tasks: x.tasks, goals: x.goals, habits: x.habits, notes: x.notes, reads: x.reads, people: x.people, drift: x.drift, assets: x.assets, decisions: x.decisions, files: x.files, entries: x.entries,
-    sparks: x.sparks, spends: x.spends, bills: x.bills, pots: x.pots, wants: x.wants, blocks: x.blocks, money: x.money,
+    sparks: x.sparks, spends: x.spends, incomes: x.incomes, bills: x.bills, pots: x.pots, wants: x.wants, blocks: x.blocks, money: x.money,
   })));
   const hideMoney = useStore((x) => !!x.settings.hideMoney);
   const d = today();
@@ -85,7 +85,7 @@ function useSearchData(): SearchData {
     const m = moneyOrDefault(s.money?.[MONEY_ID]);
     return {
       today: d, areas: v(s.areas), tasks: v(s.tasks), goals: v(s.goals), habits: v(s.habits), notes: v(s.notes), reads: v(s.reads),
-      people: v(s.people), drift: v(s.drift), assets: v(s.assets), decisions: v(s.decisions), files: v(s.files), entries: v(s.entries), sparks: v(s.sparks), spends: v(s.spends), bills: v(s.bills), pots: v(s.pots),
+      people: v(s.people), drift: v(s.drift), assets: v(s.assets), decisions: v(s.decisions), files: v(s.files), entries: v(s.entries), sparks: v(s.sparks), spends: v(s.spends), incomes: v(s.incomes), bills: v(s.bills), pots: v(s.pots),
       wants: v(s.wants), blocks: v(s.blocks), categories: m.categories, currency: m.currency, hideMoney, web,
     };
   }, [s, d, hideMoney]);

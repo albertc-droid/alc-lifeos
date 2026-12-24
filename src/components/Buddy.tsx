@@ -154,6 +154,11 @@ function useLook(a: BuddyAction): Look {
       return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: resets ? `Logged in Money, and ${resets} reset in Drift` : 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
         details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[] };
     }
+    case 'log_income': {
+      const m = moneyOrDefault(money);
+      return { icon: 'arrow-down-circle-outline', label: 'Money in', doneLabel: 'Logged in Money as money in', yes: 'Log it', title: `+${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
+        details: [a.date !== d ? pastDayLabel(a.date, d) : null].filter(Boolean) as string[] };
+    }
     case 'start_focus': {
       const task = a.taskId ? tasks[a.taskId]?.title : undefined;
       return { icon: 'timer-outline', label: 'Focus timer', doneLabel: 'Focus started', yes: 'Start', title: a.title ?? task ?? 'Focus', editable: false,

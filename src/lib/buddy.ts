@@ -17,7 +17,7 @@ import { peopleSummary } from './people.ts';
 import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
 import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDecision, OUTCOMES, parseDecisionLine, parseLookBack } from './decisions.ts';
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
-import { matchCategory, moneyOrDefault, moneySummary, parseAmount, type MoneyData } from './money.ts';
+import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome, SPEND_VERB, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
 import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
@@ -37,7 +37,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday), finish or move a task, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -79,11 +79,12 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'log_spend',
-    description: 'Log money they spent, in their Money hub.',
+    description: 'Log money spent, or received (income true), in Money.',
     input_schema: obj({
       asked,
       amount: str('As they wrote it, e.g. "85k", "12.50", "1.2jt".'),
       note: str('What for, e.g. "Lunch".'),
+      income: { type: 'boolean', description: 'true if it came to them.' },
       category: str('Optional: one of SPEND CATEGORIES.'),
       date: str('Optional, for a past day: as they said it ("yesterday", "monday") or YYYY-MM-DD.'),
     }, ['asked', 'amount']),
@@ -226,7 +227,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend, start a focus timer, set the big three, save a note, log a decision or how one turned out (save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task, finish or move a task, log a spend or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out (save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -265,6 +266,8 @@ export type BuddyAction =
   | { kind: 'start_journal'; prompt: string }
   /** driftId (v1.39.0): a drift item the spend clearly is ("haircut" → Haircut); logging it resets that item too */
   | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null }
+  /** Money that came in (v1.43.0), through log_spend with `income`, or when their words say it */
+  | { kind: 'log_income'; amount: number; note: string; date: string }
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
@@ -348,9 +351,9 @@ export const FOLLOW_UP_NOTE = '[Note from the app, not from them: the calls abov
  * The same note, naming the spends their message still has unlogged (v1.35.9: the local model, asked again in general
  * words, said "those are all logged!" with the toll fees still missing).
  */
-export function followUpNote(missing: { amount: number; note: string }[]): string {
+export function followUpNote(missing: { amount: number; note: string; income?: boolean }[]): string {
   if (!missing.length) return FOLLOW_UP_NOTE;
-  const list = missing.map((m) => `${m.amount} for "${m.note}"`).join(', ');
+  const list = missing.map((m) => `${m.amount} for "${m.note}"${m.income ? ' (money in: income true)' : ''}`).join(', ');
   return `${FOLLOW_UP_NOTE.slice(0, -1)} Still not logged from their message: ${list}. Make one log_spend call for each of these now.]`;
 }
 
@@ -401,25 +404,69 @@ const tidyNote = (s: string) =>
     .replace(/\s+(?:(?:on|last|this)\s+)?(?:today|tonight|yesterday|this morning|monday|tuesday|wednesday|thursday|friday|saturday|sunday)$/i, '')
     .replace(/\s+/g, ' ').trim().slice(0, 120);
 
+const CLAUSE_END = /[;!?]|,(?!\d)|\.(?=\s|$)|\b(?:and|then|but|also|dan|terus|tapi|lalu)\b/gi;
+const SENTENCE_END = /[!?]|\.(?=\s|$)/g;
+
+/** The stretch of `t` around position `at`, between two breaks, and the stretch before it. */
+function around(t: string, at: number, breaks: RegExp): { here: string; before: string } {
+  let start = 0;
+  let prev = 0;
+  let stop = t.length;
+  for (const m of t.matchAll(breaks)) {
+    const i = m.index ?? 0;
+    if (i < at) { prev = start; start = i + m[0].length; } else { stop = i; break; }
+  }
+  return { here: t.slice(start, stop), before: t.slice(prev, start) };
+}
+
+/** Did the money at this spot come in or go out, going by their words? null when they don't say. */
+function directionAt(t: string, m: RegExpMatchArray): { way: 'in' | 'out' | null; words: string } {
+  const c = around(t, m.index ?? 0, CLAUSE_END);
+  // "Refund from Tokopedia, 50k": a bare amount takes the words just before it.
+  const bare = !/[a-z]{3,}/i.test(c.here.replace(m[0], '').replace(/\b(rupiah|idr|dollars?|usd)\b/gi, ''));
+  const words = bare ? `${c.before} ${c.here}`.trim() : c.here;
+  return { way: readsAsIncome(words) ? 'in' : SPEND_VERB.test(words) ? 'out' : null, words };
+}
+
+/** A short name for money that came in: "Salary", "Refund", "From Mom", "Sold old phone". */
+function incomeNote(words: string): string {
+  if (/\b(salary|gaji(an)?)\b/i.test(words)) return 'Salary';
+  if (/\brefund/i.test(words)) return 'Refund';
+  if (/\bcashback\b/i.test(words)) return 'Cashback';
+  if (/\bbonus\b/i.test(words)) return 'Bonus';
+  if (/\breimburse/i.test(words)) return 'Reimbursement';
+  if (/\b(got|getting|was|been) paid\b/i.test(words)) return 'Pay';
+  const clean = words.replace(new RegExp(AMOUNT_RE.source, 'gi'), ' ').replace(/\s+/g, ' ').trim();
+  const sold = clean.match(/\bsold\s+(?:(?:my|the|a|an|some)\s+)?(.+?)(?:\s+(?:for|at|to)\b|$)/i)?.[1];
+  if (sold) return tidyNote(`Sold ${sold}`);
+  const from = clean.match(/\bfrom\s+(?:(?:my|the|a|an)\s+)?(.+?)(?:\s+(?:for|today|yesterday|on)\b|$)/i)?.[1]
+    ?? clean.match(/^(?:and\s+)?(?:my\s+)?([a-z]+)\s+(?:just\s+)?(?:gave|sent|paid|transferred)\s+me\b/i)?.[1];
+  if (from && !/^(i|he|she|they|it)$/i.test(from)) return tidyNote(`From ${from[0].toUpperCase()}${from.slice(1)}`);
+  const what = clean.match(/\bfor\s+(.+)$/i)?.[1];
+  const t = what ? tidyNote(what) : '';
+  return t ? t[0].toUpperCase() + t.slice(1) : 'Money in';
+}
+
 /**
- * The spends written in a message, read without a model (v1.35.9): "30k on coffee", "40k for toll fees", "paid parking 10k",
- * "bought a charger for 75k". An amount with no "on / for …" after it and no "spent / paid / bought" before it (a model
- * number like "USB 3.0", "I have 40k left") isn't a spend.
+ * The money written in a message, read without a model (v1.35.9): spends ("30k on coffee", "paid parking 10k") and, since
+ * v1.43.0, money coming in ("got paid 8jt", "50k refund"). A spend needs "on / for …" after the amount or "spent / paid /
+ * bought" before it, so a model number like "USB 3.0" or "I have 40k left" isn't one.
  */
-export function spendsIn(text: string | undefined): { amount: number; note: string }[] {
+export function entriesIn(text: string | undefined): { amount: number; note: string; income?: true }[] {
   const t = text ?? '';
-  const out: { amount: number; note: string }[] = [];
+  const out: { amount: number; note: string; income?: true }[] = [];
   for (const m of t.matchAll(AMOUNT_RE)) {
     const amount = spendAmount(m[0].replace(/\s/g, ''));
     if (amount === null) continue;
     // Only what already happened: not "should I spend 200k on a keyboard?" or "I'll pay 50k for parking tomorrow".
     const at = m.index ?? 0;
-    const start = Math.max(t.lastIndexOf('. ', at), t.lastIndexOf('!', at), t.lastIndexOf('?', at)) + 1;
+    const s = around(t, at, SENTENCE_END);
+    const sentence = s.here;
     const stop = t.slice(at).search(/[.!?](?:\s|$)/);
-    const sentence = t.slice(start, stop < 0 ? t.length : at + stop + 1);
-    // Money coming in isn't a spend either: "got paid 5jt for the project", "received 50k refund" (v1.38.2).
-    if (/\b(?:got|get|getting|was|were|been) paid\b|\b(?:received|earned|income|salary|refund(?:ed)?|gaji|terima)\b/i.test(sentence)) continue;
-    if (/\?\s*$/.test(sentence) || /\b(should|would|could|might|will|i'll|i’ll|want|wanna|going to|gonna|plan|planning|budget|tomorrow|next|mau|akan|rencana|besok)\b/i.test(sentence)) continue;
+    if (stop >= 0 && t[at + stop] === '?') continue;
+    if (/\b(should|would|could|might|will|i'll|i’ll|want|wanna|going to|gonna|plan|planning|budget|tomorrow|next|mau|akan|rencana|besok)\b/i.test(sentence)) continue;
+    const dir = directionAt(t, m);
+    if (dir.way === 'in') { out.push({ amount, note: incomeNote(dir.words), income: true }); continue; }
     const after = t.slice(at + m[0].length);
     const a = after.match(new RegExp(`^\\s*(?:rupiah|idr|dollars?|bucks|usd|euros?)?\\s*(?:on|for|at|untuk|buat)\\s+(.+?)${NOTE_END.source}`, 'i'));
     let note = a ? tidyNote(a[1]) : '';
@@ -433,14 +480,32 @@ export function spendsIn(text: string | undefined): { amount: number; note: stri
   return out;
 }
 
-/** The spends written in their message that no log_spend call covers yet (same amount; each logged one covers one). */
-export function missingSpends(said: string | undefined, done: { name: string; input: unknown }[]): { amount: number; note: string }[] {
+/** Only the spends of {@link entriesIn}. */
+export const spendsIn = (text: string | undefined): { amount: number; note: string }[] => entriesIn(text).filter((e) => !e.income);
+
+/**
+ * Whether a log_spend call is really money coming in. Their words decide, on every route (a small model may leave
+ * `income` off a refund, or set it on a spend); the model's flag counts only when the words don't say.
+ */
+export function cameIn(amount: number, flag: unknown, said: string | undefined): boolean {
+  const ways = new Set<'in' | 'out'>();
+  for (const m of (said ?? '').matchAll(AMOUNT_RE)) {
+    if (spendAmount(m[0].replace(/\s/g, '')) !== amount) continue;
+    const way = directionAt(said!, m).way;
+    if (way) ways.add(way);
+  }
+  if (ways.size === 1) return ways.has('in');
+  return flag === true || flag === 'true';
+}
+
+/** The money written in their message that no log_spend call covers yet (same amount; each logged one covers one). */
+export function missingSpends(said: string | undefined, done: { name: string; input: unknown }[]): { amount: number; note: string; income?: true }[] {
   const logged = new Map<number, number>();
   for (const c of done) {
     const n = c.name === 'log_spend' ? spendAmount((c.input as { amount?: unknown } | null)?.amount) : null;
     if (n !== null) logged.set(n, (logged.get(n) ?? 0) + 1);
   }
-  return spendsIn(said).filter((s) => {
+  return entriesIn(said).filter((s) => {
     const left = logged.get(s.amount) ?? 0;
     if (left) { logged.set(s.amount, left - 1); return false; }
     return true;
@@ -455,11 +520,14 @@ export function missingSpends(said: string | undefined, done: { name: string; in
 export function leftoverSpendCalls(said: string | undefined, done: { name: string; input: unknown }[], replied = ''): { id: string; name: string; input: Record<string, unknown> }[] {
   if (!aboutSpending(said, done, replied)) return [];
   const room = MAX_ACTS - done.filter((c) => actsNow(c.name, c.input)).length;
-  return missingSpends(said, done).slice(0, Math.max(0, room)).map((s) => ({ id: '', name: 'log_spend', input: { asked: true, amount: s.amount, note: s.note } }));
+  return missingSpends(said, done).slice(0, Math.max(0, room)).map((s) => ({ id: '', name: 'log_spend', input: { asked: true, amount: s.amount, note: s.note, ...(s.income ? { income: true } : {}) } }));
 }
 
 /** "Spent", "paid", "bought", "habis", "bayar", "beli"…: their message says money already went out (v1.38.2). */
 const SPENT_RE = /\b(spent|paid|bought|tipped|topped up|habis|bayar|bayarin|beli|belanja|keluar)\b/i;
+
+/** Their message says money already came in (v1.43.0). */
+const RECEIVED_RE = /\b((got|was|were|been) paid|paid me|gave me|sent me|transferred me|received|earned|sold|got (a |my |the )?(refund|salary|bonus|cashback)|(salary|gaji|refund|bonus) (came in|landed|masuk)|uang masuk|terima|diterima)\b/i;
 
 /**
  * Is this message about money they spent, so the spends it names can be logged as written? (v1.38.2) Yes when a spend from
@@ -471,7 +539,7 @@ export function aboutSpending(said: string | undefined, done: { name: string; in
   // "Log a decision: bought a car instead of leasing for 300jt" (v1.40.0) is a decision, not a spend to log, unless the
   // model logged one from it.
   if (aboutDecision(said)) return false;
-  if (SPENT_RE.test(said ?? '')) return true;
+  if (SPENT_RE.test(said ?? '') || RECEIVED_RE.test(said ?? '')) return true;
   return /\[Did log_spend|\blogged\b|\bcatat|\btercatat/i.test(replied);
 }
 
@@ -743,12 +811,15 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const cats = data.categories?.length ? data.categories : moneyOrDefault(null).categories;
       const note = clean(i.note, 120) ?? '';
       const cat = clean(i.category, 60);
+      const income = cameIn(amount, i.income, data.said);
       const categoryId = spendCategory(cat ? matchCategory(cat, cats)?.id ?? null : null, note, cats);
       // A small model may fill in a past date nobody said (v1.35.9: "Yesterday" on a spend logged at 23:55). In a chat, a
       // date counts only when their message names a day; otherwise the spend is today's.
       const given = data.said !== undefined && !namesADay(data.said) ? null : clean(i.date, 30) ? i.date : null;
       const date = data.today ? spendDate(given ?? dayWordIn(data.said), data.today) : cleanDate(i.date);
       if (!date) return null;
+      // "Money in" is what the card and the history already call it, so it isn't repeated as the note.
+      if (income) return { kind: 'log_income', amount, note: note === 'Money in' ? '' : note, date };
       const drift = data.drift ? driftForSpend(note, data.drift) : null;
       return { kind: 'log_spend', amount, note, categoryId, date, ...(drift ? { driftId: drift.id } : {}) };
     }
