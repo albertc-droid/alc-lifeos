@@ -8,6 +8,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tick } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { font, useTheme } from '@/theme';
+import { BuddyButton } from '../Buddy';
+import { openBuddy, talkToBuddy } from '../NavBar';
 import type { IconName } from '../ui';
 
 export function useInk() {
@@ -109,11 +111,11 @@ export function BottomNav({ tab, onTab }: { tab: MoneyTab; onTab: (t: MoneyTab) 
 export const goBack = (fallback: Href = '/money') => (router.canGoBack() ? router.back() : router.replace(fallback));
 
 /**
- * A Money screen: full white page that scrolls, with whatever floats at the bottom (pill, bar). The bottom steps
- * aside while the keyboard is up.
+ * A Money screen: full white page that scrolls, with whatever floats at the bottom (pill, bar) and Buddy (v1.43.1):
+ * beside the pill, or in the bottom right corner. The bottom steps aside while the keyboard is up.
  */
-export function Page({ children, footer, top, center, pad = 20, side }: {
-  children: ReactNode; footer?: ReactNode; top?: ReactNode; center?: boolean; pad?: number; side?: ReactNode;
+export function Page({ children, action, footer, top, center, pad = 20, side }: {
+  children: ReactNode; action?: ReactNode; footer?: ReactNode; top?: ReactNode; center?: boolean; pad?: number; side?: ReactNode;
 }) {
   const k = useInk();
   const insets = useSafeAreaInsets();
@@ -121,15 +123,20 @@ export function Page({ children, footer, top, center, pad = 20, side }: {
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: k.bg }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
       <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 12, paddingHorizontal: pad, paddingBottom: (footer ? 170 : 40) + insets.bottom }}>
+        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 12, paddingHorizontal: pad, paddingBottom: (footer ? 170 : 100) + insets.bottom }}>
         <View style={{ flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', gap: 20, justifyContent: center ? 'center' : 'flex-start' }}>
           {top}
           {children}
         </View>
       </ScrollView>
       {side}
-      {footer && !typing ? (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 18, right: 18, bottom: Math.max(insets.bottom, 10) + 6, alignItems: 'center', gap: 16 }}>
+      {!typing ? (
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: 14, bottom: Math.max(insets.bottom, 10) + 6, alignItems: 'center', gap: 16 }}>
+          {/* Buddy is always within reach: tap to chat, hold to talk. */}
+          <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%', maxWidth: 440, justifyContent: action ? 'center' : 'flex-end' }}>
+            {action}
+            <BuddyButton onPress={openBuddy} onLongPress={talkToBuddy} />
+          </View>
           {footer}
         </View>
       ) : null}
