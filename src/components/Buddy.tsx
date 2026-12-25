@@ -183,6 +183,11 @@ function useLook(a: BuddyAction): Look {
       return { icon: 'git-branch-outline', label: 'Decision journal', doneLabel: 'Saved to your decisions', yes: 'Save it', title: a.title, editable: true,
         details: [a.why ? `Why: ${a.why}` : null, a.expect ? `You expect: ${a.expect}` : null,
           a.reviewOn ? `Look back ${whenText(daysBetween(d, a.reviewOn))} · ${fmtDate(a.reviewOn, d)}` : 'No look back', area(a.areaId)].filter(Boolean) as string[] };
+    case 'remember':
+      return { icon: a.private ? 'lock-closed-outline' : 'bookmark-outline', label: a.factId ? 'Remember · changed' : 'Remember this', doneLabel: a.factId ? 'Buddy has the new version' : 'Buddy will remember', yes: 'Remember it', title: a.text, editable: true,
+        details: [a.private ? 'Private: local model only' : null, a.was ? `Was: ${a.was}` : null].filter(Boolean) as string[] };
+    case 'forget':
+      return { icon: 'bookmark-outline', label: 'Forget this', doneLabel: 'Forgotten', yes: 'Forget it', title: a.text, editable: false, details: [] };
     case 'decision_review':
       return { icon: 'git-branch-outline', label: 'Decision · looked back', doneLabel: 'Outcome saved', yes: 'Save it', title: a.title, editable: false,
         details: [outcomeOf(a.outcome)?.label ?? null, a.note].filter(Boolean) as string[] };
@@ -237,6 +242,9 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
           <T v="small" c="mute" style={{ flex: 1 }}>{item.status === 'done' ? look.doneLabel : item.status === 'undone' ? 'Undone' : 'Skipped'}</T>
           {item.status === 'done' && item.action.kind === 'start_focus' ? (
             <Btn small kind="quiet" label="Open timer" onPress={() => router.push('/focus')} />
+          ) : null}
+          {item.status === 'done' && item.action.kind === 'remember' ? (
+            <Btn small kind="quiet" label="See all" a11y="See what Buddy knows about me" onPress={() => router.replace('/memory')} />
           ) : null}
           {item.status === 'done' && item.undo && onUndo ? (
             <Btn small kind="quiet" label="Undo" icon="arrow-undo-outline" onPress={onUndo} />

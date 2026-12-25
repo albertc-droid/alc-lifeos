@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, brainFor, buddyContext, buddyTools, lookupQuery, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -11,6 +11,7 @@ import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { addToLog } from './drift';
+import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
 import { newDate, renewed } from './renewals';
 import { tap } from './haptics';
 import { morningTime, selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
@@ -20,7 +21,7 @@ import { usePhoneCache } from './phoneEvents';
 export { useBuddy } from './buddyStore';
 
 /** The plain-text snapshot of LifeOS right now (what Buddy knows). Journal text only with the chat's journal switch. */
-export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().readJournal, lean = false): string {
+export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().readJournal, lean = false, local = false): string {
   const s = useStore.getState();
   return buddyContext(
     {
@@ -39,14 +40,15 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       drift: Object.values(s.drift ?? {}),
       assets: Object.values(s.assets ?? {}),
       decisions: Object.values(s.decisions ?? {}),
+      facts: Object.values(s.facts ?? {}),
     },
-    { now: new Date(), day, today: today(), includeEntries, lean },
+    { now: new Date(), day, today: today(), includeEntries, lean, local },
   );
 }
 
-/** Buddy's personality + the snapshot of LifeOS, as of right now. */
-export function buddySystem(day: string, lookups = lookupsOn()): string {
-  const context = lifeSnapshot(day);
+/** Buddy's personality + the snapshot of LifeOS, as of right now. `local`: for the local model, private facts included. */
+export function buddySystem(day: string, lookups = lookupsOn(), local = false): string {
+  const context = lifeSnapshot(day, useBuddy.getState().readJournal, false, local);
   return `${BUDDY_SYSTEM}${lookups ? `\n\n${LOOKUP_RULES}` : ''}\n\n---\nSNAPSHOT OF THEIR LIFEOS RIGHT NOW (from the app; read-only):\n\n${context}`;
 }
 
@@ -65,8 +67,24 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   const b = useBuddy.getState();
   const msg = text.trim();
   if (!msg || b.busy) return;
-  b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}) });
+  const secret = privateFactSaid(msg);
+  b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}), ...(secret ? { sealed: true } : {}) });
+  if (secret) { keepPrivate(secret, day, !!opts?.voice); return; }
   await runBuddy(day);
+}
+
+/** "Remember privately: …" (v1.45.0): the app keeps it by itself. No AI is asked, so no AI hears it. */
+function keepPrivate(text: string, day: string, voice: boolean): void {
+  const old = Object.values(useStore.getState().facts ?? {}).find((f) => !f.deleted && sameFact(f.text, text));
+  const action: BuddyAction = { kind: 'remember', factId: old?.id ?? null, text, was: null, private: true };
+  tap();
+  const undo = applyAction(action, day);
+  useBuddy.getState().push({
+    id: uid(), role: 'buddy', at: Date.now(), sealed: true,
+    text: useBuddy.getState().localModel.trim() ? 'Got it. That one stays between you, me and your local model.' : 'Got it, kept private. Only a local model may read it, and none is set up on this device, so for now I can’t use it here.',
+    actions: [{ id: uid(), name: 'save_note', input: {}, action, status: 'done', auto: true, undo }],
+    ...(voice ? { note: 'You said it aloud, so the speech-to-text service heard it. Type the private ones.' } : {}),
+  });
 }
 
 /** Ask again after an error: drops the error and resends the same conversation. */
@@ -86,6 +104,11 @@ async function runBuddy(day: string): Promise<void> {
     const online = lookupsOn();
     const system = buddySystem(day, online);
     const messages: ApiMessage[] = toApiMessages(chat);
+    // Private facts (v1.45.0): the local model gets its own prompt and history, the only ones that hold them. `messages` and
+    // `system` never do, so whoever answers instead of it can't be sent one.
+    const facts = Object.values(useStore.getState().facts ?? {});
+    const secrets = hasPrivate(facts) || chat.some((m) => m.sealed);
+    const local = secrets ? { system: buddySystem(day, online, true), messages: toApiMessages(chat, 30, { local: true }) } : undefined;
     const brain = brainFor(last);
     // Online lookups (v1.24.0): a look_up call runs by itself; its result goes back to the same brain as a user-side
     // message, and Buddy answers with it. At most MAX_LOOKUPS per reply; after that the tool isn't offered any more.
@@ -93,13 +116,17 @@ async function runBuddy(day: string): Promise<void> {
     let reply: AiReply;
     for (;;) {
       const canLook = online && lookups.length < MAX_LOOKUPS;
-      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal });
+      reply = await askAI({ system, messages, tools: buddyTools(canLook), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal, local });
       const asks = canLook
         ? reply.calls.filter((c) => c.name === 'look_up').map((c) => lookupQuery(c.input)).filter((q): q is string => !!q)
         : [];
       if (!asks.length) break;
       const round: LookupDone[] = [];
       for (const query of [...new Set(asks)].slice(0, MAX_LOOKUPS - lookups.length)) {
+        if (givesAway(query, facts, last)) {
+          round.push({ query: 'a search that would have named something private', error: 'it was stopped, so the private part stayed on your device' });
+          continue;
+        }
         useBuddy.getState().set({ looking: query });
         try {
           round.push({ query, ...(await lookUp(query)) });
@@ -109,19 +136,22 @@ async function runBuddy(day: string): Promise<void> {
       }
       useBuddy.getState().set({ looking: null });
       lookups.push(...round);
-      messages.push(
-        { role: 'assistant', content: [reply.text.trim(), ...round.map((l) => `[look_up "${l.query}"]`)].filter(Boolean).join('\n') },
-        { role: 'user', content: lookupResultMessage(round) },
-      );
+      const asked = round.map((l) => `[look_up "${l.query}"]`);
+      const wrote = reply.text.trim();
+      const results: ApiMessage = { role: 'user', content: lookupResultMessage(round) };
+      messages.push({ role: 'assistant', content: [local && reply.via === 'local' ? '' : wrote, ...asked].filter(Boolean).join('\n') }, results);
+      local?.messages.push({ role: 'assistant', content: [wrote, ...asked].filter(Boolean).join('\n') }, results);
     }
     reply.calls = reply.calls.filter((c) => c.name !== 'look_up');
+    const sealed = !!local && reply.via === 'local';
     // One thing per turn (v1.35.7), the leftover spends (v1.35.9) and the app's notes taken out of the words (v1.38.2): the
     // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
     // later round fails, what was already done still stands.
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
-    const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, messages, (asked) =>
-      askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
+    const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, sealed ? local.messages : messages, (asked) =>
+      // A sealed conversation is finished by the local model or by nobody.
+      askAI({ ...(sealed ? { system: local.system, onlyLocal: true } : { system }), messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
       (c) => !!parseAction(c.name, c.input, data));
     reply.calls = got.calls;
     reply.text = got.text;
@@ -135,10 +165,12 @@ async function runBuddy(day: string): Promise<void> {
     for (const { c, action: raw } of parsed) {
       if (!raw) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
       const action = linked[n++];
+      // An idea that may come from their journal isn't for the free services either.
+      if (action.kind === 'remember' && !action.factId && useBuddy.getState().readJournal && !(actsNow(c.name, c.input) && mayActOn(action, last))) action.private = true;
       const item: ActionItem = { id: c.id || uid(), name: c.name, input: c.input, action, status: 'pending' };
       // Asked for in so many words (v1.31.0): done straight away, with an Undo on its card. A focus timer that would end the
       // one running, or anything past MAX_ACTS, waits for a tap instead.
-      const canAct = actsNow(c.name, c.input) && acted < MAX_ACTS && !(action.kind === 'start_focus' && (getRunning() || actions.some((a) => a.auto && a.action.kind === 'start_focus')));
+      const canAct = actsNow(c.name, c.input) && mayActOn(action, last) && acted < MAX_ACTS && !(action.kind === 'start_focus' && (getRunning() || actions.some((a) => a.auto && a.action.kind === 'start_focus')));
       if (canAct) {
         if (!acted) tap();
         item.undo = applyAction(action, day);
@@ -148,12 +180,17 @@ async function runBuddy(day: string): Promise<void> {
       }
       actions.push(item);
     }
+    // They changed or dropped a private fact in ordinary words ("my salary is 25jt now"): that message is private too from here on.
+    if (sealed && actions.some((a) => (a.action.kind === 'remember' || a.action.kind === 'forget') && a.action.private)) {
+      const mine = [...useBuddy.getState().chat].reverse().find((m) => m.role === 'user');
+      if (mine) useBuddy.getState().update(mine.id, (m) => ({ ...m, sealed: true }));
+    }
     // Ids are for tool calls only; take any that slipped into the text back out.
-    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id)), ...Object.keys(s.decisions ?? {})]);
+    let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id)), ...Object.keys(s.decisions ?? {}), ...Object.keys(s.facts ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
     useBuddy.getState().push({
-      id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined,
+      id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined, ...(sealed ? { sealed: true } : {}),
       lookups: lookups.length ? lookups : undefined,
       note: [noteFor(reply), missed ? `${missed === 1 ? 'One thing Buddy tried to do' : `${missed} things Buddy tried to do`} didn’t fit your data, so nothing changed for ${missed === 1 ? 'it' : 'them'}.` : null].filter(Boolean).join(' ') || undefined,
       route: reply.via ? { via: reply.via, ...(reply.model ? { model: reply.model } : {}) } : undefined,
@@ -225,6 +262,7 @@ export function mainText(a: BuddyAction): string | null {
     case 'start_journal': return a.prompt;
     case 'save_note': return a.text;
     case 'decision': return a.title;
+    case 'remember': return a.text;
     case 'add_reading': return a.title;
     case 'file_note': return a.as === 'note' || a.as === 'journal' ? null : a.title ?? (useStore.getState().notes[a.noteId]?.text.split('\n')[0].trim() ?? null);
     default: return null;
@@ -238,6 +276,7 @@ function withText(a: BuddyAction, text: string): BuddyAction {
     case 'start_journal': return { ...a, prompt: text };
     case 'save_note': return { ...a, text };
     case 'decision': return { ...a, title: text };
+    case 'remember': return { ...a, text };
     case 'add_reading': return { ...a, title: text };
     case 'file_note': return a.as === 'note' || a.as === 'journal' ? a : { ...a, title: text };
     default: return a;
@@ -383,6 +422,22 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
         areaId: a.areaId, review: null, createdAt: now, updatedAt: now,
       });
       return { remove: [{ coll: 'decisions', id }] };
+    }
+    case 'remember': {
+      // Buddy's memory (v1.45.0): a new fact, or one of theirs in new words.
+      const f = a.factId ? s.facts?.[a.factId] : undefined;
+      if (f && !f.deleted) {
+        s.patch('facts', f.id, { text: a.text, private: a.private ?? !!f.private });
+        return { patch: [{ coll: 'facts', id: f.id, changes: { text: f.text, private: !!f.private } }] };
+      }
+      const id = uid();
+      s.upsert('facts', { id, text: a.text, ...(a.private ? { private: true } : {}), createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'facts', id }] };
+    }
+    case 'forget': {
+      if (!s.facts?.[a.factId] || s.facts[a.factId].deleted) return undefined;
+      s.remove('facts', a.factId);
+      return { patch: [{ coll: 'facts', id: a.factId, changes: { deleted: false } }] };
     }
     case 'decision_review': {
       const x = s.decisions?.[a.decisionId];

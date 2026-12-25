@@ -578,6 +578,17 @@ function FreeBackups() {
   );
 }
 
+/** Buddy's memory (v1.45.0): how much he knows, and the page to change it. */
+function MemoryRow() {
+  const n = useStore((s) => Object.values(s.facts ?? {}).filter((f) => !f.deleted).length);
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Muted style={{ flex: 1 }}>{n ? `Buddy remembers ${n} ${n === 1 ? 'thing' : 'things'} about you.` : 'Things Buddy should always know about you, like when you’re paid.'}</Muted>
+      <Btn small kind="ghost" icon="bookmark-outline" label={n ? 'See all' : 'Add some'} a11y="What Buddy knows about me" onPress={() => router.push('/memory')} />
+    </Row>
+  );
+}
+
 function BuddySettings() {
   const t = useTheme();
   const provider = useBuddy((s) => s.provider);
@@ -609,6 +620,7 @@ function BuddySettings() {
             ? 'Order: Claude, then your local model (if set up), then the free services.'
             : 'Order: your local model, then the free services, then Claude (if you leave “When it doesn’t answer, use Claude” on). To keep everything on your computer, also turn the free services off below.'}
       </Muted>
+      <MemoryRow />
       <BriefingSwitch />
       <LookupsSwitch />
       <VoiceSwitch />

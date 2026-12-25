@@ -54,7 +54,9 @@ async function doSync() {
       }
     }
 
-    let cursor = store.settings.pulledAt;
+    // An older version skips record types it doesn't know but still moves its place forward, so after an update with a new type
+    // everything is fetched once more (v1.45.0). The newer edit still wins, so nothing here is overwritten.
+    let cursor = store.settings.pulledColls === COLLECTIONS.length ? store.settings.pulledAt : null;
     for (;;) {
       let q = supabase.from('items').select('collection,data,synced_at').order('synced_at', { ascending: true }).limit(1000);
       if (cursor) q = q.gt('synced_at', cursor);
@@ -67,7 +69,7 @@ async function doSync() {
     }
 
     // Don't move the push cursor past rows the server refused, or they'd never be sent.
-    useStore.getState().setSettings({ pushedAt: blocked.length ? since : cutoff, pulledAt: cursor });
+    useStore.getState().setSettings({ pushedAt: blocked.length ? since : cutoff, pulledAt: cursor, pulledColls: COLLECTIONS.length });
     if (blocked.length) {
       useSyncStatus.setState({
         status: 'error', lastSync: Date.now(),

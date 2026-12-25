@@ -121,6 +121,10 @@ export default function BuddyChat() {
                 <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
                 {route || lastFailed ? <RouteLine route={route} failed={lastFailed} /> : <T v="meta" c="mute">{sub}</T>}
               </View>
+              <Pressable onPress={() => router.replace('/memory')} accessibilityRole="button" accessibilityLabel="What Buddy knows about me" hitSlop={6}
+                style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="bookmark-outline" size={19} color={t.ink2} />
+              </Pressable>
               {chat.length ? (
                 <Pressable onPress={() => useBuddy.getState().newChat()} accessibilityRole="button" accessibilityLabel="New chat" hitSlop={6}
                   style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>

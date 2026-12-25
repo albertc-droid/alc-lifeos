@@ -216,6 +216,15 @@ export interface Asset extends Base {
   createdAt: number;
 }
 
+/** A lasting fact about the user that Buddy remembers (Buddy's memory, v1.45.0), in their own words. */
+export interface Fact extends Base {
+  /** "I'm paid on the 25th" */
+  text: string;
+  /** Only the local model may read it: never Claude, the free services or a web search */
+  private?: boolean;
+  createdAt: number;
+}
+
 /** How a decision turned out, looking back (Decision journal, v1.40.0). */
 export type DecisionOutcome = 'better' | 'as_expected' | 'worse';
 
@@ -506,6 +515,7 @@ export interface Entities {
   money: MoneySettings;
   spends: Spend;
   incomes: Income;
+  facts: Fact;
   bills: Bill;
   pots: Pot;
   wants: Want;
@@ -523,4 +533,4 @@ export interface Entities {
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes', 'facts'];
