@@ -62,7 +62,8 @@ export default function Money() {
       center={tab === 'home' || tab === 'pockets' || tab === 'budgets'}
       top={tab === 'home' ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}><HomeTop /></View> : null}
       side={tab === 'home' ? <SideTab side={side} onSide={(s) => { smooth(false); setSide(s); }} /> : null}
-      footer={<>{pill}<BottomNav tab={tab} onTab={go} /></>}
+      action={pill}
+      footer={<BottomNav tab={tab} onTab={go} />}
     >
       {tab === 'home' ? (
         side === 'summary' ? <Summary d={d} onPockets={() => go('pockets')} /> : <View style={{ paddingTop: 52 }}><Actions d={d} open={(t) => router.push({ pathname: '/money', params: { tab: t } })} /></View>

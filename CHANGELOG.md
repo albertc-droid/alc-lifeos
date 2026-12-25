@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.43.1 (2026-12-24)
+- **Buddy is in Money now.** Buddy's button sits at the bottom of every Money screen: tap to chat, hold to talk, so you can log without leaving.
+
 ## 1.43.0 (2026-12-24)
 - **Log money coming in.** Tell Buddy "got paid 8jt", "received a 50k refund" or "Mom gave me 200k" and it's saved, with Undo. In **Add Transaction**, start with a plus: "+8jt salary".
 - **History** shows it in green with a plus, the calendar marks the day, and the little bar now reads money in and money out for the month.

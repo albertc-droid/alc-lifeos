@@ -212,7 +212,7 @@ export function FlowPill({ d }: { d: string }) {
     </View>
   );
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 14, height: 54, paddingHorizontal: 16, borderRadius: 27, backgroundColor: k.card, borderWidth: 1, borderColor: k.line }, shadow(k.dark)]}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, height: 54, flexShrink: 1, paddingHorizontal: 12, borderRadius: 27, backgroundColor: k.card, borderWidth: 1, borderColor: k.line }, shadow(k.dark)]}>
       {bit('#3E5A43', 'arrow-down', f(sum(incomes)), 'Money in this month')}
       <View style={{ width: 1, height: 24, backgroundColor: k.line }} />
       {bit('#A0503E', 'arrow-up', f(sum(spends)), 'Spent this month')}
