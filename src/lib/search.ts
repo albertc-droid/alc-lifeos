@@ -12,11 +12,11 @@ import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
 import { reviewStatus, statusLine } from './decisions.ts';
 import { fileLine, KIND_INFO, kindOfFile, whereText } from './files.ts';
-import type { Area, Asset, Bill, Decision, FileItem, Block, Drift, Entry, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Income, Spend, Task, Want } from './types.ts';
+import type { Area, Asset, Bill, Decision, FileItem, Block, Drift, Entry, Fact, Goal, Habit, MoneyCategory, Note, Person, Pot, Read, Spark, Income, Spend, Task, Want } from './types.ts';
 
 export type HitKind =
   | 'action' | 'page' | 'task' | 'goal' | 'habit' | 'note' | 'read' | 'highlight' | 'person'
-  | 'drift' | 'asset' | 'decision' | 'file' | 'entry' | 'spark' | 'money' | 'block';
+  | 'drift' | 'asset' | 'fact' | 'decision' | 'file' | 'entry' | 'spark' | 'money' | 'block';
 
 export type HitHref = string | { pathname: string; params: Record<string, string> };
 
@@ -72,6 +72,8 @@ export interface SearchData {
   /** Renewals (v1.38.0); missing = none */
   assets?: Asset[];
   decisions?: Decision[];
+  /** What Buddy remembers about them (v1.45.0); missing = none */
+  facts?: Fact[];
   /** Files and folders (v1.42.0); missing = none */
   files?: FileItem[];
   entries: Entry[];
@@ -92,7 +94,7 @@ export interface SearchData {
 
 export const GROUP_LABEL: Record<HitKind, string> = {
   action: 'Actions', page: 'Pages', task: 'Tasks', goal: 'Goals', habit: 'Habits', note: 'Notes', read: 'Reading list',
-  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', decision: 'Decisions', file: 'Files', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
+  highlight: 'Highlights', person: 'People', drift: 'Drift', asset: 'Renewals', decision: 'Decisions', fact: 'What Buddy knows', file: 'Files', entry: 'Journal', spark: 'Sparks', money: 'Money', block: 'Time blocks',
 };
 
 /** How many hits a group shows before "Show n more". */
@@ -229,6 +231,7 @@ export const PAGES: Place[] = [
   { id: 'drift', title: 'Drift', sub: 'Days since the every-so-often things', icon: 'hourglass-outline', href: '/drift', words: 'days since last done haircut oil change filter vet dentist routine maintenance due again' },
   { id: 'renewals', title: 'Renewals', sub: 'Insurance, road tax, passport and warranty dates', icon: 'shield-checkmark-outline', href: '/renewals', words: 'renewal renew expiry expires insurance road tax stnk passport licence license visa warranty registration assets car documents' },
   { id: 'decisions', title: 'Decisions', sub: 'Your decision journal: look back on how they turned out', icon: 'git-branch-outline', href: '/decisions', words: 'decision journal decided choice choose why expect outcome look back review reflect' },
+  { id: 'memory', title: 'What Buddy knows about me', sub: 'Facts Buddy remembers', icon: 'bookmark-outline', href: '/memory', words: 'memory remember facts about me knows private forget' },
   { id: 'files', title: 'Files', sub: 'Your private storage for documents', icon: 'folder-open-outline', href: '/files', words: 'documents document vault cloud storage drive upload pdf scan scans receipts receipt papers folders attachments' },
   { id: 'money', title: 'Money', sub: 'Spending and budgets', icon: 'wallet-outline', href: '/money', words: 'finance budget spending expenses spend' },
   { id: 'history', title: 'Spending history', sub: 'Money · calendar and every spend', icon: 'calendar-outline', href: { pathname: '/money', params: { tab: 'history' } }, words: 'history calendar transactions past spends chart' },
@@ -365,6 +368,11 @@ function candidates(d: SearchData): Cand[] {
     if (x.deleted) continue;
     out.push({ hit: { key: `decision:${x.id}`, kind: 'decision', title: x.title, sub: statusLine(x, d.today), icon: 'git-branch-outline', href: idHref('/decision', x.id), at: x.updatedAt },
       title: x.title, more: [x.why ?? '', x.expect ?? '', x.options ?? '', x.review?.note ?? ''], boost: reviewStatus(x, d.today) === 'due' ? 4 : 2 });
+  }
+  for (const x of d.facts ?? []) {
+    if (x.deleted) continue;
+    out.push({ hit: { key: `fact:${x.id}`, kind: 'fact', title: x.text, sub: x.private ? 'Buddy remembers · private' : 'Buddy remembers', icon: x.private ? 'lock-closed-outline' : 'bookmark-outline', href: '/memory', at: x.updatedAt },
+      title: x.text, more: [], boost: 1 });
   }
   const files = d.files ?? [];
   for (const f of files) {

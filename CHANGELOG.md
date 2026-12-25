@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.45.0 (2026-12-25)
+- **Buddy remembers things about you now.** Tell him "remember I'm paid on the 25th" or "keep in mind I don't do meetings before 10" and he knows it in every chat, with Undo. "Forget when I'm paid" takes it out again. It works whichever AI answers.
+- **He can suggest, you decide.** If Buddy thinks something is worth remembering, he shows a card. Nothing is saved until you tap it.
+- **What Buddy knows about me:** one page with everything he remembers, to change, lock or delete. Open it from the bookmark at the top of the chat, Settings → Buddy, or search. It's the same on all your devices.
+- **Private facts:** tap the lock, or type "remember privately: …" in the chat, and only your local model ever sees it, never Claude, the free services or a web search. Type private ones instead of saying them, because speech-to-text runs online.
+- **Fixed:** after an update that adds something new, a phone now fetches anything it skipped while it was still on the old version.
+
 ## 1.44.0 (2026-12-25)
 - **Your phone can remind you now.** Tell Buddy "remind me at 3pm to call the bank" or "remind me in 20 minutes to take the pizza out", and your phone buzzes then, even with Buddy closed. Tap it to open the task. "Push the bank call to 4pm" moves it.
 - **Type it too:** "Call the bank tomorrow 3pm" in quick capture or any add box. In the task editor, **Remind me at** has the common times and a box for your own. If you say "remind me" with a day but no time, it buzzes in the morning.

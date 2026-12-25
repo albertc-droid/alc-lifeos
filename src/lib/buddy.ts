@@ -15,13 +15,14 @@ import { telosSummary } from './telos.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
+import { asksToRemember, factSaid, factSummary, matchFact, sameFact, tidyFact, withoutFact } from './facts.ts';
 import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDecision, OUTCOMES, parseDecisionLine, parseLookBack } from './decisions.ts';
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome, SPEND_VERB, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { cleanClock, findTime, REMIND_ME, settleTime, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -38,9 +39,9 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"), start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"), start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
-Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
+Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. When they mention something lasting that would clearly help you later and ABOUT THEM doesn't have it, you may offer to remember it (save_note with fact "remember", asked false), at most one per reply and never about health, money trouble, relationships or anything else sensitive unless they bring up remembering it. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
 Their journal: the snapshot shows patterns (moods, feelings, sleep, focus, streak). The words of their entries are included only when they switch on "Let Buddy read my journal"; don't ask them to paste entries.
 
@@ -143,7 +144,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'save_note',
-    description: 'Save a note to their notes inbox. decision true = a decision for their decision journal; decision_id + outcome = how one turned out.',
+    description: 'Save a note to their notes inbox. decision true = a decision for their decision journal; decision_id + outcome = how one turned out. fact = a lasting fact about them.',
     input_schema: obj({
       asked,
       text: str('The note in their words (first line = title); a decision: what they decided; an outcome: what happened.'),
@@ -154,6 +155,8 @@ export const BUDDY_TOOLS: ToolDef[] = [
       review: str('Decision, if said: when to look back ("in 6 months").'),
       decision_id: str('Outcome: c: id from DECISIONS.'),
       outcome: { type: 'string', enum: ['better', 'as_expected', 'worse'] },
+      fact: { type: 'string', enum: ['remember', 'change', 'forget'] },
+      fact_id: str('m: id (change, forget).'),
     }, ['asked', 'text']),
   },
   {
@@ -230,7 +233,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out (save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out, remember a lasting fact about them (all save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -284,6 +287,12 @@ export type BuddyAction =
    */
   /** Decision journal (v1.40.0), through save_note: a new decision, with a day to look back (null = none) */
   | { kind: 'decision'; title: string; why: string | null; expect: string | null; date: string; reviewOn: string | null; areaId: string | null }
+  /**
+   * Buddy's memory (v1.45.0), through save_note with `fact`. factId: the fact changed or forgotten (null = a new one). `private`:
+   * its words never go into the chat history of an AI other than the local model.
+   */
+  | { kind: 'remember'; factId: string | null; text: string; was: string | null; private?: boolean }
+  | { kind: 'forget'; factId: string; text: string; private?: boolean }
   /** How a decision turned out (v1.40.0), through save_note with decision_id + outcome */
   | { kind: 'decision_review'; decisionId: string; title: string; outcome: DecisionOutcome; note: string | null; on: string }
   | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
@@ -307,6 +316,8 @@ export interface ActionData {
   assets?: Asset[];
   /** Decision journal (v1.40.0, through save_note) */
   decisions?: Pick<Decision, 'id' | 'title' | 'deleted' | 'review'>[];
+  /** What Buddy remembers (v1.45.0, through save_note) */
+  facts?: Fact[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
   /** Minutes after midnight (v1.44.0): "at 8" with 8:00 gone, "in 20 minutes" */
@@ -547,6 +558,8 @@ export function aboutSpending(said: string | undefined, done: { name: string; in
   // "Log a decision: bought a car instead of leasing for 300jt" (v1.40.0) is a decision, not a spend to log, unless the
   // model logged one from it.
   if (aboutDecision(said)) return false;
+  // "Remember I pay 2jt rent on the 1st" (v1.45.0) is a fact, not money that went out today.
+  if (factSaid(said) && !withoutFact(said)) return false;
   if (SPENT_RE.test(said ?? '') || RECEIVED_RE.test(said ?? '')) return true;
   return /\[Did log_spend|\blogged\b|\bcatat|\btercatat/i.test(replied);
 }
@@ -593,7 +606,12 @@ export async function gatherCalls<C extends RawCall>(
   valid: (c: RawCall) => boolean = () => true,
 ): Promise<{ calls: RawCall[]; text: string }> {
   const seen = new Set<string>();
-  let calls: RawCall[] = freshCalls(first.calls, seen);
+  // A fact to remember that names an amount isn't money to log (v1.45.0): spends come from the rest of the message.
+  const whole = said;
+  const isFact = !!factSaid(said);
+  if (isFact) said = withoutFact(said);
+  const real = <T extends RawCall>(cs: T[]) => (isFact ? cs.filter((c) => c.name !== 'log_spend' || amountsIn(said).includes(spendAmount((c.input as { amount?: unknown } | null)?.amount) ?? NaN)) : cs);
+  let calls: RawCall[] = freshCalls(real(first.calls), seen);
   let round: RawCall[] = calls;
   let words = stripAppNotes(first.text);
   let replied = first.text;
@@ -611,6 +629,7 @@ export async function gatherCalls<C extends RawCall>(
     calls = [...calls, ...round];
   }
   calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
+  calls = [...calls, ...freshCalls(leftoverFactCalls(whole, calls.filter(valid)), seen)];
   return { calls, text: words };
 }
 
@@ -832,6 +851,42 @@ function taskWhen(i: Record<string, unknown>, title: string, data: ActionData): 
   return { title, due, time };
 }
 
+// ---------- Buddy's memory (v1.45.0) ----------
+/**
+ * save_note as a fact to remember, change or forget? `undefined` = no, carry on as a note. A message that plainly says
+ * "remember that…" counts even when a small model forgot the flag, and its own words win over the model's version.
+ */
+function factAction(i: Record<string, unknown>, text: string, data: ActionData): BuddyAction | null | undefined {
+  const facts = data.facts ?? [];
+  const said = i.asked === true ? factSaid(data.said) : null;
+  const mode = ['remember', 'change', 'forget'].find((m) => m === i.fact) ?? (said && i.decision !== true && !i.decision_id && !i.outcome ? 'remember' : null);
+  if (!mode) return undefined;
+  const ref = clean(i.fact_id, 120);
+  const known = ref ? matchFact(ref, facts) : null;
+  if (mode === 'forget') {
+    const hit = known ?? matchFact(text, facts);
+    return hit ? { kind: 'forget', factId: hit.id, text: hit.text, ...(hit.private ? { private: true } : {}) } : null;
+  }
+  const words = tidyFact(mode === 'remember' && said ? said : text);
+  if (!words) return null;
+  const hit = known ?? facts.find((f) => !f.deleted && sameFact(f.text, words)) ?? null;
+  // A private fact stays private when it changes.
+  return { kind: 'remember', factId: hit?.id ?? null, text: words, was: hit && hit.text !== words ? hit.text : null, ...(hit?.private ? { private: true } : {}) };
+}
+
+/** A fact is saved at once only when they asked for that in so many words; Buddy's own idea always waits for a tap. */
+export const mayActOn = (a: BuddyAction, said: string | undefined): boolean => a.kind !== 'remember' || asksToRemember(said);
+
+/**
+ * "Remember that I'm paid on the 25th" answered with only words ("Got it!") by a small model: the app keeps the fact itself, as
+ * they wrote it. Nothing when the reply already did something with it.
+ */
+export function leftoverFactCalls(said: string | undefined, done: { name: string; input: unknown }[]): RawCall[] {
+  const f = factSaid(said);
+  if (!f || done.some((c) => ['save_note', 'add_task', 'log_done', 'update_task'].includes(c.name) && actsNow(c.name, c.input))) return [];
+  return [{ id: '', name: 'save_note', input: { asked: true, fact: 'remember', text: f } }];
+}
+
 /** Check a suggested change. Returns null when it doesn't fit the user's data (unknown task, missing title…). */
 export function parseAction(name: string, input: unknown, data: ActionData): BuddyAction | null {
   const i = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
@@ -949,6 +1004,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     }
     case 'save_note': {
       const text = typeof i.text === 'string' ? i.text.trim().slice(0, 2000) : '';
+      const fact = factAction(i, text, data);
+      if (fact !== undefined) return fact;
       // How a decision turned out (v1.40.0): an outcome and a decision it names (c:id or words from its title).
       const outcome = OUTCOMES.find((o) => o.value === i.outcome)?.value;
       const ref = clean(i.decision_id, 120);
@@ -1015,6 +1072,11 @@ export interface ChatMsg {
   role: 'user' | 'buddy';
   text: string;
   at: number;
+  /**
+   * Holds, or was written with, a private fact (v1.45.0): only the local model gets its words back. Every other AI sees a short
+   * note in its place.
+   */
+  sealed?: boolean;
   /** Said with the mic (v1.34.0): the text is what speech-to-text heard. Shown with a small mic; the model gets it marked "(spoken)". */
   voice?: boolean;
   actions?: ActionItem[];
@@ -1034,6 +1096,7 @@ const OUTCOME: Record<ActionStatus, string> = { done: 'they tapped Do it, it is 
 /** The action as the model should remember it (after any edits the user made on the card). */
 export function actionNote(a: BuddyAction): string {
   const { kind, ...rest } = a;
+  if ((a.kind === 'remember' || a.kind === 'forget') && a.private) return `${kind} (a private fact; its words stay on their device)`;
   return `${kind} ${JSON.stringify(rest)}`;
 }
 
@@ -1041,16 +1104,19 @@ export function actionNote(a: BuddyAction): string {
  * Chat history → alternating user/assistant text for the API (last `max` messages).
  * Errors are dropped, suggestions become notes with their outcome, and the first message is always the user's.
  */
-export function toApiMessages(history: ChatMsg[], max = 30): ApiMessage[] {
+export function toApiMessages(history: ChatMsg[], max = 30, opts: { local?: boolean } = {}): ApiMessage[] {
   const out: ApiMessage[] = [];
   for (const m of history.slice(-max)) {
     if (m.error) continue;
     const role = m.role === 'user' ? 'user' : 'assistant';
-    const notes = (m.actions ?? []).map((a) => (a.auto
+    const sealed = !!m.sealed && !opts.local;
+    // A sealed reply keeps only what it really did: a skipped idea may have been about the private fact.
+    const notes = (m.actions ?? []).filter((a) => !sealed || a.status === 'done').map((a) => (a.auto
       ? `[Did ${actionNote(a.action)}: ${a.status === 'undone' ? 'they undid it' : 'done right away, as they asked'}]`
       : `[Suggested ${actionNote(a.action)}: ${OUTCOME[a.status]}]`));
-    const looked = (m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
-    const said = m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.role === 'user' ? m.text.trim() : stripAppNotes(m.text);
+    const looked = (sealed ? [] : m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
+    const said = sealed ? (m.role === 'user' ? '[Note from the app: they told Buddy something private here; it stays on their device.]' : '[Note from the app: this reply came from their local model and stays on their device.]')
+      : m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.role === 'user' ? m.text.trim() : stripAppNotes(m.text);
     const content = [...looked, said, ...notes].filter(Boolean).join('\n');
     if (!content) continue;
     const last = out[out.length - 1];
@@ -1088,6 +1154,8 @@ export interface BuddyData {
   assets?: Asset[];
   /** Decision journal (v1.40.0) */
   decisions?: Decision[];
+  /** What Buddy remembers about them (v1.45.0); private ones only reach a prompt with opts.local */
+  facts?: Fact[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
 }
@@ -1103,7 +1171,7 @@ const LONG_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frid
  * What Buddy knows: a compact plain-text snapshot of LifeOS. `day` is the journal day (until 4am it's still yesterday).
  * Journal entry text is included only when `includeEntries` is on (last 14 days); patterns always are.
  */
-export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today: string; includeEntries: boolean; lean?: boolean }): string {
+export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today: string; includeEntries: boolean; lean?: boolean; /** The local model's prompt: the only one with private facts (v1.45.0) */ local?: boolean }): string {
   const { now, day, today } = opts;
   // Lean (v1.25.0): a short version for the free backup services, whose per-minute limits are small. Fewer tasks and goals,
   // no people / money / health / notes / time sections, and never any journal text.
@@ -1121,6 +1189,10 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const L: string[] = [];
 
   L.push(`NOW: ${LONG_DAYS[now.getDay()]} ${fmtDay(today).slice(4)} ${now.getFullYear()}, ${hhmm(now)} (${dayPart(now.getHours())}). Today is ${today}.${day !== today ? ` Before 4am the app still counts this as ${day}.` : ''} The past week: ${[1, 2, 3, 4, 5, 6].map((n) => { const d = addDays(today, -n); return `${LONG_DAYS[toDate(d).getDay()].slice(0, 3)} ${d}`; }).join(', ')}.`);
+
+  // What they asked Buddy to remember (v1.45.0), in every snapshot; private facts only in the local model's.
+  const fs = factSummary(d.facts ?? [], { local: opts.local, lean });
+  if (fs.length) L.push('', 'ABOUT THEM (lasting facts they told you, newest first; let them shape your answers without reciting them):', ...fs);
 
   const why = lean ? [] : telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
@@ -1271,7 +1343,7 @@ export function stripIds(text: string, ids: Iterable<string>): string {
   for (const id of ids) {
     if (!id) continue;
     const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghndrc]:${esc}\\s*[)\\]]|\\b[tghndrc]:${esc}\\b`, 'g'), '');
+    out = out.replace(new RegExp(`\\s?[(\\[]\\s*[tghndrcm]:${esc}\\s*[)\\]]|\\b[tghndrcm]:${esc}\\b`, 'g'), '');
   }
   return out.replace(/ {2,}/g, ' ').replace(/ ([,.;:!?])/g, '$1').trim();
 }

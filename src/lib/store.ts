@@ -30,6 +30,8 @@ export interface Settings {
   pushedAt: number;
   /** server cursor (ISO) for pulls */
   pulledAt: string | null;
+  /** How many record types this app knew at its last sync: a newer version with more fetches everything once (v1.45.0) */
+  pulledColls?: number;
   seeded: boolean;
   /** Settings → Appearance. Missing on older installs = 'system'. */
   appearance?: 'system' | 'light' | 'dark';
@@ -89,7 +91,7 @@ export const quickAddOptions = (s: Pick<Settings, 'headsUpHour'>, due?: string |
   return { now: n.getHours() * 60 + n.getMinutes(), due: due ?? null, remindAt: morningTime(s) };
 };
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {}, facts: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -238,8 +240,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -259,6 +261,8 @@ export const selectTelos = (s: State) => (s.telos?.[TELOS_ID]?.deleted ? undefin
 export const selectPeople = (s: State) => live(s.people ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectAssets = (s: State) => live(s.assets ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectDecisions = (s: State) => live(s.decisions ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+/** What Buddy knows about them (v1.45.0), newest first. */
+export const selectFacts = (s: State) => live(s.facts ?? {}).sort((a, b) => b.createdAt - a.createdAt);
 export const selectFiles = (s: State) => live(s.files ?? {});
 export const selectDrift = (s: State) => live(s.drift ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectIncomes = (s: State) => live(s.incomes ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);

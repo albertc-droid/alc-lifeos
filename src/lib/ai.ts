@@ -20,6 +20,13 @@ export interface AiRequest {
   system: string; messages: ApiMessage[]; tools?: ToolDef[]; effort?: 'low' | 'medium' | 'high'; brain?: 'everyday' | 'deep'; lean?: () => string;
   /** The chat has "Let Buddy read my journal" on: the free brains can't see journal text, so they don't go first. */
   journal?: boolean;
+  /**
+   * What the local model gets instead of `system` and `messages` (v1.45.0): the only version with the user's private facts.
+   * Kept apart, so nothing sent to Claude or the free services can ever contain them.
+   */
+  local?: { system: string; messages: ApiMessage[] };
+  /** Ask the local model or nobody: the conversation so far holds a private fact. */
+  onlyLocal?: boolean;
 }
 /**
  * `via`: who answered. `failed`: why the brains tried before it didn't (Claude out of credit, the local model asleep, …),
@@ -29,11 +36,12 @@ export interface AiReply { text: string; calls: RawCall[]; refused?: boolean; vi
 
 export async function askAI(req: AiRequest): Promise<AiReply> {
   const b = useBuddy.getState();
-  const order = brainOrder({
+  const all = brainOrder({
     provider: b.provider ?? 'auto', hasLocal: !!b.localModel.trim(), localFallback: b.localFallback !== false,
     free: b.free !== false, backups: Array.isArray(b.backups) ? b.backups : BACKUPS, deep: req.brain === 'deep', journal: !!req.journal,
     lean: !!req.lean,
   });
+  const order = req.onlyLocal ? all.filter((s) => s === 'local') : all;
   const failed: Failed = {};
   const withFailed = <T extends AiReply>(r: T): T => {
     const f: Failed = { ...failed, ...(r.failed ?? {}) };
@@ -56,7 +64,7 @@ export async function askAI(req: AiRequest): Promise<AiReply> {
           only ??= new LocalError(unreachable(base(b.localUrl || LOCAL_DEFAULT_URL)));
           continue;
         }
-        return withFailed({ ...(await askLocal(req)), via: 'local' });
+        return withFailed({ ...(await askLocal({ ...req, ...(req.local ?? {}) })), via: 'local' });
       }
       return withFailed(await askFree(req));
     } catch (e) {
@@ -116,7 +124,7 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw claudeError('Sign in under Settings → Sync first, so Buddy can reach your server.', 'signed_out', false);
   const model = req.brain === 'deep' ? 'sonnet' : (useBuddy.getState().everyday ?? 'haiku');
-  const { brain: _brain, lean: _lean, journal: _journal, ...rest } = req;
+  const { brain: _brain, lean: _lean, journal: _journal, local: _local, onlyLocal: _only, ...rest } = req;
   const { data, error } = await supabase.functions.invoke('buddy', { body: { ...rest, model } });
   if (error) {
     if (error instanceof FunctionsHttpError) {
