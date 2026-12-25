@@ -8,8 +8,10 @@ export const remindersSupported = Platform.OS !== 'web';
 export function configureNotifications() {
   if (!remindersSupported) return;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false,
+    // A reminder makes its sound with Buddy open too (v1.44.0); the check-in and the focus timer stay quiet then.
+    handleNotification: async (n) => ({
+      shouldShowBanner: true, shouldShowList: true, shouldSetBadge: false,
+      shouldPlaySound: n.request.content.data?.kind === 'task' || n.request.content.data?.kind === 'test',
     }),
   });
 }

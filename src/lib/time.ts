@@ -2,6 +2,7 @@
 // Pure (no React, no store), so Node can test it. Times of day are minutes after midnight; dates are 'YYYY-MM-DD'.
 import { addDays, fmtDay, pad, toDate, weekStart } from './dates.ts';
 import { matchArea } from './quickAdd.ts';
+import { parseTime } from './timeWords.ts';
 import type { Area, Block, FocusSession, Habit, ID, Journal, Task, WeekPlan } from './types.ts';
 
 export const DAY_START = 6 * 60;
@@ -28,25 +29,7 @@ export const clampDay = (start: number, mins: number) => Math.max(0, Math.min(st
 /** Minutes after midnight of a Date */
 export const minuteOf = (d: Date) => d.getHours() * 60 + d.getMinutes();
 
-/** "9", "9:30", "0930", "9.30", "9am", "2pm", "2:15pm", "14h", "14:30", "noon" → minutes, or null. */
-export function parseTime(raw: string): number | null {
-  const s = raw.trim().toLowerCase().replace(/\s+/g, '');
-  if (s === 'noon') return 12 * 60;
-  if (s === 'midnight') return 0;
-  const m = s.match(/^(\d{1,2})(?:[:.h]?(\d{2}))?h?(am|pm|a|p)?$/);
-  if (!m) return null;
-  let h = Number(m[1]);
-  const min = m[2] ? Number(m[2]) : 0;
-  const ap = m[3]?.[0];
-  if (min > 59) return null;
-  if (ap) {
-    if (h < 1 || h > 12) return null;
-    if (ap === 'p' && h !== 12) h += 12;
-    if (ap === 'a' && h === 12) h = 0;
-  }
-  if (h > 23) return null;
-  return h * 60 + min;
-}
+export { parseTime } from './timeWords.ts';
 
 /** "90m", "1h", "1.5h", "1h30", "2 hours", "45 min" → minutes, or null. */
 export function parseLength(raw: string): number | null {

@@ -27,6 +27,8 @@ export interface Task extends Base {
   goalId?: ID | null;
   /** YYYY-MM-DD, local */
   due?: string | null;
+  /** "HH:MM" on `due`, on whatever clock the phone is on (v1.44.0): phones with Buddy buzz then. Only with a due day. */
+  time?: string | null;
   priority: Priority;
   energy?: Energy | null;
   done: boolean;

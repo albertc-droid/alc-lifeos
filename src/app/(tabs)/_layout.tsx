@@ -6,6 +6,7 @@ import { nativeGlass } from '@/components/Glass';
 import { AppleTabs } from '@/components/AppleTabs';
 import { NavBar, TABS } from '@/components/NavBar';
 import { dayPart, needsPopup } from '@/lib/checkin';
+import { openedByReminder } from '@/lib/reminderSync';
 import { today, useStore } from '@/lib/store';
 import { useTheme, useWide } from '@/theme';
 
@@ -44,6 +45,7 @@ function useCheckinPopup() {
   useEffect(() => {
     if (process.env.EXPO_PUBLIC_SIM_CHECK === '1') return; // simulator screenshots (.github/workflows/ios-sim-check.yml)
     const check = () => {
+      if (openedByReminder()) return; // they tapped a reminder: the check-in waits for the next time (v1.44.0)
       const st = useStore.getState();
       const d = today();
       const part = dayPart(new Date().getHours(), st.settings.eveningFrom);

@@ -1,0 +1,142 @@
+// Phone reminders (v1.44.0): which notifications a phone should have waiting. Pure, so Node can test it; reminderSync.ts
+// hands the plan to the phone. Two kinds:
+// - task: a task with a time buzzes at that time.
+// - headsUp: one notification in the morning of a day that has a bill, renewal, birthday or decision to look back on.
+//   Days with nothing get nothing, and several things on one day share one notification.
+import { addDays, daysBetween, isValidYmd, toDate } from './dates.ts';
+import { nextBirthday } from './people.ts';
+import { flatten, warnOf, whenText } from './renewals.ts';
+import { clockMinutes } from './timeWords.ts';
+import type { Asset, Bill, Decision, Person, Task } from './types.ts';
+
+/** iOS keeps at most 64 waiting notifications per app; the daily check-in and the focus timer need two of them. */
+export const MAX_TASKS = 40;
+export const MAX_HEADS_UPS = 20;
+/** How far ahead heads-ups are set: Buddy only has to be opened once in this long for them to keep coming. */
+export const HEADS_UP_DAYS = 60;
+export const DEFAULT_HEADS_UP = 9;
+
+export interface PlannedReminder {
+  /** Stable for the same reminder, so a change replaces it rather than adding a second one */
+  id: string;
+  kind: 'task' | 'headsUp';
+  /** When it goes off, ms */
+  at: number;
+  title: string;
+  body: string;
+  /** Where a tap goes */
+  url: string;
+}
+export interface ReminderData {
+  tasks: Task[]; bills: Bill[]; assets: Asset[]; people: Person[]; decisions: Decision[];
+  areas?: Record<string, { name: string } | undefined>;
+}
+export interface ReminderOptions { now: number; today: string; tasks: boolean; headsUp: boolean; headsUpHour: number }
+
+/** A day and minutes after midnight on this phone's clock, as ms (a time follows you across time zones). */
+export function momentOf(day: string, min: number): number {
+  const d = toDate(day);
+  d.setHours(Math.floor(min / 60), min % 60, 0, 0);
+  return d.getTime();
+}
+
+/** When a task buzzes, or null (done, no day, no time). */
+export function taskMoment(t: Pick<Task, 'due' | 'time' | 'done' | 'deleted'>): number | null {
+  const min = clockMinutes(t.time);
+  if (t.done || t.deleted || min === null || !t.due || !isValidYmd(t.due)) return null;
+  return momentOf(t.due, min);
+}
+
+interface Line { text: string; url: string }
+
+/** What each coming day has to say, by day. No amounts: a lock screen can be read by anyone. */
+export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: string, days = HEADS_UP_DAYS): Map<string, Line[]> {
+  const out = new Map<string, Line[]>();
+  const last = addDays(today, days);
+  const add = (day: string, text: string, url: string) => {
+    if (day < today || day > last) return;
+    out.set(day, [...(out.get(day) ?? []), { text, url }]);
+  };
+  // Bills: the day before and the day itself. One that pays itself needs nothing from you.
+  for (const b of d.bills) {
+    if (b.deleted || b.auto || !isValidYmd(b.due)) continue;
+    add(addDays(b.due, -1), `${b.name} is due tomorrow`, '/money?tab=bills');
+    add(b.due, `${b.name} is due today`, '/money?tab=bills');
+  }
+  // Renewals: when its warning window opens, a week before, and the day itself.
+  for (const { asset, date } of flatten(d.assets)) {
+    const label = date.label.trim();
+    for (const before of new Set([warnOf(date, asset.kind), 7, 0])) {
+      if (before > warnOf(date, asset.kind)) continue;
+      add(addDays(date.due, -before), `${asset.name}: ${label ? `${label[0].toLowerCase()}${label.slice(1)} ` : ''}${whenText(before)}`, `/asset?id=${encodeURIComponent(asset.id)}`);
+    }
+  }
+  for (const p of d.people) {
+    if (p.deleted) continue;
+    const b = nextBirthday(p.birthday, today);
+    if (b) add(b.date, `${p.name}’s birthday is today`, `/person?id=${encodeURIComponent(p.id)}`);
+  }
+  for (const x of d.decisions) {
+    if (x.deleted || x.review || !x.reviewOn || !isValidYmd(x.reviewOn)) continue;
+    add(x.reviewOn, `How did it turn out? ${x.title}`, `/decision?id=${encodeURIComponent(x.id)}`);
+  }
+  return out;
+}
+
+const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** Everything this phone should have waiting from now on, soonest first. */
+export function planReminders(d: ReminderData, o: ReminderOptions): PlannedReminder[] {
+  const soon = o.now + 2000;
+  const tasks: PlannedReminder[] = !o.tasks ? [] : d.tasks.flatMap((t) => {
+    const at = taskMoment(t);
+    if (at === null || at < soon) return [];
+    const area = t.areaId ? d.areas?.[t.areaId]?.name : undefined;
+    return [{ id: `task:${t.id}`, kind: 'task' as const, at, title: clip(t.title, 120), body: [t.time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}` }];
+  }).sort((a, b) => a.at - b.at).slice(0, MAX_TASKS);
+
+  const heads: PlannedReminder[] = !o.headsUp ? [] : [...headsUpLines(d, o.today)].flatMap(([day, lines]) => {
+    const at = momentOf(day, o.headsUpHour * 60);
+    if (at < soon) return [];
+    const single = lines.length === 1;
+    return [{
+      id: `day:${day}`, kind: 'headsUp' as const, at,
+      title: single ? clip(lines[0].text, 120) : `${lines.length} things to know today`,
+      body: single ? 'Tap to open it in Buddy.' : clip(lines.map((l) => l.text).join(' · '), 240),
+      url: single ? lines[0].url : '/',
+    }];
+  }).sort((a, b) => a.at - b.at).slice(0, MAX_HEADS_UPS);
+
+  return [...tasks, ...heads].sort((a, b) => a.at - b.at);
+}
+
+/** Ours start with this, so the daily check-in and the focus timer are never touched. */
+export const PREFIX = 'rem|';
+/** The phone's name for a reminder. It holds everything shown, so any change gives a new name (and the old one is taken off). */
+export function phoneId(r: PlannedReminder): string {
+  let h = 5381;
+  for (const ch of `${r.title}\n${r.body}\n${r.url}`) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0;
+  return `${PREFIX}${r.id}|${r.at}|${h.toString(36)}`;
+}
+/** What to take off the phone and what to add, given the names already waiting there. */
+export function diffReminders(plan: PlannedReminder[], waiting: string[]): { cancel: string[]; add: { name: string; r: PlannedReminder }[] } {
+  const want = new Map(plan.map((r) => [phoneId(r), r]));
+  const have = new Set(waiting);
+  return {
+    cancel: waiting.filter((n) => n.startsWith(PREFIX) && !want.has(n)),
+    add: [...want].filter(([n]) => !have.has(n)).map(([name, r]) => ({ name, r })),
+  };
+}
+
+/** "Next: Call the bank, today at 15:00" for Settings. */
+export function nextLine(plan: PlannedReminder[], today: string): string {
+  if (!plan.length) return 'Nothing waiting. Give a task a time, like “Call the bank tomorrow 3pm”.';
+  const r = plan[0];
+  const at = new Date(r.at);
+  const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+  const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  return `${plan.length} waiting. Next: ${r.title}, ${whenText(daysBetween(today, day))} at ${clock}.`;
+}
+
+/** Only pages inside Buddy: a notification's link is opened only when it looks like one. */
+export const safeUrl = (v: unknown): string | null => (typeof v === 'string' && /^\/(?!\/)[\w\-/?=&%.~]*$/.test(v) ? v : null);

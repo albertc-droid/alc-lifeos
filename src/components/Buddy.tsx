@@ -12,6 +12,7 @@ import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
 import { fmtRange } from '@/lib/time';
+import { withClock } from '@/lib/timeWords';
 import { font, radius, type, useTheme } from '@/theme';
 import { Btn, Row, T, Tag, type IconName } from './ui';
 
@@ -116,14 +117,14 @@ function useLook(a: BuddyAction): Look {
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
   switch (a.kind) {
     case 'add_task':
-      return { icon: 'checkbox-outline', label: 'Add task', doneLabel: 'Added to your tasks', yes: 'Add it', title: a.title, editable: true,
-        details: [when(a.due) ?? 'No date', area(a.areaId), a.priority === 1 ? 'High priority' : a.priority === 3 ? 'Low priority' : null, a.goalId && goals[a.goalId] ? `↳ ${goals[a.goalId].title}` : null, a.notes].filter(Boolean) as string[] };
+      return { icon: a.time ? 'alarm-outline' : 'checkbox-outline', label: a.time ? 'Reminder' : 'Add task', doneLabel: a.time ? 'Added to your tasks, with a reminder' : 'Added to your tasks', yes: 'Add it', title: a.title, editable: true,
+        details: [a.due ? withClock(when(a.due)!, a.time) : 'No date', area(a.areaId), a.priority === 1 ? 'High priority' : a.priority === 3 ? 'Low priority' : null, a.goalId && goals[a.goalId] ? `↳ ${goals[a.goalId].title}` : null, a.notes].filter(Boolean) as string[] };
     case 'complete_task':
       return { icon: 'checkmark-done-outline', label: 'Mark done', doneLabel: 'Marked done', yes: 'Mark done', title: tasks[a.taskId]?.title ?? 'A task', editable: false,
         details: [tasks[a.taskId]?.due ? when(tasks[a.taskId].due!) : null].filter(Boolean) as string[] };
     case 'move_task':
       return { icon: 'calendar-outline', label: 'Move task', doneLabel: 'Moved', yes: 'Move it', title: tasks[a.taskId]?.title ?? 'A task', editable: false,
-        details: [a.due ? `To ${fmtDay(a.due)}` : 'Take the date off'] };
+        details: [a.due ? `To ${withClock(fmtDay(a.due), a.time ?? (a.time === undefined ? tasks[a.taskId]?.time : null))}` : 'Take the date off', a.due && a.time === null ? 'No reminder' : null].filter(Boolean) as string[] };
     case 'add_goal':
       return { icon: 'flag-outline', label: 'Set a goal', doneLabel: 'Goal set', yes: 'Set goal', title: a.title, editable: true,
         details: [a.target ? `By ${fmtDay(a.target)}` : null, area(a.areaId), a.why ? `Why: ${a.why}` : null].filter(Boolean) as string[], list: a.steps };

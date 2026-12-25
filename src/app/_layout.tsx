@@ -21,6 +21,7 @@ import { Shortcuts } from '@/components/Shortcuts';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { fixTelosEscapes, useStore } from '@/lib/store';
+import { startReminders, startReminderTaps } from '@/lib/reminderSync';
 import { startSync } from '@/lib/sync';
 import { startWidgets } from '@/lib/widgets';
 import { type, useTheme } from '@/theme';
@@ -48,8 +49,12 @@ export default function RootLayout() {
     if (!hydrated) return;
     fixTelosEscapes();
     startWidgets();
+    startReminders();
     return startSync();
   }, [hydrated]);
+
+  // A tapped reminder opens its task or page (v1.44.0); once the screens are up, so a tap that started Buddy works too.
+  useEffect(() => (ready ? startReminderTaps() : undefined), [ready]);
 
   // Keep the page behind the app (overscroll, sheet backdrops) on the active ground colour.
   useEffect(() => {

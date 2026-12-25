@@ -4,7 +4,8 @@ import { Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { dueLabel } from '@/lib/dates';
 import { parseQuickAdd } from '@/lib/quickAdd';
-import { selectAreas, today, useStore } from '@/lib/store';
+import { quickAddOptions, selectAreas, today, useStore } from '@/lib/store';
+import { withClock } from '@/lib/timeWords';
 import type { Task } from '@/lib/types';
 import { type, useTheme } from '@/theme';
 import { Btn, Field, Row } from './ui';
@@ -15,12 +16,12 @@ export function useQuickPreview(text: string, defaults?: Partial<Task>) {
   const d = today();
   return useMemo(() => {
     if (!text.trim()) return null;
-    const p = parseQuickAdd(text, areas, d);
+    const p = parseQuickAdd(text, areas, d, quickAddOptions(useStore.getState().settings, defaults?.due));
     const bits: string[] = [];
     const area = areas.find((a) => a.id === (p.areaId ?? defaults?.areaId));
     if (area) bits.push(area.name);
     const due = p.due ?? defaults?.due;
-    if (due) bits.push(dueLabel(due, d).text);
+    if (due) bits.push(withClock(dueLabel(due, d).text, p.time));
     if (p.priority === 1) bits.push('High priority');
     return bits.length ? `→ ${bits.join(' · ')}` : null;
   }, [text, areas, d, defaults]);

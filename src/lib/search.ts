@@ -6,6 +6,7 @@
 // Every word typed has to appear somewhere in the thing (in any order, accents and capitals ignored); a word that
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
 import { addDays, dueLabel, fmtDay } from './dates.ts';
+import { withClock } from './timeWords.ts';
 import { fmtMoney, maskMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
 import { fmtDate, kindOf, nearest, renewalState, statusText } from './renewals.ts';
@@ -294,7 +295,8 @@ function candidates(d: SearchData): Cand[] {
   for (const x of d.tasks) {
     if (x.deleted) continue;
     const a = area(x.areaId);
-    const due = x.due ? dueLabel(x.due, d.today).text : '';
+    const dl = x.due ? dueLabel(x.due, d.today) : null;
+    const due = dl ? withClock(dl.text, x.time, dl.late) : '';
     const sub = x.done ? `Done${a ? ` · ${a.name}` : ''}` : [due, a?.name].filter(Boolean).join(' · ') || 'Inbox';
     out.push({ hit: { key: `task:${x.id}`, kind: 'task', title: x.title, sub, icon: x.done ? 'checkmark-circle-outline' : 'ellipse-outline', color: a?.color, href: idHref('/task', x.id), at: x.updatedAt },
       title: x.title, more: [x.notes ?? '', a?.name ?? ''], boost: x.done ? -20 : 2 });

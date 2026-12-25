@@ -13,7 +13,8 @@ import { addDays } from './dates';
 import { addToLog } from './drift';
 import { newDate, renewed } from './renewals';
 import { tap } from './haptics';
-import { selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
+import { morningTime, selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
+import { minuteOf } from './time';
 import { usePhoneCache } from './phoneEvents';
 
 export { useBuddy } from './buddyStore';
@@ -118,7 +119,7 @@ async function runBuddy(day: string): Promise<void> {
     // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
     // later round fails, what was already done still stands.
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), today: today(), said: last };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
     const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, messages, (asked) =>
       askAI({ system, messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
       (c) => !!parseAction(c.name, c.input, data));
@@ -251,7 +252,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     case 'add_task': {
       const id = uid();
       s.upsert('tasks', {
-        id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due,
+        id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due, ...(a.time ? { time: a.time } : {}),
         priority: a.priority, done: false, createdAt: now, updatedAt: now,
       });
       return { remove: [{ coll: 'tasks', id }] };
@@ -263,8 +264,10 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     case 'move_task': {
       const t = s.tasks[a.taskId];
       if (!t) return undefined;
-      s.patch('tasks', a.taskId, { due: a.due });
-      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { due: t.due ?? null } }] };
+      // No day, no reminder (v1.44.0); a new day alone keeps the time.
+      const time = a.due === null ? null : a.time === undefined ? t.time ?? null : a.time;
+      s.patch('tasks', a.taskId, { due: a.due, time });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { due: t.due ?? null, time: t.time ?? null } }] };
     }
     case 'log_spend': {
       const id = uid();
