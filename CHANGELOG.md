@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.44.0 (2026-12-25)
+- **Your phone can remind you now.** Tell Buddy "remind me at 3pm to call the bank" or "remind me in 20 minutes to take the pizza out", and your phone buzzes then, even with Buddy closed. Tap it to open the task. "Push the bank call to 4pm" moves it.
+- **Type it too:** "Call the bank tomorrow 3pm" in quick capture or any add box. In the task editor, **Remind me at** has the common times and a box for your own. If you say "remind me" with a day but no time, it buzzes in the morning.
+- **Morning heads-up:** on a day with a bill due (and the day before), a renewal coming up, a birthday or a decision to look back on, you get one notification with all of it. Days with nothing stay quiet, and amounts are never shown on the lock screen.
+- **Settings → Reminders** has a switch for each, the heads-up hour, what's waiting next, and **Send a test**.
+- **Good to know:** each phone does its own buzzing. A reminder you add on the website or your other phone reaches this one when you next open Buddy here.
+
 ## 1.43.1 (2026-12-24)
 - **Buddy is in Money now.** Buddy's button sits at the bottom of every Money screen: tap to chat, hold to talk, so you can log without leaving.
 

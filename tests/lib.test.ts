@@ -13,7 +13,7 @@ const today = '2026-11-30'; // a Monday
 
 test('quick add: area, priority, weekday', () => {
   const p = parseQuickAdd('Book dentist fri #health !1', areas, today);
-  assert.deepEqual(p, { title: 'Book dentist', areaId: 'area-health', due: '2026-12-04', priority: 1 });
+  assert.deepEqual(p, { title: 'Book dentist', areaId: 'area-health', due: '2026-12-04', time: null, priority: 1 });
 });
 
 test('quick add: tomorrow and name-word tag', () => {
@@ -37,7 +37,7 @@ test('quick add: ISO date, in N days, unknown tag kept', () => {
 
 test('quick add: plain text untouched', () => {
   assert.deepEqual(parseQuickAdd('Read on time management', areas, today), {
-    title: 'Read on time management', areaId: null, due: null, priority: 2,
+    title: 'Read on time management', areaId: null, due: null, time: null, priority: 2,
   });
 });
 

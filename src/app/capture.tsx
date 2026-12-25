@@ -16,7 +16,8 @@ import { addNote, addRead } from '@/lib/brainActions';
 import { dueLabel } from '@/lib/dates';
 import { tap, tick } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
-import { selectAreas, today, useStore } from '@/lib/store';
+import { quickAddOptions, selectAreas, today, useStore } from '@/lib/store';
+import { withClock } from '@/lib/timeWords';
 import type { Area } from '@/lib/types';
 import { parseFriction, parseSpark } from '@/lib/why';
 import { font, radius, type, useTheme } from '@/theme';
@@ -24,7 +25,7 @@ import { font, radius, type, useTheme } from '@/theme';
 type Kind = 'task' | 'note' | 'friction' | 'spark';
 
 const KINDS: { value: Kind; label: string; icon: IconName; iconOn: IconName; placeholder: string; example: string; done: string; a11y: string }[] = [
-  { value: 'task', label: 'Task', icon: 'checkbox-outline', iconOn: 'checkbox', placeholder: 'What needs doing?', example: 'Try “Pay rent fri #money !1”', done: 'Add', a11y: 'New task' },
+  { value: 'task', label: 'Task', icon: 'checkbox-outline', iconOn: 'checkbox', placeholder: 'What needs doing?', example: 'Try “Pay rent fri 9am #money !1”', done: 'Add', a11y: 'New task' },
   { value: 'note', label: 'Note', icon: 'bulb-outline', iconOn: 'bulb', placeholder: 'What’s on your mind?', example: 'Ideas land in your inbox. Paste a link to save it for later.', done: 'Save', a11y: 'New note' },
   { value: 'friction', label: 'Bugged', icon: 'flash-outline', iconOn: 'flash', placeholder: 'What bugged you?', example: 'One line. It shows up in Sunday’s review.', done: 'Log', a11y: 'Something bugged me' },
   { value: 'spark', label: 'Spark', icon: 'sparkles-outline', iconOn: 'sparkles', placeholder: 'What lights you up?', example: 'One spark comes back on Today each day.', done: 'Save', a11y: 'New spark' },
@@ -45,9 +46,9 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
     const out: { label: string; color?: string }[] = [];
     const withArea = (id?: string | null) => { const a = area(id); if (a) out.push({ label: a.name, color: a.color }); };
     if (kind === 'task') {
-      const p = parseQuickAdd(text, areas, d);
+      const p = parseQuickAdd(text, areas, d, quickAddOptions(useStore.getState().settings));
       withArea(p.areaId);
-      if (p.due) out.push({ label: dueLabel(p.due, d).text });
+      if (p.due) out.push({ label: withClock(dueLabel(p.due, d).text, p.time) });
       if (p.priority === 1) out.push({ label: 'High priority' });
       else if (p.priority === 3) out.push({ label: 'Low priority' });
       if (!p.due) out.push({ label: 'Inbox' });

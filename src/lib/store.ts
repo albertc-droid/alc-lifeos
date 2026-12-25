@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
-import { parseQuickAdd } from './quickAdd.ts';
+import { parseQuickAdd, type QuickAddOptions } from './quickAdd.ts';
+import { DEFAULT_HEADS_UP } from './reminders.ts';
+import { toClock } from './timeWords.ts';
 import { tap, tick } from './haptics.ts';
 import { parseFriction, parseSpark } from './why.ts';
 import { TELOS_ID, TELOS_SECTIONS, telosPatch, unescapeText } from './telos.ts';
@@ -18,6 +20,12 @@ export interface Settings {
   remindersOn: boolean;
   reminderHour: number;
   reminderMinute: number;
+  /** Phone reminders (v1.44.0, this device): tasks with a time buzz. Missing = on. */
+  taskReminders?: boolean;
+  /** Morning heads-up for bills, renewals, birthdays and decisions. Missing = on. */
+  headsUp?: boolean;
+  /** The hour of the morning heads-up, and of "remind me Friday" with no time. Missing = 9. */
+  headsUpHour?: number;
   /** ms timestamp: local changes newer than this still need pushing */
   pushedAt: number;
   /** server cursor (ISO) for pulls */
@@ -73,6 +81,14 @@ interface State extends Tables {
   seedIfEmpty(): void;
 }
 
+/** "09:00": the morning buzz. */
+export const morningTime = (s: Pick<Settings, 'headsUpHour'>) => toClock((s.headsUpHour ?? DEFAULT_HEADS_UP) * 60);
+/** What quick add needs to read a time: the clock now, the screen's own day, the morning time. */
+export const quickAddOptions = (s: Pick<Settings, 'headsUpHour'>, due?: string | null): QuickAddOptions => {
+  const n = new Date();
+  return { now: n.getHours() * 60 + n.getMinutes(), due: due ?? null, remindAt: morningTime(s) };
+};
+
 const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
@@ -127,7 +143,7 @@ export const useStore = create<State>()(
 
       quickAdd: (text, extra) => {
         const areas = Object.values(get().areas).filter((a) => !a.deleted);
-        const p = parseQuickAdd(text, areas, today());
+        const p = parseQuickAdd(text, areas, today(), quickAddOptions(get().settings, extra?.due));
         if (!p.title) return null;
         // Screen defaults (e.g. due today) fill gaps; anything typed explicitly wins.
         const t: Task = {
@@ -135,6 +151,7 @@ export const useStore = create<State>()(
           title: p.title,
           areaId: p.areaId ?? extra?.areaId ?? null,
           due: p.due ?? extra?.due ?? null,
+          ...(p.time ? { time: p.time } : {}),
           priority: p.priority !== 2 ? p.priority : (extra?.priority ?? 2),
         };
         get().upsert('tasks', t);

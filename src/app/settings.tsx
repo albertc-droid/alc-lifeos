@@ -6,6 +6,8 @@ import { nativeGlass } from '@/components/Glass';
 import { useShortcutsOn } from '@/components/Shortcuts';
 import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
+import { DEFAULT_HEADS_UP, nextLine } from '@/lib/reminders';
+import { openPhoneSettings, refreshReminders, sendTestReminder, useReminders } from '@/lib/reminderSync';
 import { AREA_COLORS, selectAreas, today, uid, useStore } from '@/lib/store';
 import { supabase, syncConfigured } from '@/lib/supabase';
 import { fmtSleep, fmtSteps } from '@/lib/health';
@@ -34,6 +36,7 @@ export default function Settings() {
       <KeyboardShortcuts />
       <Areas />
       <CheckinPopup />
+      <PhoneReminders />
       <Reminders />
       <SyncCard />
       <AppleHealth />
@@ -164,6 +167,58 @@ function CheckinPopup() {
         <Muted>Show the check-in card</Muted>
         <Switch value={on} onValueChange={(v) => setSettings({ checkinPopup: v })} accessibilityLabel="Show the daily check-in card" />
       </Row>
+    </Section>
+  );
+}
+
+const HEADS_UP_HOURS = [6, 7, 8, 9, 10, 12];
+
+/** Phone reminders (v1.44.0): tasks with a time, and one morning heads-up on days that have something. This device only. */
+function PhoneReminders() {
+  const settings = useStore((s) => s.settings);
+  const setSettings = useStore((s) => s.setSettings);
+  const { access, plan, error } = useReminders();
+  const [msg, setMsg] = useState<string | null>(null);
+  const tasksOn = settings.taskReminders !== false;
+  const headsOn = settings.headsUp !== false;
+  const hour = settings.headsUpHour ?? DEFAULT_HEADS_UP;
+  const change = (c: Parameters<typeof setSettings>[0], on = true) => { setSettings(c); void refreshReminders({ force: true, request: on }); };
+  const test = async () => {
+    setMsg((await sendTestReminder()) ? 'On its way in 5 seconds. Lock your phone to see it there.' : null);
+  };
+
+  return (
+    <Section label="Reminders" gap={10} hint="Give a task a time (“Call the bank tomorrow 3pm”, or tell Buddy “remind me at 3pm to…”) and your phone buzzes.">
+      {remindersSupported ? (
+        <>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Muted style={{ flex: 1 }}>Tasks with a time</Muted>
+            <Switch value={tasksOn} onValueChange={(v) => change({ taskReminders: v }, v)} accessibilityLabel="Remind me of tasks with a time" />
+          </Row>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Muted style={{ flex: 1 }}>Morning heads-up: bills, renewals, birthdays and decisions to look back on. Only on days that have one.</Muted>
+            <Switch value={headsOn} onValueChange={(v) => change({ headsUp: v }, v)} accessibilityLabel="Morning heads-up" />
+          </Row>
+          {headsOn ? (
+            <Row wrap>
+              {HEADS_UP_HOURS.map((h) => <Chip key={h} label={`${pad(h)}:00`} active={hour === h} onPress={() => change({ headsUpHour: h })} />)}
+            </Row>
+          ) : null}
+          {access === 'blocked' ? <Muted>Notifications are off for Buddy on this phone, so nothing can buzz.</Muted>
+            : access === 'ask' ? <Muted>Your phone hasn’t allowed Buddy to send notifications yet. Tap Send a test to allow them.</Muted>
+            : tasksOn || headsOn ? <Muted>{nextLine(plan, today())}</Muted> : null}
+          {error ? <Muted>{`Reminders hit a problem: ${error.slice(0, 160)}`}</Muted> : null}
+          <Row wrap>
+            {access === 'blocked'
+              ? <Btn small kind="ghost" icon="settings-outline" label="Open phone settings" onPress={openPhoneSettings} />
+              : <Btn small kind="ghost" icon="notifications-outline" label="Send a test" onPress={() => void test()} />}
+          </Row>
+          {msg ? <Muted>{msg}</Muted> : null}
+          <Muted>Something you add on another device reaches this phone when you open Buddy here.</Muted>
+        </>
+      ) : (
+        <Muted>Your phones do the buzzing: set it up in Settings in the iPhone or Android app. A time you add here reaches a phone when you open Buddy on it.</Muted>
+      )}
     </Section>
   );
 }

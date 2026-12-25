@@ -2,14 +2,27 @@
 //   #tag      -> life area (matches area id or the start of any word in its name)
 //   !1 !2 !3  -> priority (1 = high)
 //   today, tomorrow/tmr, mon…sun, next week, in 3 days, 2026-12-24 -> due date
+//   at 3pm, 15:30, in 20 minutes -> a time: the phone buzzes then (v1.44.0)
 import { addDays, isValidYmd, toDate } from './dates.ts';
+import { findTime, REMIND_ME, settleTime, withoutRemindMe, withoutTime } from './timeWords.ts';
 import type { Area, Priority } from './types.ts';
 
 export interface Parsed {
   title: string;
   areaId: string | null;
   due: string | null;
+  /** "HH:MM", with `due` always set */
+  time: string | null;
   priority: Priority;
+}
+
+export interface QuickAddOptions {
+  /** Minutes after midnight: "at 3pm" is tomorrow once 3pm has gone, and "in 20 minutes" can be read */
+  now?: number;
+  /** The day the screen gives a task when the line names none (Today's list: today) */
+  due?: string | null;
+  /** "Remind me to … friday" with no time buzzes at this time ("09:00") */
+  remindAt?: string;
 }
 
 const WEEKDAYS: Record<string, number> = {
@@ -26,7 +39,7 @@ export function matchArea(tag: string, areas: Pick<Area, 'id' | 'name'>[]): stri
   return hit ? hit.id : null;
 }
 
-export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[], today: string): Parsed {
+export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[], today: string, opts: QuickAddOptions = {}): Parsed {
   let text = ` ${input} `;
   let areaId: string | null = null;
   let priority: Priority = 2;
@@ -43,12 +56,16 @@ export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[],
     return ' ';
   });
 
+  const hit = findTime(text, opts.now);
+  if (hit) text = ` ${withoutTime(text, hit)} `;
+
   const setDue = (v: string) => { if (!due) due = v; return ' '; };
 
   text = text.replace(/\s(\d{4}-\d{2}-\d{2})(?=\s)/g, (m, d: string) => (isValidYmd(d) ? setDue(d) : m));
   text = text.replace(/\sin (\d{1,3}) days?(?=\s)/gi, (_m, n: string) => setDue(addDays(today, Number(n))));
   text = text.replace(/\snext week(?=\s)/gi, () => setDue(addDays(today, 7)));
   text = text.replace(/\s(today|tod)(?=\s)/gi, () => setDue(today));
+  if (hit) text = text.replace(/\s(tonight|this (?:morning|afternoon|evening))(?=\s)/gi, () => setDue(today));
   text = text.replace(/\s(tomorrow|tmr|tmrw)(?=\s)/gi, () => setDue(addDays(today, 1)));
   text = text.replace(/\s(?:on |by |this )?([a-z]+)(?=\s)/gi, (m, w: string) => {
     const dow = WEEKDAYS[w.toLowerCase()];
@@ -58,5 +75,15 @@ export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[],
     return setDue(addDays(today, delta));
   });
 
-  return { title: text.replace(/\s+/g, ' ').trim(), areaId, due, priority };
+  const words = text.replace(/\s+/g, ' ').trim();
+  const title = withoutRemindMe(words);
+  if (hit) {
+    // A day they typed stands. The screen's own day gives way once the time has gone ("call the bank 9am" at noon on Today).
+    const at = settleTime(hit, due ?? (opts.due && opts.due > today ? opts.due : null), today, opts.now);
+    return { title, areaId, due: at.due, time: at.time, priority };
+  }
+  // "Remind me to call Mom friday": they want a buzz, so it gets the morning one.
+  const day = due ?? opts.due ?? null;
+  const time = opts.remindAt && day && day > today && REMIND_ME.test(words) ? opts.remindAt : null;
+  return { title, areaId, due: time ? day : due, time, priority };
 }
