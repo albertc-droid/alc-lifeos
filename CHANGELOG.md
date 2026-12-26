@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.46.0 (2026-12-26)
+- **Much more room for your files: Google Drive.** Once it's set up, Hub → Files has **Connect Google Drive**. New files then go to a "Buddy" folder in your Drive (15 GB free with a Google account, shared with Gmail and Photos), up to 500 MB each.
+- Files you added before, and your photos and voice notes, stay where they are.
+- Buddy can only see the files it put there, not the rest of your Drive.
+- Deleting a Drive file in Buddy moves it to Drive's bin for 30 days. **Disconnect** leaves your files in your Drive.
+
 ## 1.45.0 (2026-12-25)
 - **Buddy remembers things about you now.** Tell him "remember I'm paid on the 25th" or "keep in mind I don't do meetings before 10" and he knows it in every chat, with Undo. "Forget when I'm paid" takes it out again. It works whichever AI answers.
 - **He can suggest, you decide.** If Buddy thinks something is worth remembering, he shows a card. Nothing is saved until you tap it.

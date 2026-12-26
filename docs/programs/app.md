@@ -48,6 +48,14 @@ See `programs/design.md` (tokens in `src/tokens.ts`, hooks in `src/theme.ts`, `<
 
 Shared UI: **`src/components/Buddy.tsx` (`BuddyFace`, `Thinking`, `ActionCard`, `GrowInput` (one line on web, grows with the text; `border` adds the border back to the measured height and the scrollbar stays hidden until `max`), `BuddyButton`)**, `src/components/ui.tsx` (T, Screen, Section, Divider, Callout, Toggle, Btn, GlassIconButton, ConfirmBtn (two-tap delete, since Alert doesn't work on web), Field, Chip, Segmented, Row, Check, Progress, Tag, AreaTag, Scale, TaskRow, RemoveX), `Glass.tsx`, `NavBar.tsx`, `Sheet.tsx`, `QuickAdd.tsx` (+ `useQuickPreview`), `Wheel.tsx` (+ `WheelLegend`, `compact`), `Gaps.tsx`.
 
+## Files in Google Drive (v1.46.0)
+Optional, per account. Once connected, **new** files go to a "Buddy" folder in the user's Google Drive; older files, photos and voice notes stay in Supabase Storage.
+- **Permission:** `drive.file` only (Buddy sees only files it made). So files dropped into that folder from Drive itself don't show in Buddy.
+- **Server** `supabase/functions/drive/` (Verify JWT off; login or signed state checked inside): `status`, `connect`, `token`, `disconnect`, and the GET callback from Google. Secrets `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`; without them `status` says not configured and the app shows nothing new. The long-lasting Google key sits in `drive_links` (service role only; migration `2026-12-26_drive.sql`). Redirect address registered at Google: `https://uzetzuasyrtigcrcxwlv.supabase.co/functions/v1/drive`. Deploy: `POST api.supabase.com/v1/projects/<ref>/functions/deploy?slug=drive` with `index.ts` and `parse.ts`.
+- **App:** `src/lib/drive.ts` (pure Drive API client), `driveStore.ts` (connection state, 1-hour key), `fileStore.ts`, `components/DriveStorage.tsx`. File bytes go straight between device and Google (resumable upload, `appProperties.buddyId` stops double uploads). Phones stream from disk and open through the download cache; the website opens Drive's own viewer (browser must be signed in to that Google account). Picture previews are fetched with the key.
+- A record with `drive` set lives in Drive. Delete → Drive's bin (tidied later if offline, `tidyDrive`). Limit 500 MB a file (`MAX_DRIVE_BYTES`). A dead Google connection is reported and never silently falls back to Supabase.
+- After Google's sign-in the website returns to `/files?drive=…`, phones to the static `public/drive-done.html` (excluded from the service worker's fallback), which opens `lifeos://files`.
+
 ## Data model (`src/lib/types.ts`)
 Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals sync).
 - `areas`: name, color, score 1–10, target 1–10 (optional; missing = 8), order. Starter six have fixed ids (`area-health`, `area-work`, `area-growth`, `area-people`, `area-money`, `area-fun`).

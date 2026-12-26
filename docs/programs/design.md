@@ -76,3 +76,6 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 - **Status bar on phones:** apps draw edge to edge, so `Screen` lays a `t.ground` strip of height `insets.top` over the top of the scroll view; content scrolls under it, not under the clock.
 - **iPhone home-screen web app (PWA):** glass is the CSS blur version, as on web. The status bar uses `apple-mobile-web-app-status-bar-style: default` and takes `theme-color`, which the root layout keeps on `t.ground` (white, `#0C0C0D` in dark and evening). Not yet seen on the phone.
 - No press animations on the glass yet (haptics since v1.18.2).
+
+## Google Drive in Files (v1.46.0)
+In Files' **Storage** section: a one-line offer and **Connect Google Drive**; once connected, the Google account, its meter, and **Disconnect** (two taps), then Buddy's own meter for older files. A dead connection shows **Reconnect**. Coming back from Google shows one callout.

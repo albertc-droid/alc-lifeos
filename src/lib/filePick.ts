@@ -39,9 +39,17 @@ export async function bodyOf(p: Picked | null, _local: string | null): Promise<B
   return p && typeof p.src !== 'string' ? p.src : null;
 }
 
+/** Send a file's bytes to an upload address (Google Drive's). Returns the answer. */
+export async function sendTo(url: string, p: Picked | null, _local: string | null, mime: string): Promise<{ status: number; body: string }> {
+  const body = await bodyOf(p, null);
+  if (!body) throw new Error('nothing to send');
+  const res = await fetch(url, { method: 'PUT', headers: { 'content-type': mime }, body });
+  return { status: res.status, body: await res.text() };
+}
+
 export function dropLocal(_uri: string): void {}
 
 /** Open a file: the browser shows PDFs and pictures itself and downloads the rest. */
-export async function openSigned(url: string, _f: { id: string; ext?: string; name: string; mime?: string }): Promise<void> {
+export async function openSigned(url: string, _f: { id: string; ext?: string; name: string; mime?: string }, _headers?: () => Promise<Record<string, string>>, _elsewhere?: string): Promise<void> {
   if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
 }

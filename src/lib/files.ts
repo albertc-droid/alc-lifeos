@@ -115,10 +115,10 @@ export function renamed(oldName: string, typed: string): string {
 }
 
 /** What has been checked before an upload: too big ones are left out, with their names, so Buddy can say so. */
-export function checkSizes<T extends { name: string; size?: number | null }>(picked: readonly T[]): { ok: T[]; tooBig: T[]; dropped: number } {
+export function checkSizes<T extends { name: string; size?: number | null }>(picked: readonly T[], max = MAX_FILE_BYTES): { ok: T[]; tooBig: T[]; dropped: number } {
   const ok: T[] = [];
   const tooBig: T[] = [];
-  for (const p of picked) ((p.size ?? 0) > MAX_FILE_BYTES ? tooBig : ok).push(p);
+  for (const p of picked) ((p.size ?? 0) > max ? tooBig : ok).push(p);
   const dropped = Math.max(0, ok.length - MAX_PICK);
   return { ok: ok.slice(0, MAX_PICK), tooBig, dropped };
 }

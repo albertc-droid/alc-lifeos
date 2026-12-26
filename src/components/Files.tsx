@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { create } from 'zustand';
 import { pickFiles, pickPhotos, type Picked } from '@/lib/filePick';
-import { addFiles } from '@/lib/fileStore';
+import { addFiles, useFileError } from '@/lib/fileStore';
 import { countIn, fileLine, fmtSize, KIND_INFO, kindOfFile } from '@/lib/files';
 import { fmtDay } from '@/lib/dates';
 import { useStore } from '@/lib/store';
@@ -40,9 +40,9 @@ export async function uploadInto(parent: ID | null, from: 'file' | 'library' | '
   const parts: string[] = [];
   if (r.signedOut) parts.push('Sign in under Settings first: your files go to your own private storage.');
   if (r.added.length) parts.push(r.added.length === 1 ? `Added ${r.added[0].name}.` : `Added ${r.added.length} files.`);
-  if (r.tooBig.length) parts.push(`${list(r.tooBig)} ${r.tooBig.length === 1 ? 'is' : 'are'} over 50 MB, the most the free plan takes, so ${r.tooBig.length === 1 ? 'it wasn\'t' : 'they weren\'t'} added.`);
+  if (r.tooBig.length) parts.push(`${list(r.tooBig)} ${r.tooBig.length === 1 ? 'is' : 'are'} over ${r.maxMB} MB, the most Buddy takes, so ${r.tooBig.length === 1 ? 'it wasn\'t' : 'they weren\'t'} added.`);
   if (r.dropped) parts.push(`${r.dropped} more ${r.dropped === 1 ? 'was' : 'were'} left out: add up to 20 at a time.`);
-  if (r.failed.length) parts.push(`${list(r.failed)} didn't upload. Check the connection and try again.`);
+  if (r.failed.length) parts.push(`${list(r.failed)} didn't upload. ${useFileError.getState().error ?? 'Check the connection and try again.'}`);
   useUploadNote.setState({ busy: false, note: parts.join(' ') || null });
 }
 

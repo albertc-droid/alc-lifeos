@@ -12,6 +12,8 @@ module.exports = {
   dontCacheBustURLsMatching: /\/_expo\/static\/|\/assets\/.*\.[0-9a-f]{8,}\./,
   // Single-page app: every navigation gets the cached index.html.
   navigateFallback: '/index.html',
+  // …except the plain page phones land on after Google's sign-in (public/drive-done.html).
+  navigateFallbackDenylist: [/^\/drive-done\.html/],
   cleanupOutdatedCaches: true,
   // New versions take over at once; src/lib/pwa.ts reloads the page the next time it comes back to the foreground.
   skipWaiting: true,
