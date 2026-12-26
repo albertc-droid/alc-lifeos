@@ -20,9 +20,10 @@ import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDec
 import { daysToMonths, guessKind, matchRenewal, nextDue, parseDueDate, parseRenewalLine, parseRepeat, renewalSummary } from './renewals.ts';
 import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome, SPEND_VERB, type MoneyData } from './money.ts';
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
-import { cleanClock, findTime, REMIND_ME, settleTime, withoutRemindMe, withoutTime } from './timeWords.ts';
+import { findRepeat, repeatFrom, repeatText, startRepeat, withoutRepeat, type RepeatHit } from './repeat.ts';
+import { cleanClock, findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Repeat, Review, Spark, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -39,7 +40,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"), start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"); "remind me every Monday at 7pm to take out the trash" is a task with repeat "every Monday" and time "19:00": it comes back each time they tick it off, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. When they mention something lasting that would clearly help you later and ABOUT THEM doesn't have it, you may offer to remember it (save_note with fact "remember", asked false), at most one per reply and never about health, money trouble, relationships or anything else sensitive unless they bring up remembering it. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -64,6 +65,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
       title: str('Short task title, starting with a verb, e.g. "Call the dentist".'),
       due: str('Optional due date, YYYY-MM-DD. Leave out for no date.'),
       time: str('Optional HH:MM, if they said a time: the phone buzzes.'),
+      repeat: str('Optional: "every Monday", "daily", "every 2 weeks".'),
       area: str('Optional: one of the user\'s life area names, exactly as in the snapshot.'),
       priority: { type: 'string', enum: ['high', 'normal', 'low'], description: 'Optional. Default normal.' },
       goal_id: str('Optional: id of the goal this task moves forward (g:… id from the snapshot, without the "g:").'),
@@ -79,6 +81,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
       done: { type: 'boolean', description: 'true to mark it done.' },
       due: str('Or a new due date YYYY-MM-DD, or "none" to take the date off.'),
       time: str('New time, HH:MM, or "none".'),
+      repeat: str('As in add_task, or "none".'),
     }, ['asked', 'task_id']),
   },
   {
@@ -262,10 +265,13 @@ export const openAiTools = (tools: ToolDef[] = BUDDY_TOOLS) =>
 
 // ---------- actions ----------
 export type BuddyAction =
-  | { kind: 'add_task'; title: string; due: string | null; areaId: string | null; priority: 1 | 2 | 3; goalId: string | null; notes: string | null; /** v1.44.0: "HH:MM", the phone buzzes then */ time?: string }
+  | { kind: 'add_task'; title: string; due: string | null; areaId: string | null; priority: 1 | 2 | 3; goalId: string | null; notes: string | null; /** v1.44.0: "HH:MM", the phone buzzes then */ time?: string; /** v1.48.0 */ repeat?: Repeat }
   | { kind: 'complete_task'; taskId: string }
   /** time (v1.44.0): a new one, null = taken off, missing = left as it is */
-  | { kind: 'move_task'; taskId: string; due: string | null; time?: string | null }
+  /** once (v1.48.0): a repeating task moved for this round only */
+  | { kind: 'move_task'; taskId: string; due: string | null; time?: string | null; once?: boolean }
+  /** Make a task come round, or stop it (null) */
+  | { kind: 'repeat_task'; taskId: string; repeat: Repeat | null; due: string | null; time?: string | null }
   | { kind: 'add_goal'; title: string; why: string | null; areaId: string | null; target: string | null; steps: string[] }
   | { kind: 'add_habit'; name: string; areaId: string | null }
   | { kind: 'set_big_three'; day: 'today' | 'tomorrow'; items: string[] }
@@ -302,7 +308,7 @@ const FILE_AS: FileAs[] = ['task', 'goal', 'journal', 'spark', 'reading', 'note'
 
 export interface ActionData {
   areas: Pick<Area, 'id' | 'name'>[];
-  tasks: (Pick<Task, 'id' | 'done'> & Partial<Pick<Task, 'due' | 'time'>>)[];
+  tasks: (Pick<Task, 'id' | 'done'> & Partial<Pick<Task, 'due' | 'time' | 'repeat'>>)[];
   goals: Pick<Goal, 'id'>[];
   /** Notes (Second brain); only unfiled ones can be sorted */
   notes?: Pick<Note, 'id' | 'filed' | 'deleted'>[];
@@ -353,6 +359,11 @@ export const MAX_ACTS = 6;
 /** True when the model says the user asked for exactly this, for a tool that may act right away. */
 export const actsNow = (name: string, input: unknown) =>
   ACTS_NOW.includes(name) && (input as { asked?: unknown } | null)?.asked === true;
+/**
+ * Cloudflare's model sometimes writes yes and no as text ("true"), seen live 2026-12-26. Read as meant when working out what the
+ * change is, so "trash is done" isn't dropped; but only a real true lets it happen without a tap (actsNow above).
+ */
+function isTrue(v: unknown): boolean { return v === true || (typeof v === 'string' && v.trim().toLowerCase() === 'true'); }
 
 // ---------- one thing per turn (v1.35.7) ----------
 // Small models (gpt-oss on Groq or LM Studio) make one tool call per reply even when a message asks for three ("30k on
@@ -887,15 +898,58 @@ export function leftoverFactCalls(said: string | undefined, done: { name: string
   return [{ id: '', name: 'save_note', input: { asked: true, fact: 'remember', text: f } }];
 }
 
+// ---------- a task that comes round (v1.48.0) ----------
+/** Words that can stand for a rhythm. One from a model with none of these in the message was made up. */
+const REPEAT_HINT = /\b(every|each|daily|weekly|monthly|yearly|annually|weekdays?|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days|everyday|repeat\w*|recurring|always|setiap|tiap)\b/i;
+
+/** "Move it to Tuesday": small models get the date wrong (Groq gave a Sunday, live). The one weekday they said after "to", "until" or "on" decides. */
+function dayMeant(due: string | null, said: string | undefined, today: string | undefined): string | null {
+  if (!due || !said || !today) return due;
+  const hits = [...said.matchAll(/\b(?:to|until|till|on|for)\s+(?:next\s+|this\s+)?(sun|mon|tues|wednes|thurs|fri|satur)day\b/gi)];
+  if (hits.length !== 1) return due;
+  const want = ['sun', 'mon', 'tues', 'wednes', 'thurs', 'fri', 'satur'].indexOf(hits[0][1].toLowerCase());
+  if (toDate(due).getDay() === want) return due;
+  return addDays(today, (want - toDate(today).getDay() + 7) % 7 || 7);
+}
+const STOP_REPEAT = /\b(?:stop|quit|cancel|end|no longer|no need to|don[’']?t|do not|never)\b[^.,;!?]*\b(?:repeat\w*|recurr\w*|com(?:e|ing) back|every (?:day|week|month|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day))\b|\b(?:berhenti|jangan)\b[^.,;!?]*\b(?:ulang\w*|mengulang|berulang)\b/i;
+
+/** The rhythm their message gives this task (same rule as its time: with several things said, the one in its own part). */
+function repeatSaid(title: string, said: string | undefined): RepeatHit | null {
+  const hit = said ? findRepeat(said) : null;
+  if (!said || !hit) return null;
+  const rest = withoutRepeat(said, hit); // "every monday and thursday" is one thing, not two
+  if (!/[,;]|\.\s|\b(and|then|also|dan|terus|lalu)\b/i.test(rest)) return hit;
+  const part = new Set(words3(around(said, hit.from, CLAUSE_END).here));
+  return words3(title).some((w) => part.has(w)) ? hit : null;
+}
+
+/** A new task's day, time and rhythm. Their own words win; a rhythm nobody said is dropped; one left in the title is taken out. */
+function taskRepeats(i: Record<string, unknown>, title: string, data: ActionData): { title: string; due: string | null; time: string | null; repeat?: Repeat } {
+  const inTitle = findRepeat(title);
+  const plain = inTitle ? withoutRepeat(title, inTitle) || title : title;
+  const said = i.asked === true ? repeatSaid(plain, data.said) : null;
+  const madeUp = i.asked === true && data.said !== undefined && !REPEAT_HINT.test(data.said);
+  const hit = said ?? (madeUp ? null : repeatFrom(i.repeat) ?? inTitle);
+  if (!hit || !data.today) return taskWhen(i, title, data);
+  // The time is read from what's left, so "every 2 weeks at 9" can't mix the two up.
+  const w = taskWhen({ ...i, due: undefined }, plain, { ...data, ...(said ? { said: withoutRepeat(data.said!, said) } : {}), remindAt: undefined });
+  const start = cleanDate(i.due);
+  const typed = start && start > data.today && /\b(start(?:ing|s)?|from|beginning|mulai)\b/i.test(data.said ?? '') ? start : null;
+  const asSaid = findTime(said ? withoutRepeat(data.said!, said) : '', data.now);
+  const time = asSaid && asSaid.days === null && w.time ? toClock(asSaid.min) : w.time ?? hit.time ?? (REMIND_ME.test(data.said ?? '') ? data.remindAt ?? null : null);
+  return { title: w.title, ...startRepeat(hit.repeat, { time, typed, today: data.today, now: data.now }) };
+}
+
 /** Check a suggested change. Returns null when it doesn't fit the user's data (unknown task, missing title…). */
 export function parseAction(name: string, input: unknown, data: ActionData): BuddyAction | null {
-  const i = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  const i = { ...(input && typeof input === 'object' ? input : {}) } as Record<string, unknown>;
+  for (const k of ['asked', 'done', 'income', 'private']) if (typeof i[k] === 'string') i[k] = isTrue(i[k]);
   const openTask = (id: string | null) => (id && data.tasks.some((t) => t.id === id && !t.done) ? id : null);
   switch (name) {
     case 'add_task': {
       const named = clean(i.title);
       if (!named) return null;
-      const { title, due, time } = taskWhen(i, named, data);
+      const { title, due, time, repeat } = taskRepeats(i, named, data);
       const goalId = stripPrefix(i.goal_id, 'g');
       return {
         kind: 'add_task', title, due, areaId: areaIdFor(i.area, data.areas),
@@ -903,6 +957,7 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
         goalId: goalId && data.goals.some((g) => g.id === goalId) ? goalId : null,
         notes: clean(i.notes, 1000),
         ...(time ? { time } : {}),
+        ...(repeat ? { repeat } : {}),
       };
     }
     case 'complete_task': {
@@ -912,22 +967,35 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     case 'update_task': {
       const taskId = openTask(stripPrefix(i.task_id, 't'));
       if (!taskId) return null;
+      // "Stop repeating the trash" (v1.48.0): Cloudflare's model marked it done instead, which would have brought the next one.
+      const its = data.tasks.find((t) => t.id === taskId);
+      if (its?.repeat && i.asked === true && STOP_REPEAT.test(data.said ?? '') && !repeatFrom(i.repeat)) return { kind: 'repeat_task', taskId, repeat: null, due: its.due ?? null };
       if (i.done === true) return { kind: 'complete_task', taskId };
       const raw = clean(i.due, 10);
       if (raw?.toLowerCase() === 'none') return { kind: 'move_task', taskId, due: null };
-      const due = cleanDate(raw);
+      const due = dayMeant(cleanDate(raw), i.asked === true ? data.said : undefined, data.today);
       // A new time (v1.44.0), with or without a new day: "push the bank call to 4pm", "remind me again in an hour".
       const cur = data.tasks.find((t) => t.id === taskId);
+      // How often (v1.48.0): "make the trash every Monday", "stop repeating it".
+      // "none" next to a new day or time is a small model filling every box (Groq, live), not a wish to stop.
+      if (clean(i.repeat, 10)?.toLowerCase() === 'none' && !due && !cleanClock(i.time)) return cur?.repeat ? { kind: 'repeat_task', taskId, repeat: null, due: cur.due ?? null } : null;
+      const rep = (i.asked === true ? findRepeat(data.said ?? '') : null) ?? (i.asked === true && data.said !== undefined && !REPEAT_HINT.test(data.said) ? null : repeatFrom(i.repeat));
+      if (rep && clean(i.repeat) && data.today) {
+        const t = cleanClock(i.time) ?? rep.time ?? cur?.time ?? null;
+        return { kind: 'repeat_task', taskId, ...startRepeat(rep.repeat, { time: t, today: data.today, now: data.now }) };
+      }
+      // One that repeats is moved for this round only, unless they say it's for good.
+      const once = cur?.repeat && !/\b(always|from now on|every|each|for good|permanently|selalu|setiap|tiap)\b/i.test(data.said ?? '') ? { once: true } : {};
       if (clean(i.time, 10)?.toLowerCase() === 'none') return due || cur?.due ? { kind: 'move_task', taskId, due: due ?? cur!.due!, time: null } : null;
       const later = i.asked === true && data.said ? findTime(data.said, data.now) : null;
       const time = cleanClock(i.time);
-      if (data.today && later?.days != null && (time || due)) return { kind: 'move_task', taskId, ...settleTime(later, null, data.today, data.now) };
+      if (data.today && later?.days != null && (time || due)) return { kind: 'move_task', taskId, ...settleTime(later, null, data.today, data.now), ...once };
       if (data.today && time) {
         const day = due ?? (cur?.due && cur.due > data.today ? cur.due : null);
         const min = Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-        return { kind: 'move_task', taskId, ...settleTime({ min, days: null, loose: !!later?.loose }, day, data.today, data.now) };
+        return { kind: 'move_task', taskId, ...settleTime({ min, days: null, loose: !!later?.loose }, day, data.today, data.now), ...once };
       }
-      return due ? { kind: 'move_task', taskId, due } : null;
+      return due ? { kind: 'move_task', taskId, due, ...once } : null;
     }
     case 'log_spend': {
       const amount = typeof i.amount === 'number' ? (isFinite(i.amount) && i.amount > 0 ? Math.round(i.amount * 100) / 100 : null) : parseAmount(clean(i.amount, 40) ?? '');
@@ -1240,7 +1308,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
 
   const open = tasks.filter((t) => !t.done);
   const taskLine = (t: Task) => {
-    const bits = [t.due ? (t.due < today ? `due ${t.due}, ${daysBetween(t.due, today)}d overdue` : `due ${t.due}${t.time ? ` at ${t.time}` : ''}`) : 'no date', areaName(t.areaId), PRIORITY[t.priority] ? `${PRIORITY[t.priority]} priority` : '', t.goalId ? `for goal g:${t.goalId}` : ''];
+    const bits = [t.due ? (t.due < today ? `due ${t.due}, ${daysBetween(t.due, today)}d overdue` : `due ${t.due}${t.time ? ` at ${t.time}` : ''}`) : 'no date', t.repeat ? `repeats ${repeatText(t.repeat).toLowerCase()}` : '', areaName(t.areaId), PRIORITY[t.priority] ? `${PRIORITY[t.priority]} priority` : '', t.goalId ? `for goal g:${t.goalId}` : ''];
     return `- t:${t.id} ${one(t.title, 120)} (${bits.filter(Boolean).join(', ')})`;
   };
   const byDue = (a: Task, b: Task) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.priority - b.priority;

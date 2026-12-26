@@ -9,13 +9,22 @@ import { AppState, Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 import { remindersSupported } from './notifications';
 import { DEFAULT_HEADS_UP, diffReminders, planReminders, PREFIX, safeUrl, type PlannedReminder } from './reminders';
+import { fmtDay } from './dates';
+import { nextDue, openOne, snoozed } from './repeat';
 import { today, useStore } from './store';
+import type { IconName } from '@/components/ui';
 
 /** ask = the phone hasn't asked yet; blocked = they said no (only the phone's own settings can change it). */
 export type Access = 'unknown' | 'on' | 'ask' | 'blocked';
 export const useReminders = create<{ access: Access; plan: PlannedReminder[]; error: string | null }>(() => ({ access: 'unknown', plan: [], error: null }));
 
+/** What a button on a notification did, for the note at the top of Buddy (components/ReminderNote.tsx). */
+export interface ReminderNoteText { title: string; sub?: string; icon: IconName; undo?: () => void }
+export const useReminderNote = create<{ note: ReminderNoteText | null }>(() => ({ note: null }));
+
 const CHANNEL = 'task-reminders';
+/** The buttons on a task's notification (v1.48.0). No ":" or "-" in the name: iPhones don't show the buttons then. */
+const BUTTONS = 'buddytask';
 let started = false;
 let asked = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
@@ -29,6 +38,12 @@ async function access(request: boolean): Promise<Access> {
 }
 
 const channel = async () => {
+  // Both buttons open Buddy. A button that doesn't would be lost when the phone has closed Buddy completely, and a task would
+  // look done without being it.
+  await Notifications.setNotificationCategoryAsync(BUTTONS, [
+    { identifier: 'done', buttonTitle: 'Done', options: { opensAppToForeground: true } },
+    { identifier: 'snooze', buttonTitle: 'Snooze 1 hour', options: { opensAppToForeground: true } },
+  ]).catch(() => null); // without them the reminder itself still works
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Tasks and heads-ups', importance: Notifications.AndroidImportance.HIGH });
 };
@@ -67,7 +82,7 @@ async function push(force: boolean, request: boolean) {
     if (r.at <= Date.now()) continue;
     await Notifications.scheduleNotificationAsync({
       identifier: name,
-      content: { title: r.title, body: r.body, sound: true, data: { kind: r.kind, url: r.url } },
+      content: { title: r.title, body: r.body, sound: true, data: { kind: r.kind, url: r.url, ...(r.task ? { task: r.task } : {}) }, ...(r.task ? { categoryIdentifier: BUTTONS } : {}) },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
     });
   }
@@ -114,13 +129,42 @@ let handled = '';
 function open(r: Notifications.NotificationResponse | null) {
   if (!r) return;
   const n = r.notification;
-  const key = `${n.request.identifier}:${n.date}`;
-  const url = safeUrl(n.request.content.data?.url);
+  const key = `${n.request.identifier}:${n.date}:${r.actionIdentifier}`;
+  const { url: link, task, kind } = n.request.content.data ?? {};
+  const url = safeUrl(link);
   if (key === handled || !url) return;
   handled = key;
   openedAt = Date.now();
   try { Notifications.clearLastNotificationResponse(); } catch { /* it's remembered in `handled` too */ }
+  if (r.actionIdentifier === 'done' || r.actionIdentifier === 'snooze') {
+    // Android leaves a notification up after its button is tapped.
+    void Notifications.dismissNotificationAsync(n.request.identifier).catch(() => undefined);
+    if (kind === 'test') useReminderNote.setState({ note: { title: 'The buttons work too.', sub: 'On a real reminder this would have counted.', icon: 'checkmark-circle' } });
+    else if (typeof task === 'string') press(r.actionIdentifier, task);
+    return;
+  }
   if (url === '/') router.navigate('/'); else router.push(url as Href);
+}
+
+/** Done or Snooze on a task's notification. The phone's waiting reminders follow at once, in case Buddy is closed right after. */
+function press(button: 'done' | 'snooze', id: string) {
+  const s = useStore.getState();
+  const d = today();
+  const t = openOne(s.tasks, id, d);
+  const say = (note: ReminderNoteText) => useReminderNote.setState({ note });
+  if (!t) return say({ title: 'That task isn’t there any more.', icon: 'information-circle-outline' });
+  if (t.done) return say({ title: `Already done: ${t.title}`, icon: 'checkmark-circle' });
+  if (button === 'done') {
+    s.toggleTask(t.id);
+    const next = nextDue({ ...t, doneAt: d });
+    say({ title: `Done: ${t.title}`, sub: next ? `Next: ${fmtDay(next)}` : undefined, icon: 'checkmark-circle', undo: () => { if (useStore.getState().tasks[t.id]?.done) useStore.getState().toggleTask(t.id); } });
+  } else {
+    const to = snoozed(t, new Date());
+    s.patch('tasks', t.id, to);
+    say({ title: `Snoozed to ${to.time}: ${t.title}`, sub: t.repeat ? 'Just this once.' : undefined, icon: 'alarm-outline',
+      undo: () => useStore.getState().patch('tasks', t.id, { due: t.due ?? null, time: t.time ?? null, usual: t.usual ?? null }) });
+  }
+  void refreshReminders();
 }
 
 /** Open what a tapped reminder is about, including the tap that started Buddy. Returns how to stop. */
@@ -146,7 +190,7 @@ export async function sendTestReminder(): Promise<boolean> {
     await channel();
     await Notifications.scheduleNotificationAsync({
       identifier: 'reminder-test',
-      content: { title: 'Buddy here. Reminders work!', body: 'This is what one looks like.', sound: true, data: { kind: 'test', url: '/' } },
+      content: { title: 'Buddy here. Reminders work!', body: 'This is what one looks like.', sound: true, data: { kind: 'test', url: '/' }, categoryIdentifier: BUTTONS },
       trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: Date.now() + 5000, channelId: CHANNEL },
     });
     void refreshReminders({ force: true });

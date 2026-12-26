@@ -80,3 +80,4 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 
 ## Google Drive in Files (v1.47.0)
 In Files' **Storage** section: a one-line offer and **Connect Google Drive**; once connected, the Google account, its meter, and **Disconnect** (two taps), then Buddy's own meter for older files. A dead connection shows **Reconnect**. Coming back from Google shows one callout.
+- **Repeating tasks (v1.48.0):** a row shows `↻ Every Monday` after its day; the editor's **Comes back** has chips and one box to type in. What a notification's button did shows as a small glass note at the top with Undo, in the same place as "Buddy was updated", never both at once.
