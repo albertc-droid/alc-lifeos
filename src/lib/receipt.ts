@@ -6,7 +6,7 @@ import { matchCategory, parseAmount } from './money.ts';
 import type { MoneyCategory, Spend } from './types.ts';
 
 /** What the server read. Every field but `receipt` can be empty: an unreadable total stays empty rather than guessed. */
-export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string }
+export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string; /** v1.48.0: each line, for splitting by who had what */ items?: { name: string; price: string }[] }
 
 /** Money without small change in daily use: ",00" and ".00" at the end are decoration, every other mark groups thousands. */
 const WHOLE = new Set(['IDR', 'JPY', 'KRW', 'VND']);
@@ -33,6 +33,8 @@ export interface Draft {
   dated: boolean;
   /** The receipt's own currency, when it isn't theirs: the amount isn't converted */
   foreign: string | null;
+  /** The receipt's lines with readable prices (v1.48.0), when the server sent any */
+  items?: { name: string; price: number }[];
 }
 
 /** The spend to confirm. A day in the future, or over a year old, was misread: it becomes today. */
@@ -41,7 +43,12 @@ export function draftFrom(r: ReceiptRead, cats: MoneyCategory[], currency: strin
   const dated = age >= 0 && age <= 366;
   const note = shopName(r.shop) || (r.what ? r.what[0].toUpperCase() + r.what.slice(1) : '');
   const picked = r.category ? matchCategory(r.category, cats)?.id ?? null : null;
+  const items = (r.items ?? []).flatMap((x) => {
+    const price = receiptAmount(x.price, r.currency || currency);
+    return price === null ? [] : [{ name: x.name, price }];
+  });
   return {
+    ...(items.length ? { items } : {}),
     amount: receiptAmount(r.total, r.currency || currency), note, categoryId: spendCategory(picked, `${r.shop} ${r.what}`, cats),
     date: dated ? r.date : today, dated, foreign: r.currency && currency && r.currency !== currency ? r.currency : null,
   };

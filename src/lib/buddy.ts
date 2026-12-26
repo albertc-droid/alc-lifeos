@@ -12,6 +12,7 @@ import type { Route } from './fallback.ts';
 import { ENERGY, MOODS } from './labels.ts';
 import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
+import { equalParts, makeSplit, paidBack, splitNote, splitSaid, type Debt, type SplitSaid } from './split.ts';
 import { healthSummary } from './health.ts';
 import { peopleSummary } from './people.ts';
 import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
@@ -22,7 +23,7 @@ import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { cleanClock, findTime, REMIND_ME, settleTime, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Review, Spark, SpendSplit, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -39,7 +40,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"), start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"), start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. A shared bill ("split 300k dinner with Sam and Leo", "Sam paid 300k, split with me and Leo") = one log_spend with the WHOLE bill as amount, split = the others' names (or how many ways) and paid_by when someone else paid; the app works out the shares, logs only their own share and tracks who owes whom. "Sam paid me back" or "I paid Sam back" = log_spend with that amount (income true when it came to them): the app marks the split paid. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 Suggesting changes: your own ideas use the same tools with asked set to false, plus the ones that always wait for a tap: set a goal, add a habit, set the big three for today or tomorrow, block time on a day (time blocks; plan around their phone-calendar events and free time, keep breaks, never stack more than they can do), and open a journal prompt. When they mention something lasting that would clearly help you later and ABOUT THEM doesn't have it, you may offer to remember it (save_note with fact "remember", asked false), at most one per reply and never about health, money trouble, relationships or anything else sensitive unless they bring up remembering it. To sort their notes inbox, point them to Sort with Buddy on the Notes page. A suggestion only shows a card under your reply, with a button to confirm and one to skip; nothing changes until they confirm. So suggest when it genuinely helps (at most 3 per reply), mention it briefly in your text ("I've put it on a card below"), and never claim a suggestion is done. Earlier actions in this chat end with a note in square brackets saying what happened to them (done, skipped, undone). In tool calls, refer to existing tasks, goals and habits by their snapshot ids and write dates as YYYY-MM-DD, worked out from NOW.
 
@@ -91,6 +92,8 @@ export const BUDDY_TOOLS: ToolDef[] = [
       income: { type: 'boolean', description: 'true if it came to them.' },
       category: str('Optional: one of SPEND CATEGORIES.'),
       date: str('Optional, for a past day: as they said it ("yesterday", "monday") or YYYY-MM-DD.'),
+      split: str('Others, or ways.'),
+      paid_by: str('Who paid.'),
     }, ['asked', 'amount']),
   },
   {
@@ -233,7 +236,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out, remember a lasting fact about them (all save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend, a split bill ("split 300k with Sam") or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out, remember a lasting fact about them (all save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -272,7 +275,10 @@ export type BuddyAction =
   | { kind: 'plan_blocks'; date: string; blocks: BlockIdea[] }
   | { kind: 'start_journal'; prompt: string }
   /** driftId (v1.39.0): a drift item the spend clearly is ("haircut" → Haircut); logging it resets that item too */
-  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null }
+  /** split (v1.48.0): a shared bill; `amount` is then their share only */
+  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null; split?: SpendSplit | null }
+  /** A split paid back (v1.48.0), through log_spend: no new money is logged, the debt is just closed */
+  | { kind: 'split_paid'; debts: Debt[]; total: number; on: string }
   /** Money that came in (v1.43.0), through log_spend with `income`, or when their words say it */
   | { kind: 'log_income'; amount: number; note: string; date: string }
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
@@ -310,6 +316,9 @@ export interface ActionData {
   categories?: { id: string; name: string }[];
   /** YYYY-MM-DD: a spend can't be logged in the future */
   today?: string;
+  /** Splits not paid back yet (v1.48.0), and the currency shares are worked out in */
+  debts?: Debt[];
+  currency?: string | null;
   /** Drift items (log_done): an existing one by d:id or by name, else a new one */
   drift?: Pick<Drift, 'id' | 'name' | 'deleted'>[];
   /** Renewals (v1.38.0, through log_done): things with dates that come round */
@@ -517,6 +526,73 @@ export function cameIn(amount: number, flag: unknown, said: string | undefined):
   return flag === true || flag === 'true';
 }
 
+// ---------- split bills (v1.48.0) ----------
+
+/** The whole bill the split is about: the only amount in the message, else the one nearest the word "split". */
+export function splitTotal(said: string, split: SplitSaid): number | null {
+  const amounts = amountsIn(split.rest);
+  if (amounts.length < 2) return amounts[0] ?? null;
+  let best: { n: number; far: number } | null = null;
+  for (const m of said.matchAll(AMOUNT_RE)) {
+    const n = spendAmount(m[0].replace(/\s/g, ''));
+    const far = Math.abs((m.index ?? 0) - split.at);
+    if (n !== null && amounts.includes(n) && (!best || far < best.far)) best = { n, far };
+  }
+  return best?.n ?? null;
+}
+
+/** The others and the payer from a model's `split` / `paid_by`, for wording the app's own reader doesn't know. */
+function splitFromModel(i: Record<string, unknown>): { names: string[]; by: string | null } | null {
+  const raw = typeof i.split === 'number' ? String(i.split) : clean(i.split, 200);
+  if (!raw) return null;
+  const by = clean(i.paid_by, 40);
+  const payer = by && !/^(me|i|myself)$/i.test(by) ? by : null;
+  if (/^\d{1,2}$/.test(raw)) {
+    const others = Math.min(Number(raw) - 1, 19);
+    if (others < 1) return null;
+    const names = Array.from({ length: others }, (_, k) => (others === 1 ? 'Friend' : `Friend ${k + 1}`));
+    if (payer) names[0] = payer;
+    return { names, by: payer };
+  }
+  const names = raw.split(/\s*(?:,|&|\band\b|\bdan\b)\s*/i).map((n) => n.trim().slice(0, 40)).filter((n) => n && !/^(me|i|myself)$/i.test(n)).slice(0, 19);
+  if (payer && !names.some((n) => n.toLowerCase() === payer.toLowerCase())) names.unshift(payer);
+  return names.length ? { names, by: payer } : null;
+}
+
+/**
+ * One spend per shared bill, with the whole bill as its amount, and one "paid back" per message. A model that logged each
+ * person's part, or only their own share, is put right before anything else counts the amounts.
+ */
+export function tidySplitCalls<C extends { name: string; input: unknown }>(calls: C[], said: string | undefined, debts: Debt[] = []): C[] {
+  const amounts = amountsIn(said);
+  const back = paidBack(said, debts, amounts);
+  const split = back ? null : splitSaid(said);
+  const total = split ? splitTotal(said!, split) : null;
+  if (!back && total === null) return calls;
+  const amountOf = (c: C) => spendAmount((c.input as { amount?: unknown } | null)?.amount);
+  const spends = calls.filter((c) => c.name === 'log_spend');
+  const main = back ? spends[0] : spends.find((c) => amountOf(c) === total) ?? (amountsIn(split!.rest).length === 1 ? spends[0] : undefined);
+  if (!main) return calls;
+  return calls.flatMap((c) => {
+    if (c === main) return [{ ...c, input: { ...(c.input as object), amount: back ? back.total : total, ...(back ? { income: !back.debts[0].mine } : {}) } }];
+    // Another spend stands only when the message names its amount too.
+    if (c.name === 'log_spend' && (back || !amounts.includes(amountOf(c) ?? NaN) || amountOf(c) === total)) return [];
+    return [c];
+  });
+}
+
+/** A split or a pay-back the model answered with words only: done as they said it. */
+export function leftoverSplitCalls(said: string | undefined, done: { name: string; input: unknown }[], debts: Debt[] = []): RawCall[] {
+  const logged = done.filter((c) => c.name === 'log_spend').map((c) => spendAmount((c.input as { amount?: unknown } | null)?.amount));
+  const back = paidBack(said, debts, amountsIn(said));
+  if (back) return logged.length ? [] : [{ id: '', name: 'log_spend', input: { asked: true, amount: back.total, income: !back.debts[0].mine } }];
+  const split = splitSaid(said);
+  const total = split ? splitTotal(said!, split) : null;
+  if (total === null || logged.includes(total)) return [];
+  const note = splitNote(split!.rest.replace(new RegExp(AMOUNT_RE.source, 'gi'), ' '));
+  return [{ id: '', name: 'log_spend', input: { asked: true, amount: total, note } }];
+}
+
 /** The money written in their message that no log_spend call covers yet (same amount; each logged one covers one). */
 export function missingSpends(said: string | undefined, done: { name: string; input: unknown }[]): { amount: number; note: string; income?: true }[] {
   const logged = new Map<number, number>();
@@ -604,6 +680,8 @@ export async function gatherCalls<C extends RawCall>(
   askAgain: (messages: ApiMessage[]) => Promise<{ text: string; calls: C[] }>,
   /** Whether a call will really become a card (parseAction): a spend call that won't doesn't cover its amount. */
   valid: (c: RawCall) => boolean = () => true,
+  /** Splits not paid back yet (v1.48.0) */
+  debts: Debt[] = [],
 ): Promise<{ calls: RawCall[]; text: string }> {
   const seen = new Set<string>();
   // A fact to remember that names an amount isn't money to log (v1.45.0): spends come from the rest of the message.
@@ -611,7 +689,7 @@ export async function gatherCalls<C extends RawCall>(
   const isFact = !!factSaid(said);
   if (isFact) said = withoutFact(said);
   const real = <T extends RawCall>(cs: T[]) => (isFact ? cs.filter((c) => c.name !== 'log_spend' || amountsIn(said).includes(spendAmount((c.input as { amount?: unknown } | null)?.amount) ?? NaN)) : cs);
-  let calls: RawCall[] = freshCalls(real(first.calls), seen);
+  let calls: RawCall[] = freshCalls(tidySplitCalls<RawCall>(real(first.calls), said, debts), seen);
   let round: RawCall[] = calls;
   let words = stripAppNotes(first.text);
   let replied = first.text;
@@ -621,14 +699,19 @@ export async function gatherCalls<C extends RawCall>(
     try { more = await askAgain(asked); } catch { break; }
     replied += `\n${more.text}`;
     const offered = more.calls.filter((c) => c.name !== 'look_up');
-    round = freshCalls(spendsInMessage(offered, calls, said), seen);
+    // A bill already split (or paid back) isn't logged again by a later round.
+    const whole2 = splitSaid(said) || paidBack(said, debts, amountsIn(said));
+    const fresh = whole2 && calls.some((c) => c.name === 'log_spend') && amountsIn(said).length < 2 ? offered.filter((c) => c.name !== 'log_spend') : offered;
+    round = freshCalls(spendsInMessage(fresh, calls, said), seen);
     // Its words count when it did something new, or simply answered; not when everything it tried was a repeat.
     const said2 = stripAppNotes(more.text);
     if (said2 && (round.length || !offered.length)) words = said2;
     if (!round.length) break;
     calls = [...calls, ...round];
   }
-  calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
+  calls = [...calls, ...freshCalls(leftoverSplitCalls(said, calls.filter(valid), debts), seen)];
+  // With one amount and it's a shared bill or a pay-back, there's nothing else to log from it.
+  if (!((splitSaid(said) || paidBack(said, debts, amountsIn(said))) && amountsIn(splitSaid(said)?.rest ?? said).length < 2)) calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
   calls = [...calls, ...freshCalls(leftoverFactCalls(whole, calls.filter(valid)), seen)];
   return { calls, text: words };
 }
@@ -930,12 +1013,21 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       return due ? { kind: 'move_task', taskId, due } : null;
     }
     case 'log_spend': {
+      // "Sam paid me back" closes the split: it isn't new money, their spend was only ever their own share.
+      const back = paidBack(data.said, data.debts ?? [], amountsIn(data.said));
+      if (back) return { kind: 'split_paid', debts: back.debts, total: back.total, on: data.today ?? '' };
       const amount = typeof i.amount === 'number' ? (isFinite(i.amount) && i.amount > 0 ? Math.round(i.amount * 100) / 100 : null) : parseAmount(clean(i.amount, 40) ?? '');
       if (amount === null) return null;
       const cats = data.categories?.length ? data.categories : moneyOrDefault(null).categories;
       const note = clean(i.note, 120) ?? '';
       const cat = clean(i.category, 60);
-      const income = cameIn(amount, i.income, data.said);
+      // A shared bill (v1.48.0): their words decide who's in it; the model's fields only when the words don't say.
+      const words = splitSaid(data.said);
+      const total = words ? splitTotal(data.said!, words) : null;
+      // A model's own `split` needs some sign of sharing in their words: "lunch with Sam" alone isn't a shared bill.
+      const hinted = data.said === undefined || /\b(split|share[ds]?|each|halves|half|patungan|bagi|dutch|chip(ped)? in|owes?)\b/i.test(data.said);
+      const shared = words ? (total !== null && (total === amount || amountsIn(words.rest).length === 1) ? words : null) : hinted ? splitFromModel(i) : null;
+      const income = !shared && cameIn(amount, i.income, data.said);
       const categoryId = spendCategory(cat ? matchCategory(cat, cats)?.id ?? null : null, note, cats);
       // A small model may fill in a past date nobody said (v1.35.9: "Yesterday" on a spend logged at 23:55). In a chat, a
       // date counts only when their message names a day; otherwise the spend is today's.
@@ -945,7 +1037,9 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       // "Money in" is what the card and the history already call it, so it isn't repeated as the note.
       if (income) return { kind: 'log_income', amount, note: note === 'Money in' ? '' : note, date };
       const drift = data.drift ? driftForSpend(note, data.drift) : null;
-      return { kind: 'log_spend', amount, note, categoryId, date, ...(drift ? { driftId: drift.id } : {}) };
+      const bill = words && shared ? total! : amount;
+      const part = shared ? makeSplit(bill, shared.names, equalParts(bill, shared.names.length + 1, data.currency), shared.by) : null;
+      return { kind: 'log_spend', amount: part?.amount ?? amount, note, categoryId, date, ...(drift ? { driftId: drift.id } : {}), ...(part ? { split: part.split } : {}) };
     }
     case 'start_focus': {
       const m = typeof i.minutes === 'number' ? i.minutes : Number(clean(i.minutes, 6));

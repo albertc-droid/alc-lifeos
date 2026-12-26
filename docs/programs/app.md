@@ -106,6 +106,14 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - **`src/lib/keyboard.ts`**: `useKeyboardOpen()` (native: Keyboard will/did show/hide; web: a focused input/textarea). NavBar hides on phones while it's true.
 - **`src/lib/pwa.ts`**: `registerServiceWorker()` (called in `_layout.tsx`; web production builds only, never `__DEV__`/native), `setThemeColor(color)` (the root layout keeps `<meta name=theme-color>` on `t.ground`, so light/dark/evening tint the status bar).
 
+## Split bill (v1.48.0)
+- **Data:** no new collection, no database change. `Spend.split` = `{ total, shares: [{ name, amount, paidOn }], by?, settledOn? }`; **the spend's `amount` is my share only**, so budgets and totals stay true. `by` = someone else paid, so I owe them `amount`. Removing the split puts `amount` back to `total`.
+- **`src/lib/split.ts`** (pure): `equalParts`, `itemParts` (whatever the total is over or under the items is shared in proportion), who owes whom (`openDebts`, `byPerson`, `settled`), `shareText`, and the word reader `splitSaid` / `paidBack`.
+- **Screens:** `/split` (sheet; `?id=` opens a spend's split or splits it) with `components/money/Split.tsx`; Money → Actions → **Split bills** (`/money?tab=split`). Ways in: that page, the Log a spend sheet, a read receipt (**Split it**), a History row (**Split** / **See split**), search, and a line on Today's Money card while something is open. The spend box understands "300k dinner split with Sam".
+- **Buddy, every AI route:** `log_spend` has `split` and `paid_by` (no new tool), but the app reads the words itself (`splitSaid`), so a model that does the maths itself, logs one call per person or only replies in words ends up with the same one split (`tidySplitCalls`, `leftoverSplitCalls` in `buddy.ts`). "Sam paid me back" / "I paid Sam back" closes the debt (`split_paid`) instead of logging money; the amount, if said, must match what's open. Open debts are in Buddy's money summary.
+- **Receipt items:** the app and the repo's `receipt` function handle a list of items, **but the live function has not been updated**, so a snapped receipt fills in no items yet. To switch on: deploy `functions/receipt` (command under Snap a receipt) and test with a receipt that has items.
+- **Limits:** no part payments; typing "+100k from Sam" in the spend box still logs money in (tell Buddy, or tap **Paid**); items aren't kept after saving.
+
 ## Snap a receipt (v1.46.0)
 Inside the Log a spend sheet (`src/app/spend.tsx`, `src/components/money/Receipt.tsx`): start → reading → check. `?receipt=1` opens the camera by itself on phones.
 - **`src/lib/receiptRead.ts`**: `pickReceipt` (expo-image-picker, redrawn as a JPEG of at most 1800 px, so the camera's hidden data, location included, is gone), `readReceipt` (calls the function), `keepReceipt` (Files → Receipts).

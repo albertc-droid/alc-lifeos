@@ -13,6 +13,7 @@ import { addDays } from './dates';
 import { addToLog } from './drift';
 import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
 import { newDate, renewed } from './renewals';
+import { openDebts, settled } from './split';
 import { tap } from './haptics';
 import { morningTime, selectAreas, selectGoals, selectHabits, selectTasks, today, uid, useStore } from './store';
 import { minuteOf } from './time';
@@ -148,11 +149,11 @@ async function runBuddy(day: string): Promise<void> {
     // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
     // later round fails, what was already done still stands.
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
+    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, currency: getMoney().currency, debts: openDebts(Object.values(s.spends ?? {})), drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
     const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, sealed ? local.messages : messages, (asked) =>
       // A sealed conversation is finished by the local model or by nobody.
       askAI({ ...(sealed ? { system: local.system, onlyLocal: true } : { system }), messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
-      (c) => !!parseAction(c.name, c.input, data));
+      (c) => !!parseAction(c.name, c.input, data), data.debts);
     reply.calls = got.calls;
     reply.text = got.text;
     const actions: ActionItem[] = [];
@@ -310,7 +311,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     }
     case 'log_spend': {
       const id = uid();
-      s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, createdAt: now, updatedAt: now });
+      s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, ...(a.split ? { split: a.split } : {}), createdAt: now, updatedAt: now });
       // A spend that is a drift item resets it too (v1.39.0); one Undo takes back both.
       const d = a.driftId ? s.drift?.[a.driftId] : undefined;
       if (d && !d.deleted && !(d.log ?? []).includes(a.date)) {
@@ -318,6 +319,17 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
         return { remove: [{ coll: 'spends', id }], patch: [{ coll: 'drift', id: d.id, changes: { log: d.log ?? [] } }] };
       }
       return { remove: [{ coll: 'spends', id }] };
+    }
+    case 'split_paid': {
+      // Close each debt; Undo puts the splits back as they were.
+      const before = new Map<string, unknown>();
+      for (const debt of a.debts) {
+        const sp = useStore.getState().spends?.[debt.spendId];
+        if (!sp?.split || sp.deleted) continue;
+        if (!before.has(sp.id)) before.set(sp.id, sp.split);
+        s.patch('spends', sp.id, { split: settled(sp.split, debt, a.on || today()) });
+      }
+      return before.size ? { patch: [...before].map(([id, split]) => ({ coll: 'spends' as const, id, changes: { split } })) } : undefined;
     }
     case 'log_income': {
       const id = uid();

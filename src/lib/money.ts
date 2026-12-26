@@ -2,6 +2,7 @@
 // a wait list (30-day rule) and no-spend days. Everything is typed in by the user. Pure, so Node can test it.
 import { addDays, daysBetween, fmtDay, pad } from './dates.ts';
 import { parseBirthday } from './people.ts';
+import { byPerson, openDebts } from './split.ts';
 import type { AccountKind, Bill, BillEvery, Journal, MoneyAccount, MoneyCategory, MoneySettings, Pot, Spend, Income, Want, Worth } from './types.ts';
 
 export const MONEY_ID = 'main';
@@ -436,6 +437,8 @@ export function moneySummary(d: MoneyData, today: string): string[] {
   const cats = b.lines.filter((l) => l.spent > 0 || l.budget !== null)
     .map((l) => `${l.cat.name} ${f(l.spent)}${l.budget !== null ? `/${f(l.budget)}${l.left! < 0 ? ' OVER' : ''}` : ''}`);
   if (cats.length) L.push(`- By category: ${cats.join(', ')}.`);
+  const debts = byPerson(openDebts(spends));
+  if (debts.length) L.push(`- Split bills still open: ${debts.slice(0, 8).map((g) => `${g.mine ? `they owe ${g.name}` : `${g.name} owes them`} ${f(g.total)}`).join(', ')}.`);
   const last = budgetStatus(m, spends, today, addMonths(b.month, -1));
   const came = incomes.filter((x) => monthOf(x.date) === b.month).sort((a, b) => b.date.localeCompare(a.date));
   if (came.length) L.push(`- Money in this month: ${f(round2(came.reduce((a, x) => a + x.amount, 0)))} (${came.slice(0, 8).map((x) => `${x.note || 'Money in'} ${f(x.amount)}`).join(', ')}).`);

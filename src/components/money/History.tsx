@@ -1,11 +1,13 @@
 // Histories: the list with its search pill, or the month calendar; the pill at the bottom sums it up.
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useMoney, useMoneyFmt } from '@/components/Money';
 import { tick } from '@/lib/haptics';
 import { addMonths, byDay, calendarRows, dayTotals, fmtMonth, monthOf, searchSpends } from '@/lib/money';
+import { splitLine } from '@/lib/split';
 import { smooth } from '@/lib/moneyActions';
 import { selectIncomes, selectSpends, useStore } from '@/lib/store';
 import type { Income, Spend } from '@/lib/types';
@@ -69,15 +71,25 @@ function SpendLine({ s }: { s: Entry }) {
           {!s.income && s.billId ? <M s={11} c={k.grey}>Bill</M> : null}
           <M s={15} w={700} lines={1}>{name}</M>
           {s.note ? <M s={13} c={k.sub} lines={1}>{s.note}</M> : null}
+          {!s.income && s.split ? <M s={12} c={k.brown} lines={1}>{splitLine(s.amount, s.split, f)}</M> : null}
         </View>
         <M s={15} w={700} c={s.income ? k.green : undefined}>{amount}</M>
       </Pressable>
       {open ? (
-        <Pressable onPress={() => { smooth(); useStore.getState().remove(s.income ? 'incomes' : 'spends', s.id); }} accessibilityRole="button" accessibilityLabel={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()}
-          style={{ alignSelf: 'flex-end', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: k.soft, marginBottom: 6 }}>
-          <Ionicons name="trash-outline" size={15} color={k.rust} />
-          <M s={13} w={600} c={k.rust}>Delete</M>
-        </Pressable>
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginBottom: 6 }}>
+          {!s.income ? (
+            <Pressable onPress={() => { tick(); router.push({ pathname: '/split', params: { id: s.id } }); }} accessibilityRole="button" accessibilityLabel={`${s.split ? 'Open the split of' : 'Split'} ${f(s.amount)} ${s.note ?? ''}`.trim()}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: k.soft }}>
+              <Ionicons name="people-outline" size={15} color={k.ink} />
+              <M s={13} w={600}>{s.split ? 'See split' : 'Split'}</M>
+            </Pressable>
+          ) : null}
+          <Pressable onPress={() => { smooth(); useStore.getState().remove(s.income ? 'incomes' : 'spends', s.id); }} accessibilityRole="button" accessibilityLabel={`Remove ${f(s.amount)} ${s.note ?? ''}`.trim()}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: 18, backgroundColor: k.soft }}>
+            <Ionicons name="trash-outline" size={15} color={k.rust} />
+            <M s={13} w={600} c={k.rust}>Delete</M>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );

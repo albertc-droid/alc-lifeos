@@ -1,6 +1,7 @@
 // Snap a receipt (v1.46.0), inside the Log a spend sheet: a photo, a moment of reading, then the spend filled in to check.
 // Nothing is logged until they tap Log it, and a photo that can't be read still leaves a form to fill in by hand.
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, LayoutAnimation, Platform, Switch, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
@@ -12,6 +13,7 @@ import { tick } from '@/lib/haptics';
 import { fmtMoney, parseAmount } from '@/lib/money';
 import { addSpend } from '@/lib/moneyActions';
 import { alreadyLogged, draftFrom, type Draft } from '@/lib/receipt';
+import { setSplitDraft } from '@/lib/splitDraft';
 import { canSnap, keepReceipt, pickReceipt, readReceipt, type Photo } from '@/lib/receiptRead';
 import { selectSpends, today, useStore } from '@/lib/store';
 import { radius, useTheme } from '@/theme';
@@ -127,6 +129,13 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
     onLogged(`Logged ${fmtMoney(n, m.currency)}${note.trim() ? ` · ${note.trim()}` : ''}${when !== d ? ` · ${pastDayLabel(when, d)}` : ''}${r.driftName ? ` · ${r.driftName} reset in Drift` : ''}`, r.undo);
   };
 
+  const split = () => {
+    if (!ready) return;
+    setSplitDraft({ total: n, note: note.trim(), categoryId: cat, date: when, items: draft.items ?? [] });
+    if (keep) void keepReceipt(photo, note.trim(), when).catch(() => false);
+    router.replace('/split');
+  };
+
   return (
     <View style={{ gap: 14 }}>
       <Row style={{ gap: 14, alignItems: 'flex-start' }}>
@@ -167,7 +176,10 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
           <Btn small kind="quiet" label="Cancel" onPress={onCancel} />
           <Btn small kind="quiet" icon="refresh" label="Another photo" onPress={onAgain} />
         </Row>
-        <Btn label="Log it" icon="checkmark" onPress={log} disabled={!ready} />
+        <Row>
+          <Btn small kind="ghost" label="Split it" icon="people-outline" onPress={split} disabled={!ready} />
+          <Btn label="Log it" icon="checkmark" onPress={log} disabled={!ready} />
+        </Row>
       </Row>
     </View>
   );

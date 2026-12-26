@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.48.0 (2026-12-26)
+- **Split a bill.** Equally, by what each person had (tax and service are shared fairly), or by amounts you type. Start it from Money → Actions → **Split bills**, the spend box, a snapped receipt (**Split it**), a past spend in History, or search.
+- **Or just tell Buddy:** "split 300k dinner with Sam and Leo", "Sam paid 200k, split with me", and later "Sam paid me back".
+- **Money counts only your share**, keeps a list of who owes you (and whom you owe), and writes a reminder you can send.
+
 ## 1.47.2 (2026-12-26)
 - **Fixed: the iPhone app closing when you added a file with Google Drive connected.** Files now go up the same way they do to Buddy's own storage.
 - If a file ever makes the app close twice, Buddy puts it on hold instead of trying again at every start.

@@ -152,8 +152,20 @@ function useLook(a: BuddyAction): Look {
       // A spend that is a drift item resets it too (v1.39.0): say so on the card, so nobody tells Buddy twice.
       const item = a.driftId ? drift?.[a.driftId] : undefined;
       const resets = item && !item.deleted ? item.name : null;
-      return { icon: 'wallet-outline', label: 'Log a spend', doneLabel: resets ? `Logged in Money, and ${resets} reset in Drift` : 'Logged in Money', yes: 'Log it', title: `${fmtMoney(a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
-        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[] };
+      const sp = a.split;
+      return { icon: sp ? 'people-outline' : 'wallet-outline', label: sp ? 'Split bill' : 'Log a spend',
+        doneLabel: `${sp ? 'Share logged' : 'Logged in Money'}${resets ? `, and ${resets} reset in Drift` : ''}`, yes: 'Log it',
+        title: `${fmtMoney(sp ? sp.total : a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
+        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[],
+        list: !sp ? undefined : sp.by ? [`${sp.by} paid. You owe ${fmtMoney(a.amount, m.currency)}`]
+          : [...sp.shares.map((x) => `${x.name} owes ${fmtMoney(x.amount, m.currency)}`), `Your share ${fmtMoney(a.amount, m.currency)}`] };
+    }
+    case 'split_paid': {
+      const m = moneyOrDefault(money);
+      const mine = a.debts[0]?.mine;
+      return { icon: 'checkmark-done-outline', label: mine ? 'Paid back' : 'Paid you back', doneLabel: 'Split marked as paid', yes: 'Mark paid',
+        title: `${fmtMoney(a.total, m.currency)} ${mine ? 'to' : 'from'} ${[...new Set(a.debts.map((x) => x.name))].join(' and ')}`, editable: false,
+        details: [], list: a.debts.map((x) => `${x.note || 'Bill'} · ${fmtDay(x.date)} · ${fmtMoney(x.amount, m.currency)}`) };
     }
     case 'log_income': {
       const m = moneyOrDefault(money);
@@ -225,7 +237,7 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
       ) : null}
       {look.list?.length ? (
         <View style={{ gap: 2 }}>
-          {look.list.map((x, i) => <T key={i} v="small" c="ink2">{item.action.kind === 'set_big_three' ? `${i + 1}. ${x}` : item.action.kind === 'plan_blocks' ? x : `☐ ${x}`}</T>)}
+          {look.list.map((x, i) => <T key={i} v="small" c="ink2">{item.action.kind === 'set_big_three' ? `${i + 1}. ${x}` : item.action.kind === 'add_goal' ? `☐ ${x}` : x}</T>)}
         </View>
       ) : null}
       {look.details.length ? (
@@ -242,6 +254,9 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
           <T v="small" c="mute" style={{ flex: 1 }}>{item.status === 'done' ? look.doneLabel : item.status === 'undone' ? 'Undone' : 'Skipped'}</T>
           {item.status === 'done' && item.action.kind === 'start_focus' ? (
             <Btn small kind="quiet" label="Open timer" onPress={() => router.push('/focus')} />
+          ) : null}
+          {item.status === 'done' && item.action.kind === 'log_spend' && item.action.split && item.undo?.remove?.[0] ? (
+            <Btn small kind="quiet" label="Open" a11y="Open this split to edit or share it" onPress={() => router.replace({ pathname: '/split', params: { id: item.undo!.remove![0].id } })} />
           ) : null}
           {item.status === 'done' && item.action.kind === 'remember' ? (
             <Btn small kind="quiet" label="See all" a11y="See what Buddy knows about me" onPress={() => router.replace('/memory')} />

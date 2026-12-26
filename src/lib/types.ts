@@ -322,6 +322,20 @@ export interface Spend extends Base {
   /** Set when it came from paying a bill or buying a wait-list item */
   billId?: ID | null;
   wantId?: ID | null;
+  /** A split bill (v1.48.0): `amount` is then my share only */
+  split?: SpendSplit | null;
+}
+
+/** One person's part of a split bill. */
+export interface SplitShare { name: string; amount: number; /** YYYY-MM-DD when they paid me back */ paidOn?: string | null }
+export interface SpendSplit {
+  /** The whole bill */
+  total: number;
+  /** Everyone but me */
+  shares: SplitShare[];
+  /** Who paid it, when that wasn't me: I owe them `amount` until `settledOn` */
+  by?: string | null;
+  settledOn?: string | null;
 }
 
 export type BillEvery = 'week' | 'month' | 'quarter' | 'year';

@@ -3,6 +3,8 @@ import * as Haptics from 'expo-haptics';
 import { LayoutAnimation, Platform } from 'react-native';
 import { addDays } from './dates';
 import { addToLog, driftForSpend } from './drift';
+import { spendCategory } from './buddy';
+import { equalParts, makeSplit, splitSaid } from './split';
 import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, typedIncome, payBill, settleAutoBills, worthStart } from './money';
 import { selectBills, selectWorth, uid, useStore } from './store';
 import type { Bill, MoneySettings, Pot, Spend, Want } from './types';
@@ -28,8 +30,14 @@ export function setMoney(changes: Partial<MoneySettings>) {
 export function logSpendText(text: string, today: string, categoryId?: string | null): { spend: Spend; driftName: string | null; income?: boolean } | null {
   const m = getMoney();
   const came = typedIncome(text);
-  const p = parseSpend(came ?? text, m.categories, today);
+  // "300k dinner split with Sam" (v1.48.0): only my share is logged.
+  const shared = splitSaid(text);
+  const p = parseSpend(shared ? shared.rest : came ?? text, m.categories, today);
   if (p.amount === null) return null;
+  if (shared) {
+    const part = makeSplit(p.amount, shared.names, equalParts(p.amount, shared.names.length + 1, m.currency), shared.by);
+    return addSpend({ amount: part.amount, split: part.split, categoryId: p.categoryId ?? categoryId ?? spendCategory(null, p.note, m.categories), note: p.note, date: p.date });
+  }
   if (came !== null) {
     const x = { id: uid(), amount: p.amount, note: p.note || undefined, date: p.date, createdAt: Date.now(), updatedAt: Date.now() };
     smooth();
@@ -40,7 +48,7 @@ export function logSpendText(text: string, today: string, categoryId?: string | 
 }
 
 /** Save a spend (typed, or from a receipt since v1.46.0) and reset the drift item it clearly is. `undo` takes back both. */
-export function addSpend(x: Pick<Spend, 'amount' | 'categoryId' | 'note' | 'date'>): { spend: Spend; driftName: string | null; undo: () => void } {
+export function addSpend(x: Pick<Spend, 'amount' | 'categoryId' | 'note' | 'date' | 'split'>): { spend: Spend; driftName: string | null; undo: () => void } {
   const s: Spend = { ...x, id: uid(), createdAt: Date.now(), updatedAt: Date.now() };
   smooth();
   const st = useStore.getState();
