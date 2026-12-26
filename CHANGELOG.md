@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.47.1 (2026-12-26)
+- **For setting up Google Drive:** added the short About, Privacy and Terms pages Google asks for before its sign-in can be published. Nothing changes inside the app.
+
 ## 1.47.0 (2026-12-26)
 - **Much more room for your files: Google Drive.** Once it's set up, Hub → Files has **Connect Google Drive**. New files then go to a "Buddy" folder in your Drive (15 GB free with a Google account, shared with Gmail and Photos), up to 500 MB each.
 - Files you added before, and your photos and voice notes, stay where they are.
