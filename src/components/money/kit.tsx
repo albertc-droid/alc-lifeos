@@ -2,8 +2,8 @@
 // over a five-icon bar, soft cards. Only Money uses it; the rest of Buddy keeps its own look.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle, KeyboardAvoidingView, Platform } from 'react-native';
+import { useImperativeHandle, useRef, type ReactNode, type Ref } from 'react';
+import { Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle, KeyboardAvoidingView, Platform, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tick } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
@@ -114,15 +114,21 @@ export const goBack = (fallback: Href = '/money') => (router.canGoBack() ? route
  * A Money screen: full white page that scrolls, with whatever floats at the bottom (pill, bar) and Buddy (v1.43.1):
  * beside the pill, or in the bottom right corner. The bottom steps aside while the keyboard is up.
  */
-export function Page({ children, action, footer, top, center, pad = 20, side }: {
-  children: ReactNode; action?: ReactNode; footer?: ReactNode; top?: ReactNode; center?: boolean; pad?: number; side?: ReactNode;
+/** What a screen can ask of its page. */
+export type PageHandle = { toTop: () => void };
+
+export function Page({ children, action, footer, top, center, pad = 20, side, handle }: {
+  handle?: Ref<PageHandle>; children: ReactNode; action?: ReactNode; footer?: ReactNode; top?: ReactNode; center?: boolean; pad?: number; side?: ReactNode;
 }) {
   const k = useInk();
   const insets = useSafeAreaInsets();
   const typing = useKeyboardOpen();
+  // The page keeps its own scroll ref: one handed in after the first render is never filled in on the website.
+  const scroller = useRef<ScrollViewInstance>(null);
+  useImperativeHandle(handle, () => ({ toTop: () => scroller.current?.scrollTo({ y: 0, animated: true }) }), []);
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: k.bg }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
-      <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
+      <ScrollView ref={scroller} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 12, paddingHorizontal: pad, paddingBottom: (footer ? 170 : 100) + insets.bottom }}>
         <View style={{ flexGrow: 1, width: '100%', maxWidth: 520, alignSelf: 'center', gap: 20, justifyContent: center ? 'center' : 'flex-start' }}>
           {top}
