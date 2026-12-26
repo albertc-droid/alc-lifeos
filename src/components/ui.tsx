@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
+import { router, useScrollToTop } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
-  type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
+  type ScrollViewInstance, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
@@ -97,11 +97,15 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, childre
   const locked = useScrollLock((x) => x.locked);
   const pullOn = Platform.OS === 'ios' && !back;
   const pull = usePullToSearch(pullOn);
+  // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
+  const scroller = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scroller);
   return (
     // Keyboard: iOS insets the scroll view itself; Android (edge-to-edge, window doesn't resize) shrinks it
     // with padding so the focused field scrolls into view above the keyboard.
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.ground }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
     <Animated.ScrollView
+      ref={scroller}
       style={{ backgroundColor: t.ground }}
       automaticallyAdjustKeyboardInsets
       scrollEnabled={!locked}

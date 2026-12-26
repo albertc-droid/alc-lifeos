@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Budgets } from '@/components/money/Budgets';
 import { FlowPill, History, type HistoryView } from '@/components/money/History';
 import { Actions, HomeTop, SideTab, Summary, type HomeSide } from '@/components/money/Home';
-import { BottomNav, goBack, M, Page, Pill, TopBar, type MoneyTab } from '@/components/money/kit';
+import { BottomNav, goBack, M, Page, Pill, TopBar, type MoneyTab, type PageHandle } from '@/components/money/kit';
 import { BillsTab, CurrencyPicker, MoneySettingsToggle, WaitTab, WorthTab } from '@/components/money/parts';
 import { Pockets } from '@/components/money/Pockets';
 import { SplitsTab } from '@/components/money/Split';
@@ -32,6 +32,7 @@ export default function Money() {
   useEffect(() => { if (params.tab && TABS[params.tab]) setTab(TABS[params.tab]); }, [params.tab]);
   const m = useMoney();
   const d = today();
+  const scroller = useRef<PageHandle>(null);
   useEffect(() => { runAutoBills(d); }, [d]);
 
   if (sub) {
@@ -52,7 +53,11 @@ export default function Money() {
     );
   }
 
-  const go = (t: MoneyTab) => { smooth(false); setTab(t); };
+  // The tab you're already on glides back to the top (v1.48.1).
+  const go = (t: MoneyTab) => {
+    if (t === tab) { scroller.current?.toTop(); return; }
+    smooth(false); setTab(t);
+  };
   const pill = tab === 'home' ? <Pill label="Add Transaction" onPress={() => router.push('/spend')} />
     : tab === 'pockets' ? <Pill label="Add Pocket" onPress={() => router.push('/money-pot')} />
       : tab === 'budgets' ? <Pill label="Add Budget" onPress={() => router.push('/money-budget')} />
@@ -64,6 +69,7 @@ export default function Money() {
       top={tab === 'home' ? <View style={{ position: 'absolute', top: 0, left: 0, right: 0 }}><HomeTop /></View> : null}
       side={tab === 'home' ? <SideTab side={side} onSide={(s) => { smooth(false); setSide(s); }} /> : null}
       action={pill}
+      handle={scroller}
       footer={<BottomNav tab={tab} onTab={go} />}
     >
       {tab === 'home' ? (
