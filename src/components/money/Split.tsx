@@ -1,4 +1,4 @@
-// Split a bill (v1.48.0): who's in, who paid, and how (equally, by what each had, or typed amounts). Saving logs only MY
+// Split a bill (v1.49.0): who's in, who paid, and how (equally, by what each had, or typed amounts). Saving logs only MY
 // share as the spend; the others' parts wait until they're marked paid. Also the Money page that lists who owes whom.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';

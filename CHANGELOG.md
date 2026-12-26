@@ -4,10 +4,17 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.48.0 (2026-12-26)
+## 1.49.0 (2026-12-26)
 - **Split a bill.** Equally, by what each person had (tax and service are shared fairly), or by amounts you type. Start it from Money → Actions → **Split bills**, the spend box, a snapped receipt (**Split it**), a past spend in History, or search.
 - **Or just tell Buddy:** "split 300k dinner with Sam and Leo", "Sam paid 200k, split with me", and later "Sam paid me back".
 - **Money counts only your share**, keeps a list of who owes you (and whom you owe), and writes a reminder you can send.
+
+## 1.48.0 (2026-12-26)
+- **Tasks can repeat.** Type "take out the trash every Monday 7pm", tell Buddy "remind me every day at 9pm to take my vitamins", or pick **Comes back** when you edit a task. Tick it off and the next one appears. It understands every day, weekdays, certain days, every 2 weeks, and every month on the 25th.
+- **Done and Snooze on the notification.** On iPhone, press and hold the notification; on Android, pull it down. **Done** ticks the task off and **Snooze 1 hour** buzzes you again, just this once. Both open Buddy for a moment to show it worked, with Undo.
+- **No pile-ups:** miss three Mondays and one task is waiting, not three. **Skip to** jumps over one. Deleting it stops it for good.
+- **Move just one:** "move the trash to Tuesday" moves this week's only. Say "from now on" to change it for good, or "stop repeating the trash".
+- **Fixed:** when Cloudflare answered, Buddy could ignore "mark it done". And "move it to Tuesday" now always lands on a Tuesday, whichever AI answers.
 
 ## 1.47.2 (2026-12-26)
 - **Fixed: the iPhone app closing when you added a file with Google Drive connected.** Files now go up the same way they do to Buddy's own storage.

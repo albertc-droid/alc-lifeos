@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RELEASE } from '@/lib/release';
+import { useReminderNote } from '@/lib/reminderSync';
 import { useStore } from '@/lib/store';
 import { APP_VERSION } from '@/lib/version';
 import { type, useTheme } from '@/theme';
@@ -21,6 +22,7 @@ export function UpdatedNote() {
   const last = useStore((s) => s.settings.lastSeenVersion);
   const setSettings = useStore((s) => s.setSettings);
   const [show, setShow] = useState(false);
+  const other = useReminderNote((s) => !!s.note); // what a notification's button just did takes this spot (v1.48.0)
   const y = useRef(new Animated.Value(0)).current; // 0 hidden → 1 shown
 
   useEffect(() => {
@@ -37,7 +39,7 @@ export function UpdatedNote() {
     return () => clearTimeout(id);
   }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!show) return null;
+  if (!show || other) return null;
   const note = RELEASE.version === APP_VERSION ? RELEASE.note : null;
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16, alignItems: 'center',

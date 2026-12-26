@@ -17,6 +17,7 @@ import { dueLabel } from '@/lib/dates';
 import { tap, tick } from '@/lib/haptics';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { quickAddOptions, selectAreas, today, useStore } from '@/lib/store';
+import { repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
 import type { Area } from '@/lib/types';
 import { parseFriction, parseSpark } from '@/lib/why';
@@ -49,6 +50,7 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
       const p = parseQuickAdd(text, areas, d, quickAddOptions(useStore.getState().settings));
       withArea(p.areaId);
       if (p.due) out.push({ label: withClock(dueLabel(p.due, d).text, p.time) });
+      if (p.repeat) out.push({ label: repeatText(p.repeat) });
       if (p.priority === 1) out.push({ label: 'High priority' });
       else if (p.priority === 3) out.push({ label: 'Low priority' });
       if (!p.due) out.push({ label: 'Inbox' });

@@ -2,10 +2,12 @@
 //   #tag      -> life area (matches area id or the start of any word in its name)
 //   !1 !2 !3  -> priority (1 = high)
 //   today, tomorrow/tmr, mon…sun, next week, in 3 days, 2026-12-24 -> due date
+//   every monday, daily, every 2 weeks, every month on the 25th -> comes round again (v1.48.0)
 //   at 3pm, 15:30, in 20 minutes -> a time: the phone buzzes then (v1.44.0)
 import { addDays, isValidYmd, toDate } from './dates.ts';
-import { findTime, REMIND_ME, settleTime, withoutRemindMe, withoutTime } from './timeWords.ts';
-import type { Area, Priority } from './types.ts';
+import { findRepeat, startRepeat, withoutRepeat } from './repeat.ts';
+import { findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
+import type { Area, Priority, Repeat } from './types.ts';
 
 export interface Parsed {
   title: string;
@@ -14,6 +16,8 @@ export interface Parsed {
   /** "HH:MM", with `due` always set */
   time: string | null;
   priority: Priority;
+  /** Only there when it repeats; `due` is then always set */
+  repeat?: Repeat;
 }
 
 export interface QuickAddOptions {
@@ -56,6 +60,8 @@ export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[],
     return ' ';
   });
 
+  const rep = findRepeat(text);
+  if (rep) text = ` ${withoutRepeat(text, rep)} `;
   const hit = findTime(text, opts.now);
   if (hit) text = ` ${withoutTime(text, hit)} `;
 
@@ -77,6 +83,10 @@ export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[],
 
   const words = text.replace(/\s+/g, ' ').trim();
   const title = withoutRemindMe(words);
+  if (rep) {
+    const time = hit && hit.days === null ? toClock(hit.min) : rep.time ?? (REMIND_ME.test(words) ? opts.remindAt ?? null : null);
+    return { title, areaId, priority, ...startRepeat(rep.repeat, { time, typed: due, today, now: opts.now }) };
+  }
   if (hit) {
     // A day they typed stands. The screen's own day gives way once the time has gone ("call the bank 9am" at noon on Today).
     const at = settleTime(hit, due ?? (opts.due && opts.due > today ? opts.due : null), today, opts.now);

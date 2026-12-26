@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd, type QuickAddOptions } from './quickAdd.ts';
 import { DEFAULT_HEADS_UP } from './reminders.ts';
+import { tidyRepeats } from './repeat.ts';
 import { toClock } from './timeWords.ts';
 import { tap, tick } from './haptics.ts';
 import { parseFriction, parseSpark } from './why.ts';
@@ -156,6 +157,7 @@ export const useStore = create<State>()(
           areaId: p.areaId ?? extra?.areaId ?? null,
           due: p.due ?? extra?.due ?? null,
           ...(p.time ? { time: p.time } : {}),
+          ...(p.repeat ? { repeat: p.repeat } : {}),
           priority: p.priority !== 2 ? p.priority : (extra?.priority ?? 2),
         };
         get().upsert('tasks', t);
@@ -251,6 +253,36 @@ export const useStore = create<State>()(
     },
   ),
 );
+
+/**
+ * Repeating tasks (v1.48.0): after any change to the tasks (a tick anywhere, a sync, a new day), the next one is made and missed
+ * ones move on. Written like a synced record, so its own times stand and a newer change from another device wins.
+ */
+let tidying = false;
+export function keepRepeats() {
+  const s = useStore.getState();
+  if (tidying || !s.hydrated) return;
+  tidying = true;
+  try {
+    // A tick from days ago makes a next one that itself has to move on, so it looks again until nothing is left (it settles in two).
+    for (let i = 0; i < 4; i++) {
+      const rows = tidyRepeats(useStore.getState().tasks, today());
+      if (!rows.length) break;
+      s.mergeRemote(rows.map((data) => ({ collection: 'tasks' as const, data })));
+    }
+  } finally { tidying = false; }
+}
+/** Call once, after the store has loaded. */
+let keeping = false;
+export function startRepeats() {
+  if (keeping) return;
+  keeping = true;
+  keepRepeats();
+  useStore.subscribe((s, before) => { if (s.tasks !== before.tasks) keepRepeats(); });
+  // Left open past midnight: missed ones move on without a restart.
+  let day = today();
+  setInterval(() => { if (today() !== day) { day = today(); keepRepeats(); } }, 60_000);
+}
 
 // ---------- selectors (filter out soft-deleted rows) ----------
 const live = <T extends { deleted?: boolean }>(r: Record<string, T>) => Object.values(r).filter((x) => !x.deleted);

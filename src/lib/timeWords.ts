@@ -64,7 +64,7 @@ const CLOCKS = [
 // "jam 3 sore", "pukul 15.30": only with minutes or a part of the day, so "buy jam 2 jars" stays a title
 const JAM = new RegExp(String.raw`(?:^|\s)(?:jam|pukul)\s+(\d{1,2})(?:[:.](\d{2}))?(?:\s+(pagi|siang|sore|malam))?${END}`, 'gi');
 // "at 5": only at the end, or before a day, a tag, "with" or "to call…", so "look at 3 flats" stays a title
-const BARE = /(?:^|\s)(?:at|@)\s*(\d{1,2})(?=\s*(?:$|[,;!?#]|\.(?:\s|$)|o'?clock\b|(?:sharp|today|tonight|tomorrow|tmrw?|on|next|with|in the|this|to\s+[a-z]+|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b))/gi;
+const BARE = /(?:^|\s)(?:at|@)\s*(\d{1,2})(?=\s*(?:$|[,;!?#]|\.(?:\s|$)|o'?clock\b|(?:sharp|today|tonight|tomorrow|tmrw?|on|next|with|in the|this|every|each|setiap|tiap|to\s+[a-z]+|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b))/gi;
 /** "9-11am", "3pm to 4pm": a stretch of time, which belongs in a time block, not a reminder. */
 const RANGE = /\d{1,2}(?:[:.]\d{2})?\s?(?:[ap]\.?m\.?)?\s?(?:-|–|to|until|till)\s?\d{1,2}(?::\d{2}\s?(?:[ap]m)?|\s?[ap]m)\b/i;
 

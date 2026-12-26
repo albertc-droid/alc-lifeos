@@ -1,4 +1,4 @@
-// Split a bill (v1.48.0). A split hangs on the spend: the spend's amount is MY share (so budgets stay true), and the others'
+// Split a bill (v1.49.0). A split hangs on the spend: the spend's amount is MY share (so budgets stay true), and the others'
 // parts sit beside it until they're paid back. Pure, so Node can test it.
 import type { Spend, SpendSplit, SplitShare } from './types.ts';
 

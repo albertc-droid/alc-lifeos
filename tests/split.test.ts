@@ -1,4 +1,4 @@
-// Split a bill (v1.48.0): the sums, the words ("split 300k dinner with Sam and Leo") on every AI route, and paying back.
+// Split a bill (v1.49.0): the sums, the words ("split 300k dinner with Sam and Leo") on every AI route, and paying back.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gatherCalls, parseAction, type ActionData, type RawCall } from '../src/lib/buddy.ts';

@@ -6,7 +6,7 @@ import { takeSplitDraft } from '@/lib/splitDraft';
 import { useStore } from '@/lib/store';
 
 /**
- * Split a bill (v1.48.0). `id` opens that spend: its split if it has one, else the editor to split it. Without one it starts
+ * Split a bill (v1.49.0). `id` opens that spend: its split if it has one, else the editor to split it. Without one it starts
  * blank, or from the receipt just read.
  */
 export default function SplitSheet() {

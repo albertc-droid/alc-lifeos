@@ -6,7 +6,7 @@ import { matchCategory, parseAmount } from './money.ts';
 import type { MoneyCategory, Spend } from './types.ts';
 
 /** What the server read. Every field but `receipt` can be empty: an unreadable total stays empty rather than guessed. */
-export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string; /** v1.48.0: each line, for splitting by who had what */ items?: { name: string; price: string }[] }
+export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string; /** v1.49.0: each line, for splitting by who had what */ items?: { name: string; price: string }[] }
 
 /** Money without small change in daily use: ",00" and ".00" at the end are decoration, every other mark groups thousands. */
 const WHOLE = new Set(['IDR', 'JPY', 'KRW', 'VND']);
@@ -33,7 +33,7 @@ export interface Draft {
   dated: boolean;
   /** The receipt's own currency, when it isn't theirs: the amount isn't converted */
   foreign: string | null;
-  /** The receipt's lines with readable prices (v1.48.0), when the server sent any */
+  /** The receipt's lines with readable prices (v1.49.0), when the server sent any */
   items?: { name: string; price: number }[];
 }
 

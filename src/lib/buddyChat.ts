@@ -292,7 +292,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     case 'add_task': {
       const id = uid();
       s.upsert('tasks', {
-        id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due, ...(a.time ? { time: a.time } : {}),
+        id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due, ...(a.time ? { time: a.time } : {}), ...(a.repeat ? { repeat: a.repeat } : {}),
         priority: a.priority, done: false, createdAt: now, updatedAt: now,
       });
       return { remove: [{ coll: 'tasks', id }] };
@@ -306,8 +306,16 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       if (!t) return undefined;
       // No day, no reminder (v1.44.0); a new day alone keeps the time.
       const time = a.due === null ? null : a.time === undefined ? t.time ?? null : a.time;
-      s.patch('tasks', a.taskId, { due: a.due, time });
-      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { due: t.due ?? null, time: t.time ?? null } }] };
+      const usual = t.repeat && a.once && a.due && t.due ? t.usual ?? { due: t.due, time: t.time ?? null } : null;
+      // With no day it can't come round: taking the date off stops it too.
+      s.patch('tasks', a.taskId, { due: a.due, time, usual, ...(a.due === null ? { repeat: null } : {}) });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { due: t.due ?? null, time: t.time ?? null, usual: t.usual ?? null, repeat: t.repeat ?? null } }] };
+    }
+    case 'repeat_task': {
+      const t = s.tasks[a.taskId];
+      if (!t) return undefined;
+      s.patch('tasks', a.taskId, a.repeat ? { repeat: a.repeat, due: a.due, usual: null, ...(a.time !== undefined ? { time: a.time } : {}) } : { repeat: null, usual: null });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { repeat: t.repeat ?? null, due: t.due ?? null, time: t.time ?? null, usual: t.usual ?? null } }] };
     }
     case 'log_spend': {
       const id = uid();

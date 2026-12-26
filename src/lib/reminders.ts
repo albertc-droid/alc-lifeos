@@ -5,6 +5,7 @@
 //   Days with nothing get nothing, and several things on one day share one notification.
 import { addDays, daysBetween, isValidYmd, toDate } from './dates.ts';
 import { nextBirthday } from './people.ts';
+import { baseOf, comingDays } from './repeat.ts';
 import { flatten, warnOf, whenText } from './renewals.ts';
 import { clockMinutes } from './timeWords.ts';
 import type { Asset, Bill, Decision, Person, Task } from './types.ts';
@@ -14,6 +15,8 @@ export const MAX_TASKS = 40;
 export const MAX_HEADS_UPS = 20;
 /** How far ahead heads-ups are set: Buddy only has to be opened once in this long for them to keep coming. */
 export const HEADS_UP_DAYS = 60;
+/** How far ahead a repeating task is set (the soonest 40 of all tasks win). */
+export const REPEAT_DAYS = 400;
 export const DEFAULT_HEADS_UP = 9;
 
 export interface PlannedReminder {
@@ -26,6 +29,8 @@ export interface PlannedReminder {
   body: string;
   /** Where a tap goes */
   url: string;
+  /** The task it's about: its notification gets Done and Snooze (v1.48.0) */
+  task?: string;
 }
 export interface ReminderData {
   tasks: Task[]; bills: Bill[]; assets: Asset[]; people: Person[]; decisions: Decision[];
@@ -88,12 +93,29 @@ const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trim
 /** Everything this phone should have waiting from now on, soonest first. */
 export function planReminders(d: ReminderData, o: ReminderOptions): PlannedReminder[] {
   const soon = o.now + 2000;
-  const tasks: PlannedReminder[] = !o.tasks ? [] : d.tasks.flatMap((t) => {
-    const at = taskMoment(t);
-    if (at === null || at < soon) return [];
+  const again: PlannedReminder[] = [];
+  const firsts: PlannedReminder[] = !o.tasks ? [] : d.tasks.flatMap((t) => {
+    const first = taskMoment(t);
+    if (t.done || t.deleted) return [];
     const area = t.areaId ? d.areas?.[t.areaId]?.name : undefined;
-    return [{ id: `task:${t.id}`, kind: 'task' as const, at, title: clip(t.title, 120), body: [t.time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}` }];
+    const one = (id: string, at: number, time: string | null | undefined): PlannedReminder => ({
+      id, kind: 'task', at, title: clip(t.title, 120), body: [time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}`, task: t.id,
+    });
+    const out = first !== null && first >= soon ? [one(`task:${t.id}`, first, t.time)] : [];
+    // One that repeats buzzes every time it comes round, ticked off or not, for as long as there's room.
+    const usual = t.repeat ? baseOf(t).time : null;
+    const min = clockMinutes(usual);
+    if (min !== null) {
+      for (const day of comingDays(t, MAX_TASKS, addDays(o.today, REPEAT_DAYS))) {
+        const at = momentOf(day, min);
+        if (at >= soon && at !== first) again.push(one(`task:${t.id}@${day}`, at, usual));
+      }
+    }
+    return out;
   }).sort((a, b) => a.at - b.at).slice(0, MAX_TASKS);
+  // What each open task needs comes first; later rounds of repeating ones fill the room that's left, so a daily one can't crowd
+  // out a dentist's appointment next month.
+  const tasks = [...firsts, ...again.sort((a, b) => a.at - b.at).slice(0, MAX_TASKS - firsts.length)];
 
   const heads: PlannedReminder[] = !o.headsUp ? [] : [...headsUpLines(d, o.today)].flatMap(([day, lines]) => {
     const at = momentOf(day, o.headsUpHour * 60);
@@ -114,7 +136,7 @@ export function planReminders(d: ReminderData, o: ReminderOptions): PlannedRemin
 export const PREFIX = 'rem|';
 /** The phone's name for a reminder. It holds everything shown, so any change gives a new name (and the old one is taken off). */
 export function phoneId(r: PlannedReminder): string {
-  let h = 5381;
+  let h = r.task ? 5382 : 5381; // task ones carry buttons since v1.48.0: a new name, so waiting ones without them are replaced
   for (const ch of `${r.title}\n${r.body}\n${r.url}`) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0;
   return `${PREFIX}${r.id}|${r.at}|${h.toString(36)}`;
 }
