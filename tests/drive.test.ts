@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DriveError, driveClient, driveCodeOf, driveSpaceText, downloadUrl, MAX_DRIVE_BYTES, viewUrl } from '../src/lib/drive.ts';
-import { checkSizes } from '../src/lib/files.ts';
+import { checkSizes, countCrash, MAX_CRASHES, MAX_FILE_BYTES, uploadCap } from '../src/lib/files.ts';
 import { backUrl, consentUrl, readState, signState, SCOPE, STATE_MS } from '../supabase/functions/drive/parse.ts';
 
 type Seen = { url: string; method: string; headers: Record<string, string>; body: string };
@@ -68,6 +68,17 @@ test('space, links and the bigger size limit', async () => {
   assert.deepEqual(checkSizes(big, MAX_DRIVE_BYTES).tooBig.map((x) => x.name), ['huge']);
 });
 
+test('phones keep 50 MB even with Drive, and a file that keeps killing the app is put on hold', () => {
+  assert.equal(uploadCap(true, false, MAX_DRIVE_BYTES), MAX_FILE_BYTES);
+  assert.equal(uploadCap(true, true, MAX_DRIVE_BYTES), MAX_DRIVE_BYTES);
+  assert.equal(uploadCap(false, true, MAX_DRIVE_BYTES), MAX_FILE_BYTES);
+  let crashes: Record<string, number> = {};
+  assert.deepEqual(countCrash(null, crashes), {});
+  for (let i = 0; i < MAX_CRASHES; i++) crashes = countCrash('a', crashes);
+  assert.ok(crashes.a >= MAX_CRASHES);
+  assert.equal(countCrash(undefined, undefined).a, undefined);
+});
+
 // ---------- the server ----------
 
 test('the sign-in ticket can’t be forged, altered or reused late', async () => {
@@ -113,7 +124,7 @@ test('the drive function: status, connect, sign-in answer, key, reconnect, disco
   try {
     await import('../supabase/functions/drive/index.ts');
     const post = async (body: unknown, login = 'good') => {
-      const r = await handler(new Request('https://p.supabase.co/functions/v1/drive', { method: 'POST', headers: { authorization: `Bearer ${login}`, apikey: 'anon' }, body: JSON.stringify(body) }));
+      const r = await handler(new Request('https://p.supabase.co/functions/v1/drive', { method: 'POST', headers: { authorization: `Bearer ${login}`, apikey: 'anon' }, body: JSON.stringify({ app: 2, ...(body as object) }) }));
       return { status: r.status, body: await r.json() as Record<string, any> };
     };
     const back = async (q: string) => (await handler(new Request(`https://p.supabase.co/functions/v1/drive?${q}`)));
@@ -123,6 +134,10 @@ test('the drive function: status, connect, sign-in answer, key, reconnect, disco
     assert.equal((await post({ action: 'connect' })).body.error, 'not_set_up');
 
     env.GOOGLE_CLIENT_ID = 'cid';
+    env.GOOGLE_CLIENT_SECRET = 'shh';
+    // An app from before the upload fix is told Drive is off, connected or not.
+    assert.deepEqual((await post({ action: 'status', app: 1 })).body, { configured: false, connected: false, email: null });
+    assert.equal((await post({ action: 'token', app: undefined })).body.error, 'not_connected');
     env.GOOGLE_CLIENT_SECRET = 'shh';
     const state = new URL((await post({ action: 'connect', from: 'web' })).body.url).searchParams.get('state')!;
 

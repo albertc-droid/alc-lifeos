@@ -2,7 +2,7 @@
 // camera scans. A picked file is copied into the app's own folder until it's uploaded (so adding works offline), then
 // that copy is deleted. Opening downloads it to the cache and shows it with Quick Look (iPhone) or the app that opens
 // that type (Android). All from expo-file-system and expo-image-picker, which are already in the app: no reinstall.
-import { Directory, File, Paths, UploadType } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
@@ -66,13 +66,6 @@ export async function bodyOf(_p: Picked | null, local: string | null): Promise<B
   if (!local) return null;
   const bytes = await new File(local).bytes();
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
-
-/** Send a file's bytes to an upload address (Google Drive's), straight from disk. Returns the answer. */
-export async function sendTo(url: string, _p: Picked | null, local: string | null, mime: string): Promise<{ status: number; body: string }> {
-  if (!local) throw new Error('nothing to send');
-  const res = await new File(local).upload(url, { httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, headers: { 'content-type': mime } });
-  return { status: res.status, body: res.body };
 }
 
 export function dropLocal(uri: string): void {

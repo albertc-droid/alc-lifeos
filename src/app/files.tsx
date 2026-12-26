@@ -178,7 +178,7 @@ export default function FilesPage() {
             </Row>
           ) : use === 'signed-out' ? <Muted>Sign in to see how much storage is used.</Muted> : <Muted>Checking how much storage is used…</Muted>}
           <Muted>{driveOn
-            ? 'New files go to your own Google Drive, up to 500 MB each. Buddy can only see the files it put there, not the rest of your Drive.'
+            ? `New files go to your own Google Drive, up to ${web ? '500 MB each' : '50 MB each from a phone (500 MB from the website)'}. Buddy can only see the files it put there, not the rest of your Drive.`
             : 'Only your account can open these files: they\'re kept in your own private storage, with no public link. Each file can be up to 50 MB; your free storage is 1 GB in all, shared with photos and voice notes.'}</Muted>
         </Section>
       )}

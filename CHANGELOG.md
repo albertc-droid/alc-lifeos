@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.47.2 (2026-12-26)
+- **Fixed: the iPhone app closing when you added a file with Google Drive connected.** Files now go up the same way they do to Buddy's own storage.
+- If a file ever makes the app close twice, Buddy puts it on hold instead of trying again at every start.
+- From a phone, files can be up to 50 MB (500 MB from the website).
+
 ## 1.47.1 (2026-12-26)
 - **For setting up Google Drive:** added the short About, Privacy and Terms pages Google asks for before its sign-in can be published. Nothing changes inside the app.
 
