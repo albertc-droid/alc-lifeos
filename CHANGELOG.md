@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.48.1 (2026-12-26)
+- **Tap a tab to jump to the top.** Scrolled far down? Tap the tab you're already on in the bottom bar and the page glides back up. It works on Today, Tasks, Hub, Goals and Journal, and on Money's own bar.
+
 ## 1.48.0 (2026-12-26)
 - **Tasks can repeat.** Type "take out the trash every Monday 7pm", tell Buddy "remind me every day at 9pm to take my vitamins", or pick **Comes back** when you edit a task. Tick it off and the next one appears. It understands every day, weekdays, certain days, every 2 weeks, and every month on the 25th.
 - **Done and Snooze on the notification.** On iPhone, press and hold the notification; on Android, pull it down. **Done** ticks the task off and **Snooze 1 hour** buzzes you again, just this once. Both open Buddy for a moment to show it worked, with Undo.
