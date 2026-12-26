@@ -7,6 +7,7 @@ import { HideAmounts, NoSpendChip, useMoney, useMoneyFmt } from '@/components/Mo
 import { daysBetween } from '@/lib/dates';
 import { tick } from '@/lib/haptics';
 import { accountKind, billsDue, budgetStatus, kindTotal, LIQUID, netWorth, potSaved, wantsReady, worthDue, worthStart, monthOf } from '@/lib/money';
+import { openDebts, owedTotal } from '@/lib/split';
 import { selectBills, selectPots, selectSpends, selectWants, selectWorth, useStore } from '@/lib/store';
 import type { IconName } from '../ui';
 import { goBack, Circle, InfoChip, M, shadow, useInk } from './kit';
@@ -60,7 +61,7 @@ export function Summary({ d, onPockets }: { d: string; onPockets: () => void }) 
 /** "Rp5.394.765" → "Rp 5.394.765" for the big numbers, as in the look. */
 export const spaced = (s: string) => s.replace(/^(−?)Rp(?=[\d•])/, '$1Rp ');
 
-export function Actions({ d, open }: { d: string; open: (tab: 'bills' | 'worth' | 'wait') => void }) {
+export function Actions({ d, open }: { d: string; open: (tab: 'bills' | 'worth' | 'wait' | 'split') => void }) {
   const k = useInk();
   const m = useMoney();
   const { f } = useMoneyFmt();
@@ -69,8 +70,10 @@ export function Actions({ d, open }: { d: string; open: (tab: 'bills' | 'worth' 
   const worth = useStore(useShallow(selectWorth));
   const due = billsDue(bills, d, 7);
   const ready = wantsReady(wants, d);
+  const debts = openDebts(useStore(useShallow(selectSpends)));
   const rows: { icon: IconName; title: string; sub: string; alert?: boolean; onPress: () => void }[] = [
     { icon: 'receipt-outline', title: 'Bills & subscriptions', sub: due.length ? `${due[0].bill.name} · ${f(due[0].bill.amount)} · ${due[0].text}` : bills.length ? 'Nothing due this week' : 'Add rent, phone, streaming…', alert: due.some((x) => daysBetween(d, x.bill.due) < 0), onPress: () => open('bills') },
+    { icon: 'people-outline', title: 'Split bills', sub: debts.length ? [owedTotal(debts) ? `${f(owedTotal(debts))} owed to you` : null, owedTotal(debts, true) ? `you owe ${f(owedTotal(debts, true))}` : null].filter(Boolean).join(' · ') : 'Share a bill and track who paid', onPress: () => open('split') },
     { icon: 'hourglass-outline', title: 'Wait list', sub: ready.length ? `Still want ${ready[0].name}?` : 'Park something before buying it', alert: !!ready.length, onPress: () => open('wait') },
     { icon: 'calendar-outline', title: 'Monthly check-in', sub: worthDue(worth, m.accounts, d) ? 'Due: type what each account holds' : 'Your accounts and net worth by month', alert: worthDue(worth, m.accounts, d), onPress: () => open('worth') },
     { icon: 'stats-chart-outline', title: 'Expense analytics', sub: 'Week by week, and where it went', onPress: () => router.push('/money-analytics') },

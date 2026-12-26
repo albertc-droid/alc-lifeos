@@ -182,3 +182,6 @@
 | 2026-12-26 | **The next round is worked out from the tasks alone, with fixed ids and times, not made by whoever ticks.** | Ticks come from the app, Buddy, widgets, notifications and older versions, on several devices; this way none can forget it or make two. No database change. |
 | 2026-12-26 | **Done and Snooze open Buddy.** | A button that works in the background is lost on iPhone when Buddy has been closed completely, and a task would look done without being it. Costs a second, shows an Undo. |
 | 2026-12-26 | **Snoozing or moving a repeating task changes that round only, unless they say it's for good.** | "Move the trash to Tuesday" is nearly always about this week. |
+| 2026-12-26 | **A split hangs on the spend (v1.49.0): the spend's amount is my share, the others' parts sit beside it. No new collection.** | Budgets stay true with no special cases, and no database change. |
+| 2026-12-26 | **The app reads "split … with …" and "… paid me back" itself, whatever the model answers.** | The free and local models are weak at dividing and often log one call per person; the user's rule that Buddy fixes cover every AI route. |
+| 2026-12-26 | **Being paid back closes the debt and logs no money in.** | Money never counted the others' parts as spending, so counting the repayment as income would inflate it. |

@@ -239,6 +239,7 @@ export const PAGES: Place[] = [
   { id: 'bills', title: 'Bills & subscriptions', sub: 'Money', icon: 'receipt-outline', href: { pathname: '/money', params: { tab: 'bills' } }, words: 'subscription rent netflix due' },
   { id: 'pots', title: 'Pockets (savings pots)', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
   { id: 'worth', title: 'Net worth', sub: 'Money', icon: 'trending-up-outline', href: { pathname: '/money', params: { tab: 'worth' } }, words: 'accounts bank balance debt' },
+  { id: 'splits', title: 'Split bills', sub: 'Money · who owes whom', icon: 'people-outline', href: { pathname: '/money', params: { tab: 'split' } }, words: 'split bill owe owed debt paid back patungan hutang friends share' },
   { id: 'wait', title: 'Wait list', sub: 'Money · the 30-day rule', icon: 'hourglass-outline', href: { pathname: '/money', params: { tab: 'wait' } }, words: 'want buy later 30 day rule' },
   { id: 'notes', title: 'Notes', sub: 'Second brain', icon: 'bulb-outline', href: '/notes', words: 'ideas second brain' },
   { id: 'inbox', title: 'Notes inbox', sub: 'Notes to sort', icon: 'file-tray-outline', href: { pathname: '/notes', params: { tab: 'inbox' } }, words: 'sort unfiled' },
@@ -259,6 +260,7 @@ export function actions(today: string): Place[] {
     { id: 'new-note', title: 'New note', sub: 'A full page to write on', icon: 'create-outline', href: { pathname: '/note', params: { new: '1' } }, words: 'add write idea create' },
     { id: 'new-entry', title: 'Write in your journal', sub: 'A free entry for today', icon: 'pencil-outline', href: { pathname: '/entry', params: { kind: 'free', date: today } }, words: 'journal entry diary new' },
     { id: 'receipt', title: 'Snap a receipt', sub: 'A photo becomes a spend', icon: 'camera-outline', href: { pathname: '/spend', params: { receipt: '1' } }, words: 'scan photo struk nota bill spend camera money log' },
+    { id: 'split', title: 'Split a bill', sub: 'Share it and track who paid', icon: 'people-outline', href: '/split', words: 'split bill friends dinner patungan bagi share owe' },
     { id: 'focus', title: 'Start focus', sub: 'A focus timer', icon: 'timer-outline', href: '/focus', words: 'focus timer pomodoro deep work' },
     { id: 'capture', title: 'Quick capture', sub: 'One line: a task, note, bug or spark', icon: 'flash-outline', href: '/capture', words: 'add jot friction bugged spark' },
     { id: 'morning', title: 'Morning guide', sub: 'Journal, one question at a time', icon: 'partly-sunny-outline', href: { pathname: '/entry', params: { kind: 'morning', date: today } }, words: 'stoic morning journal' },
@@ -407,7 +409,7 @@ function candidates(d: SearchData): Cand[] {
     const c = cat(s.categoryId);
     const title = s.note?.trim() || c?.name || 'Spend';
     out.push({ hit: { key: `spend:${s.id}`, kind: 'money', title, sub: `${money(s.amount)} · ${[s.note?.trim() ? c?.name : '', fmtDay(s.date)].filter(Boolean).join(' · ')}`, icon: 'card-outline', href: { pathname: '/money', params: { tab: 'history' } }, at: s.updatedAt },
-      title, more: [c?.name ?? '', money(s.amount)], amounts: [s.amount] });
+      title, more: [c?.name ?? '', money(s.amount), ...(s.split ? ['split', ...s.split.shares.map((x) => x.name)] : [])], amounts: [s.amount, ...(s.split ? [s.split.total] : [])] });
   }
   for (const x of d.incomes ?? []) {
     if (x.deleted) continue;

@@ -9,6 +9,7 @@ import {
 } from '@/lib/money';
 import { decideWant, logSpendText, payBillNow, runAutoBills, smooth, toggleNoSpend } from '@/lib/moneyActions';
 import { tick } from '@/lib/haptics';
+import { equalParts, openDebts, owedTotal, splitSaid } from '@/lib/split';
 import { selectBills, selectSpends, selectWants, selectWorth, useStore } from '@/lib/store';
 import type { MoneyCategory } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -50,15 +51,16 @@ export function QuickSpend({ d, categoryId, onLogged, autoFocus }: { d: string; 
   const m = useMoney();
   const [text, setText] = useState('');
   const [done, setDone] = useState('');
-  const came = typedIncome(text);
-  const p = parseSpend(came ?? text, m.categories, d);
+  const shared = splitSaid(text);
+  const came = shared ? null : typedIncome(text);
+  const p = parseSpend(shared ? shared.rest : came ?? text, m.categories, d);
   const cat = m.categories.find((c) => c.id === (p.categoryId ?? categoryId ?? 'other'));
   const log = () => {
     const got = logSpendText(text, d, categoryId);
     if (!got) return;
     const s = got.spend;
     setText('');
-    setDone(got.income ? `Logged money in: ${fmtMoney(s.amount, m.currency)}${s.note ? ` · ${s.note}` : ''}` : `Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}${got.driftName ? ` · ${got.driftName} reset in Drift` : ''}`);
+    setDone(s.split ? `Logged your share ${fmtMoney(s.amount, m.currency)} of ${fmtMoney(s.split.total, m.currency)} · split with ${s.split.shares.map((x) => x.name).join(', ')}` : got.income ? `Logged money in: ${fmtMoney(s.amount, m.currency)}${s.note ? ` · ${s.note}` : ''}` : `Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}${got.driftName ? ` · ${got.driftName} reset in Drift` : ''}`);
     onLogged?.();
   };
   return (
@@ -71,7 +73,7 @@ export function QuickSpend({ d, categoryId, onLogged, autoFocus }: { d: string; 
         <Btn label="Log" icon="add" onPress={log} disabled={p.amount === null} />
       </Row>
       {text.trim() ? (
-        <Muted>{p.amount === null ? 'Add an amount, e.g. 12.50' : `${came !== null ? 'Money in · ' : ''}${fmtMoney(p.amount, m.currency)}${came !== null ? '' : ` · ${cat?.name ?? 'Other'}`}${p.note ? ` · ${p.note}` : ''}${p.date !== d ? ' · yesterday' : ''}`}</Muted>
+        <Muted>{p.amount === null ? 'Add an amount, e.g. 12.50' : shared ? `${fmtMoney(p.amount, m.currency)} split ${shared.names.length + 1} ways with ${shared.names.join(', ')} · your share ${fmtMoney(equalParts(p.amount, shared.names.length + 1, m.currency)[0], m.currency)}` : `${came !== null ? 'Money in · ' : ''}${fmtMoney(p.amount, m.currency)}${came !== null ? '' : ` · ${cat?.name ?? 'Other'}`}${p.note ? ` · ${p.note}` : ''}${p.date !== d ? ' · yesterday' : ''}`}</Muted>
       ) : done ? <Muted>{done}</Muted> : null}
     </View>
   );
@@ -123,6 +125,7 @@ export function MoneyCard({ d, compact }: { d: string; compact?: boolean }) {
   const due = billsDue(bills, d, 3);
   const ready = wantsReady(wants, d);
   const checkIn = worthDue(worth, m.accounts, d);
+  const debts = openDebts(spends);
 
   return (
     <Section label={compact ? 'Money today' : 'Money'} right={<Btn small kind="quiet" label="Money" icon="wallet-outline" a11y="Open Money" onPress={() => open()} />} gap={10}>
@@ -167,6 +170,16 @@ export function MoneyCard({ d, compact }: { d: string; compact?: boolean }) {
           <Ionicons name="trending-up-outline" size={15} color={t.mute} />
           <T v="body" style={{ flex: 1, fontSize: 15 }}>Monthly net-worth check-in</T>
           <Chip label="Do it" onPress={() => open('worth')} />
+        </Row>
+      ) : null}
+
+      {!compact && debts.length ? (
+        <Row style={{ gap: 10 }}>
+          <Ionicons name="people-outline" size={15} color={t.mute} />
+          <T v="body" style={{ flex: 1, fontSize: 15 }}>
+            {[owedTotal(debts) ? `Owed to you: ${f(owedTotal(debts))}` : null, owedTotal(debts, true) ? `You owe: ${f(owedTotal(debts, true))}` : null].filter(Boolean).join(' · ')}
+          </T>
+          <Chip label="See" onPress={() => open('split')} />
         </Row>
       ) : null}
 

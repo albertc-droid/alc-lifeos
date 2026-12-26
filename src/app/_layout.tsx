@@ -110,6 +110,7 @@ export default function RootLayout() {
           <Stack.Screen name="buddy" options={sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="spend" options={sheet} />
+          <Stack.Screen name="split" options={sheet} />
           <Stack.Screen name="money-pot" options={sheet} />
           <Stack.Screen name="money-budget" options={sheet} />
           <Stack.Screen name="shortcuts" options={sheet} />
