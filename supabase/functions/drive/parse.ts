@@ -6,6 +6,12 @@ export const APP_URL = 'https://alc-lifeos.vercel.app';
 /** How long the trip to Google's sign-in page may take. */
 export const STATE_MS = 10 * 60_000;
 
+/**
+ * The app's upload generation. Apps before v1.47.2 (generation 1) crashed iPhones when sending to Drive, so they are
+ * told Drive is off and keep using Buddy's storage.
+ */
+export const UPLOAD_GEN = 2;
+
 export type From = 'web' | 'phone';
 export type Result = 'ok' | 'denied' | 'noaccess' | 'failed';
 

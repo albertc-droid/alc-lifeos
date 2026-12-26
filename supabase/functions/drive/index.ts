@@ -4,7 +4,7 @@
 // nothing passes through here. It keeps one long-lasting Google key per account in public.drive_links (readable by this
 // function only) and hands the signed-in app short-lived (1 hour) keys.
 //
-// POST (signed in, Authorization: Bearer <login>), body {action}:
+// POST (signed in, Authorization: Bearer <login>), body {action, app} (app = the upload generation, see parse.ts):
 //   status     → { configured, connected, email }
 //   connect    → { url }   Google's sign-in page ({from: 'web' | 'phone'})
 //   token      → { access_token, expires_in }
@@ -15,7 +15,7 @@
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET. The permission asked for is drive.file: only files Buddy made.
 // Deployed with "Verify JWT" off (Google's answer carries no Buddy login); the login or the signed state is checked here.
 
-import { backUrl, consentUrl, readState, signState, SCOPE, type From, type Result } from './parse.ts';
+import { backUrl, consentUrl, readState, signState, SCOPE, UPLOAD_GEN, type From, type Result } from './parse.ts';
 
 const env = (name: string) => (Deno.env.get(name) ?? '').trim();
 
@@ -110,8 +110,13 @@ Deno.serve(async (req) => {
   try {
     const userId = await userFromLogin(req);
     if (!userId) return fail(401, 'signed_out', 'Sign in to Buddy first.');
-    const body = (await req.json().catch(() => null)) as { action?: unknown; from?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { action?: unknown; from?: unknown; app?: unknown } | null;
     const action = body?.action;
+    // Old apps can't upload to Drive safely (parse.ts → UPLOAD_GEN). Disconnect still works for them.
+    if (!(Number(body?.app) >= UPLOAD_GEN)) {
+      if (action === 'status') return reply({ configured: false, connected: false, email: null });
+      if (action !== 'disconnect') return fail(409, 'not_connected', 'Update Buddy to use Google Drive.');
+    }
     if (action === 'status') {
       if (!configured()) return reply({ configured: false, connected: false, email: null });
       const link = await linkOf(userId);

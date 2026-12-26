@@ -8,6 +8,8 @@ import { fmtSize } from './files.ts';
 /** The most one file may be when it goes to Drive (Buddy's own limit; Google allows far more). */
 export const MAX_DRIVE_BYTES = 500 * 1024 * 1024;
 export const DRIVE_FOLDER = 'Buddy';
+/** Sent to the server, which refuses Drive to older builds (they crashed iPhones while uploading). */
+export const UPLOAD_GEN = 2;
 
 const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';

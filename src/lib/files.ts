@@ -10,6 +10,21 @@ import type { FileItem, ID } from './types.ts';
 export const FREE_BYTES = 1024 * 1024 * 1024;
 /** The free plan takes files of up to 50 MB; the bucket has the same limit. */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
+/**
+ * A phone reads a whole file into memory to send it, so phones keep the 50 MB limit even with Google Drive
+ * (the website can take far more). v1.47.2: the phone's streaming upload crashed the app.
+ */
+export const uploadCap = (driveOn: boolean, web: boolean, driveMax: number) => (driveOn && web ? driveMax : MAX_FILE_BYTES);
+/** Give up on a file by itself after it was on its way this many times when the app died. */
+export const MAX_CRASHES = 2;
+/**
+ * A crash-loop guard. `busy` is the file that was being sent; finding it still set when a new run starts means the app
+ * went away in the middle. Returns the new counts.
+ */
+export function countCrash(busy: string | null | undefined, crashes: Record<string, number> | undefined): Record<string, number> {
+  const c = crashes ?? {};
+  return busy ? { ...c, [busy]: (c[busy] ?? 0) + 1 } : c;
+}
 /** How many files one pick may add. */
 export const MAX_PICK = 20;
 

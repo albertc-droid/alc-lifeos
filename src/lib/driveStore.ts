@@ -5,7 +5,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { DriveError, driveClient } from './drive';
+import { DriveError, driveClient, UPLOAD_GEN } from './drive';
 import { supabase } from './supabase';
 
 interface DriveState {
@@ -39,7 +39,7 @@ async function userId(): Promise<string | null> {
 
 async function ask<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
   if (!supabase) throw new DriveError('offline');
-  const { data, error } = await supabase.functions.invoke('drive', { body: { action, ...extra } });
+  const { data, error } = await supabase.functions.invoke('drive', { body: { action, app: UPLOAD_GEN, ...extra } });
   if (!error) return data as T;
   if (error instanceof FunctionsHttpError) {
     const body = await (error.context as Response).json().catch(() => null) as { error?: string; message?: string } | null;
