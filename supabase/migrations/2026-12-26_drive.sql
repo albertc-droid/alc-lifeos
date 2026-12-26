@@ -1,4 +1,4 @@
--- Files in Google Drive (v1.46.0): one long-lasting Google key per account, for the "drive" Edge Function.
+-- Files in Google Drive (v1.47.0): one long-lasting Google key per account, for the "drive" Edge Function.
 -- The files themselves live in the user's Drive; their records sync in `items` as before. Safe to run more than once.
 create table if not exists public.drive_links (
   user_id       uuid        primary key references auth.users (id) on delete cascade,

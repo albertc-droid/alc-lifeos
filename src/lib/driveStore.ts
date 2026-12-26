@@ -1,4 +1,4 @@
-// Files in Google Drive (v1.46.0): whether this account has Drive connected, connecting and disconnecting (through the
+// Files in Google Drive (v1.47.0): whether this account has Drive connected, connecting and disconnecting (through the
 // "drive" Edge Function), and the short-lived key for talking to Google. Remembered on the device for offline use.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { FunctionsHttpError } from '@supabase/supabase-js';

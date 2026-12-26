@@ -7,7 +7,7 @@ import { useSyncStatus } from '@/lib/sync';
 import { Btn, ConfirmBtn, Muted, Progress, Row, T } from './ui';
 
 /**
- * The Google Drive part of Files' Storage section (v1.46.0): connect, how full the Google account is, reconnect and
+ * The Google Drive part of Files' Storage section (v1.47.0): connect, how full the Google account is, reconnect and
  * disconnect. Shows nothing until the server has Google's details, or when signed out.
  */
 export function DriveStorage() {

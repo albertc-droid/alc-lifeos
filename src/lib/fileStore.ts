@@ -1,6 +1,6 @@
 // Files (v1.42.0): adding, uploading, opening and deleting files, and the storage meter. The records sync like
 // everything else (collection `files`); the files themselves go to the private Storage bucket `files`, or, once
-// connected (v1.46.0), to the user's Google Drive (the record then carries `drive`). Pure helpers are in files.ts and
+// connected (v1.47.0), to the user's Google Drive (the record then carries `drive`). Pure helpers are in files.ts and
 // drive.ts, the platform parts (picker, sending, opening) in filePick.ts / filePick.native.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';

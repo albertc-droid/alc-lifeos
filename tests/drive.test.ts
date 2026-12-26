@@ -1,4 +1,4 @@
-// Files in Google Drive (v1.46.0): the Drive client against a pretend Google, and the "drive" Edge Function run under
+// Files in Google Drive (v1.47.0): the Drive client against a pretend Google, and the "drive" Edge Function run under
 // Node with Deno shimmed and every outside call mocked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

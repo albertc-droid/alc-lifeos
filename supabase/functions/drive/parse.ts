@@ -1,4 +1,4 @@
-// Pure helpers for the "drive" Edge Function (Files in Google Drive, v1.46.0), testable under Node.
+// Pure helpers for the "drive" Edge Function (Files in Google Drive, v1.47.0), testable under Node.
 
 /** Buddy may only touch files it made itself: Google's narrowest Drive permission. */
 export const SCOPE = 'https://www.googleapis.com/auth/drive.file';

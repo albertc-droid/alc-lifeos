@@ -1,4 +1,4 @@
-// Files in Google Drive (v1.46.0): the parts of Google's Drive API Buddy uses. Pure (no React, no store; `fetch` and
+// Files in Google Drive (v1.47.0): the parts of Google's Drive API Buddy uses. Pure (no React, no store; `fetch` and
 // the key are handed in), so Node can test it. Signing in is the "drive" Edge Function's job; see driveStore.ts.
 //
 // Buddy has Google's narrowest permission (drive.file): it can only see and change files it made itself. They all go

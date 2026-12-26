@@ -1,4 +1,4 @@
-// Supabase Edge Function "drive" (v1.46.0): lets Buddy's Files keep new files in the user's own Google Drive.
+// Supabase Edge Function "drive" (v1.47.0): lets Buddy's Files keep new files in the user's own Google Drive.
 //
 // This function only handles the sign-in with Google. The files themselves go straight between the app and Google, so
 // nothing passes through here. It keeps one long-lasting Google key per account in public.drive_links (readable by this

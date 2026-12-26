@@ -4,13 +4,17 @@ import { Animated, Easing, PanResponder, Platform, Pressable, Text, View } from 
 import { magnetic, nearestStop } from '@/lib/slider';
 import { type, useTheme } from '@/theme';
 
-const THUMB = 30;
+/** Track height, and the round end the fill keeps around the knob (v1.46.0, after Stoic's slider, the user's screenshot). */
+const THUMB = 34;
+/** How much of the fill shows around the knob */
+const RING = 3;
+const KNOB = THUMB - RING * 2;
 const native = Platform.OS !== 'web';
 
 /**
  * A stepped slider that moves smoothly (v1.9.0): the thumb follows the finger with magnetic stops (slower near a
  * stop, faster between two), the picked word changes as you pass halfway, phones give a light tick at each stop,
- * and on release the thumb glides into the nearest stop. Tap the track or a word to glide there.
+ * and on release the thumb glides into the nearest stop. Held, the knob shrinks a little inside its cap. Tap the track or a word to glide there.
  * `labels` are the stops left to right; `value` is 1-based.
  */
 export function StepSlider({ value, onChange, labels, name, progress }: {
@@ -90,7 +94,7 @@ export function StepSlider({ value, onChange, labels, name, progress }: {
   }), [range, steps]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = (d: number) => onChange(Math.max(1, Math.min(steps + 1, value + d)));
-  const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] });
+  const scale = press.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] });
 
   return (
     <View style={{ gap: 10 }}>
@@ -104,14 +108,14 @@ export function StepSlider({ value, onChange, labels, name, progress }: {
         onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
         style={[{ height: 44, justifyContent: 'center' }, Platform.OS === 'web' ? ({ touchAction: 'none', cursor: 'grab', userSelect: 'none' } as object) : null]}
       >
-        <View pointerEvents="none" style={{ height: 30, borderRadius: 15, backgroundColor: t.block, borderWidth: 1, borderColor: t.field, overflow: 'hidden' }}>
-          {/* The fill is a full-width bar slid left, so it can ride the same (native-driver) animation as the thumb. */}
-          <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: w || 1, left: -(w || 1) + THUMB, backgroundColor: t.ink, opacity: 0.85,
+        {/* One soft pill: the fill ends in a round cap that hugs the knob, so nothing has a square edge or sticks out. */}
+        <View pointerEvents="none" style={{ height: THUMB, borderRadius: THUMB / 2, backgroundColor: t.selected, overflow: 'hidden' }}>
+          {/* The fill is a full-width bar slid left, so it can ride the same (native-driver) animation as the knob. */}
+          <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: w || THUMB, left: -(w || THUMB) + THUMB, borderRadius: THUMB / 2, backgroundColor: t.ink, opacity: 0.86,
             transform: [{ translateX: x }] }} />
+          <Animated.View style={{ position: 'absolute', top: RING, left: RING, width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: t.ground,
+            transform: [{ translateX: x }, { scale }] }} />
         </View>
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, width: THUMB, height: THUMB, borderRadius: THUMB / 2,
-          backgroundColor: t.ground, borderWidth: 2, borderColor: t.ink, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 1 },
-          transform: [{ translateX: x }, { scale }] }} />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {labels.map((m, i) => (

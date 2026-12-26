@@ -270,7 +270,7 @@ export interface FileItem extends Base {
   size?: number;
   /** Files only: false while it's still on its way up from the device that added it */
   uploaded?: boolean;
-  /** Files only: its id in the user's Google Drive (v1.46.0); missing = kept in Supabase Storage */
+  /** Files only: its id in the user's Google Drive (v1.47.0); missing = kept in Supabase Storage */
   drive?: string;
   createdAt: number;
 }
