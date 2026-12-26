@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Buddy: privacy</title>
+    <style>
+      body { margin: 0; font: 17px/1.55 -apple-system, system-ui, sans-serif; background: #fff; color: #111; }
+      main { max-width: 640px; margin: 0 auto; padding: 48px 24px; }
+      h1 { font-size: 30px; margin: 0 0 8px; }
+      h2 { font-size: 19px; margin: 32px 0 4px; }
+      a { color: inherit; }
+      nav { margin-top: 40px; opacity: 0.7; font-size: 15px; }
+      @media (prefers-color-scheme: dark) { body { background: #0c0c0d; color: #f2f2f2; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy</h1>
+      <p>Buddy is a private app used by the person who runs it. This page is about what happens when Google Drive is connected.</p>
+      <h2>What Buddy can access</h2>
+      <p>Only the files and folder that Buddy itself creates in your Google Drive (Google's <code>drive.file</code> permission), your Google account's email address, and how much of your storage is used.</p>
+      <h2>What it is used for</h2>
+      <p>Saving, opening, renaming and deleting the files you add in Buddy, showing which account is connected, and showing how full it is. Nothing else.</p>
+      <h2>What is kept</h2>
+      <p>Files travel directly between your device and Google. Buddy's server keeps your Google account's email address and the key Google issues so you stay connected, in its private database (Supabase). It keeps each file's name, type, size and Google Drive id so your devices can list it.</p>
+      <h2>Sharing</h2>
+      <p>Google user data is not sold, not used for advertising, not used to train AI models, and not passed to anyone else. Buddy's AI features do not read your Drive files.</p>
+      <p>Buddy's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      <h2>Removing access</h2>
+      <p>In Buddy, open Files and tap Disconnect: the permission is revoked and the stored key is deleted. You can also remove access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Your files stay in your Drive until you delete them.</p>
+      <h2>Contact</h2>
+      <p>Use the support email shown on Google's sign-in screen for Buddy.</p>
+      <nav><a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="/">Open Buddy</a></nav>
+    </main>
+  </body>
+</html>
