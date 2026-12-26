@@ -48,6 +48,8 @@ export interface Settings {
   calendarIds?: string[] | null;
   /** Keyboard shortcuts on the website (v1.28.0). Missing = on. ⌘K / Ctrl K (search) works either way. */
   shortcutsOn?: boolean;
+  /** Keep a receipt's photo in Files after reading it (v1.46.0, this device). Missing = off. */
+  keepReceipts?: boolean;
   /** Money amounts hidden behind dots on this device (the eye on Money, v1.41.0) */
   hideMoney?: boolean;
   /** Last focus length picked, in minutes */

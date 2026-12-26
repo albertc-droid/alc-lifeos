@@ -36,16 +36,23 @@ export function logSpendText(text: string, today: string, categoryId?: string | 
     useStore.getState().upsert('incomes', x);
     return { spend: { ...x, categoryId: 'other' }, driftName: null, income: true };
   }
-  const s: Spend = {
-    id: uid(), amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date,
-    createdAt: Date.now(), updatedAt: Date.now(),
-  };
+  return addSpend({ amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date });
+}
+
+/** Save a spend (typed, or from a receipt since v1.46.0) and reset the drift item it clearly is. `undo` takes back both. */
+export function addSpend(x: Pick<Spend, 'amount' | 'categoryId' | 'note' | 'date'>): { spend: Spend; driftName: string | null; undo: () => void } {
+  const s: Spend = { ...x, id: uid(), createdAt: Date.now(), updatedAt: Date.now() };
   smooth();
   const st = useStore.getState();
   st.upsert('spends', s);
   const d = s.note ? driftForSpend(s.note, Object.values(st.drift ?? {})) : null;
-  if (d && !(d.log ?? []).includes(s.date)) st.patch('drift', d.id, { log: addToLog(d.log, s.date) });
-  return { spend: s, driftName: d?.name ?? null };
+  const before = d?.log ?? [];
+  const resets = !!d && !before.includes(s.date);
+  if (resets) st.patch('drift', d.id, { log: addToLog(d.log, s.date) });
+  return {
+    spend: s, driftName: d?.name ?? null,
+    undo: () => { smooth(); st.remove('spends', s.id); if (resets) st.patch('drift', d.id, { log: before }); },
+  };
 }
 
 export function payBillNow(bill: Bill, today: string) {

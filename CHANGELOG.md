@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.46.0 (2026-12-26)
+- **Snap a receipt.** In Money, tap **Add Transaction**, then **Snap a receipt** (or choose a photo; on the website, **Read a receipt photo**). Buddy fills in the amount, shop, day and category. You check it and tap **Log it**. Nothing is logged before that, and there's an Undo.
+- **It looks out for you:** it says when you already logged the same amount around that day, when the receipt is in another currency, and when it can't read the total instead of guessing.
+- **Keep the photo in Files → Receipts** if you like: one switch, remembered for next time. Otherwise it isn't kept.
+- **Private by design:** only the photo, your category names, your currency and today's date go to the AI that reads it, and where the photo was taken is removed first. Free services read it first, then Claude. If your settings keep everything on your own computer, nothing is sent.
+- **A rounder mood slider** in the daily check-in: one soft pill with a round end that hugs the knob.
+
 ## 1.45.0 (2026-12-25)
 - **Buddy remembers things about you now.** Tell him "remember I'm paid on the 25th" or "keep in mind I don't do meetings before 10" and he knows it in every chat, with Undo. "Forget when I'm paid" takes it out again. It works whichever AI answers.
 - **He can suggest, you decide.** If Buddy thinks something is worth remembering, he shows a card. Nothing is saved until you tap it.
