@@ -96,6 +96,14 @@ Every record has `id`, `updatedAt` (ms) and `deleted?` (soft delete so removals 
 - **`src/lib/keyboard.ts`**: `useKeyboardOpen()` (native: Keyboard will/did show/hide; web: a focused input/textarea). NavBar hides on phones while it's true.
 - **`src/lib/pwa.ts`**: `registerServiceWorker()` (called in `_layout.tsx`; web production builds only, never `__DEV__`/native), `setThemeColor(color)` (the root layout keeps `<meta name=theme-color>` on `t.ground`, so light/dark/evening tint the status bar).
 
+## Snap a receipt (v1.46.0)
+Inside the Log a spend sheet (`src/app/spend.tsx`, `src/components/money/Receipt.tsx`): start → reading → check. `?receipt=1` opens the camera by itself on phones.
+- **`src/lib/receiptRead.ts`**: `pickReceipt` (expo-image-picker, redrawn as a JPEG of at most 1800 px, so the camera's hidden data, location included, is gone), `readReceipt` (calls the function), `keepReceipt` (Files → Receipts).
+- **`src/lib/receipt.ts`** (pure): `receiptAmount` reads the printed total by currency ("85.000" is 85000 in rupiah), `draftFrom` (a future or over a year old day becomes today; category from the reader, else from the words), `alreadyLogged`, `readers` (who may read it, from Settings → Buddy; empty when everything stays on the computer).
+- `addSpend` in `moneyActions.ts` saves typed and snapped spends alike (Drift reset, undo).
+
+**Server, `functions/receipt/`** (`index.ts` + `parse.ts`): body `{ image: base64 JPEG (≤ 4 MB), categories, currency, today, providers }` → `{ read: { receipt, shop, total (as printed), currency, date, what, category }, provider, model, tried }`. Signed-in only, Verify JWT off. Order as sent by the app; a reader that finds no total hands over, a plain "no receipt" stops. Same secrets as the other functions; optional `RECEIPT_GROQ_MODELS`, `RECEIPT_CLOUDFLARE_MODELS`, `RECEIPT_OPENROUTER_MODELS`. Nothing kept or logged but error messages. **Deploy:** `curl -X POST "https://api.supabase.com/v1/projects/<ref>/functions/deploy?slug=receipt"` with a `metadata` part (`entrypoint_path`, `name`, `verify_jwt: false`) and one `file` part per file.
+
 ## Buddy's memory (v1.45.0)
 Collection `facts` (`Fact`: text, private?, createdAt). Pure logic in **`src/lib/facts.ts`**, page **`src/app/memory.tsx`**.
 - **From chat, every AI route:** `save_note` with `fact` remember / change / forget and `fact_id` (`m:` id). `factAction` in `buddy.ts` uses the user's own words over the model's; a small model that forgets the flag, or only answers "Got it!", is covered (`factSaid`, `leftoverFactCalls` in `gatherCalls`). An amount in a fact is never logged as a spend or income (`withoutFact`). "Remember to call Mom" stays a task. Saved at once only when the message asks for it (`mayActOn`), else a card.
