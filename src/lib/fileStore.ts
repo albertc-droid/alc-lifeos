@@ -1,12 +1,16 @@
 // Files (v1.42.0): adding, uploading, opening and deleting files, and the storage meter. The records sync like
-// everything else (collection `files`); the files themselves go to the private Storage bucket `files`. Pure helpers
-// are in files.ts, the platform parts (picker, opening) in filePick.ts / filePick.native.ts.
+// everything else (collection `files`); the files themselves go to the private Storage bucket `files`, or, once
+// connected (v1.47.0), to the user's Google Drive (the record then carries `drive`). Pure helpers are in files.ts and
+// drive.ts, the platform parts (picker, sending, opening) in filePick.ts / filePick.native.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
+import { Platform, type ImageURISource } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { bodyOf, dropLocal, openSigned, stage, type Picked } from './filePick';
-import { checkSizes, cleanName, emptyFolder, extOf, fileKey, mimeFor, renamed, uniqueName } from './files';
+import { DriveError, downloadUrl, MAX_DRIVE_BYTES, mediaUrl, viewUrl } from './drive';
+import { drive, driveNow, driveToken, useDrive } from './driveStore';
+import { bodyOf, dropLocal, openSigned, sendTo, stage, type Picked } from './filePick';
+import { checkSizes, cleanName, emptyFolder, extOf, fileKey, MAX_FILE_BYTES, mimeFor, renamed, uniqueName } from './files';
 import { tap } from './haptics';
 import { uid, useStore } from './store';
 import { supabase } from './supabase';
@@ -46,10 +50,26 @@ function plain(msg: string | undefined): string {
   return msg ? `Storage said: ${msg}` : 'The upload didn\'t go through.';
 }
 
+/** Send one file to Google Drive; returns its id there. Throws a DriveError in plain words. */
+async function toDrive(item: FileItem, p: Picked | null, local: string | null): Promise<string> {
+  const before = await drive.find(item.id);
+  if (before) return before;
+  const mime = item.mime || 'application/octet-stream';
+  const url = await drive.startUpload({ id: item.id, name: item.name, mime }, await drive.folder());
+  let res: { status: number; body: string };
+  try { res = await sendTo(url, p, local, mime); } catch { throw new DriveError('offline'); }
+  let id: string | undefined;
+  try { id = (JSON.parse(res.body) as { id?: string }).id; } catch { /* not an answer we know */ }
+  if (res.status >= 300 || !id) throw new DriveError(/storageQuotaExceeded/i.test(res.body) ? 'full' : 'other');
+  return id;
+}
+
 export interface AddResult {
   added: FileItem[];
-  /** Names left out for being over 50 MB */
+  /** Names left out for being too big */
   tooBig: string[];
+  /** The most a file could be, in MB (50, or 500 with Google Drive) */
+  maxMB: number;
   /** Left out for going over the 20 a pick takes */
   dropped: number;
   /** Website uploads that didn't go through */
@@ -62,11 +82,14 @@ export interface AddResult {
  * in the background (also later, after the next sync, when offline now); the website uploads straight away.
  */
 export async function addFiles(picked: Picked[], parent: ID | null): Promise<AddResult> {
-  const out: AddResult = { added: [], tooBig: [], dropped: 0, failed: [] };
+  const out: AddResult = { added: [], tooBig: [], maxMB: 50, dropped: 0, failed: [] };
   if (!picked.length) return out;
   const u = await userId();
   if (!u || !supabase) return { ...out, signedOut: true };
-  const { ok, tooBig, dropped } = checkSizes(picked);
+  const { connected } = await driveNow();
+  const max = connected ? MAX_DRIVE_BYTES : MAX_FILE_BYTES;
+  out.maxMB = max / (1024 * 1024);
+  const { ok, tooBig, dropped } = checkSizes(picked, max);
   out.tooBig = tooBig.map((p) => p.name);
   out.dropped = dropped;
   const taken = namesIn(parent, 'file');
@@ -87,6 +110,18 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
       continue;
     }
     // Website: straight up; the record is only kept once the file is there.
+    if (connected) {
+      try {
+        const done = { ...item, uploaded: true, drive: await toDrive(item, p, null) };
+        useStore.getState().upsert('files', done);
+        out.added.push(done);
+        useFileError.setState({ error: null });
+      } catch (e) {
+        out.failed.push(name);
+        useFileError.setState({ error: e instanceof Error ? e.message : String(e) });
+      }
+      continue;
+    }
     const body = await bodyOf(p, null);
     if (!body) { out.failed.push(name); continue; }
     const { error } = await supabase.storage.from(BUCKET).upload(fileKey(u, item), body, { contentType: item.mime, upsert: true });
@@ -108,6 +143,8 @@ export function flushFileUploads(): Promise<void> {
   flushing = (async () => {
     const u = await userId();
     if (!u || !supabase) return;
+    if (!Object.keys(useFileUploads.getState().pending).length) return;
+    const { connected } = await driveNow();
     for (const [id, local] of Object.entries(useFileUploads.getState().pending)) {
       const rec = useStore.getState().files?.[id];
       const forget = () => {
@@ -116,6 +153,16 @@ export function flushFileUploads(): Promise<void> {
       };
       if (!rec || rec.deleted) { forget(); continue; }
       try {
+        if (connected) {
+          const driveId = await toDrive(rec, null, local);
+          // Deleted while it was on its way up: don't leave it behind.
+          if (useStore.getState().files?.[id]?.deleted) await drive.trash(driveId);
+          useStore.getState().patch('files', id, { uploaded: true, drive: driveId });
+          useFileError.setState({ error: null });
+          forget();
+          continue;
+        }
+        if ((rec.size ?? 0) > MAX_FILE_BYTES) { useFileError.setState({ error: `${rec.name} is over 50 MB, so it needs Google Drive connected to upload.` }); continue; }
         const body = await bodyOf(null, local);
         if (!body) { forget(); continue; }
         const { error } = await supabase.storage.from(BUCKET).upload(fileKey(u, rec), body, { contentType: rec.mime || 'application/octet-stream', upsert: true });
@@ -139,6 +186,12 @@ export const usePendingCount = () => useFileUploads((s) => Object.keys(s.pending
  * A file still uploading from this phone opens from the phone's own copy.
  */
 export async function openFile(f: FileItem, download = false): Promise<string | null> {
+  // Website + Drive: Google's own page, opened before any waiting so the browser doesn't block the new tab.
+  if (f.drive && Platform.OS === 'web') {
+    const { email } = useDrive.getState();
+    await openSigned(download ? downloadUrl(f.drive, email) : viewUrl(f.drive, email), f);
+    return null;
+  }
   const local = useFileUploads.getState().pending[f.id];
   const u = await userId();
   if (!u || !supabase) return 'Sign in under Settings to open your files.';
@@ -147,28 +200,61 @@ export async function openFile(f: FileItem, download = false): Promise<string | 
     await openSigned(local, f).catch(() => undefined);
     return null;
   }
+  if (f.drive) {
+    try {
+      await openSigned(mediaUrl(f.drive), f, async () => ({ Authorization: `Bearer ${await driveToken()}` }), viewUrl(f.drive, useDrive.getState().email));
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : 'Couldn\'t open it from Google Drive.';
+    }
+  }
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(fileKey(u, f), 3600, download ? { download: f.name } : undefined);
   if (error || !data?.signedUrl) return error?.message?.toLowerCase().includes('not found') ? 'That file isn\'t in your storage any more.' : 'Couldn\'t reach your storage. Check the connection and try again.';
   await openSigned(data.signedUrl, f);
   return null;
 }
 
-/** A signed address to show a picture (one hour), or null. */
-export function useSignedUrl(f: FileItem | undefined, on: boolean): string | null {
-  const [url, setUrl] = useState<string | null>(null);
+/** Where to load a picture from to show it, or null. */
+export function usePreview(f: FileItem | undefined, on: boolean): ImageURISource | null {
+  const [source, setSource] = useState<ImageURISource | null>(null);
   useEffect(() => {
-    if (!on || !f || f.uploaded === false) { setUrl(null); return; }
+    setSource(null);
+    if (!on || !f || f.uploaded === false) return;
     let live = true;
+    let made: string | null = null;
     void (async () => {
       const u = await userId();
       if (!u || !supabase) return;
+      if (f.drive) {
+        const headers = { Authorization: `Bearer ${await driveToken()}` };
+        if (Platform.OS !== 'web') { if (live) setSource({ uri: mediaUrl(f.drive), headers }); return; }
+        // A browser picture can't send the key itself: fetch it, then show the copy.
+        const res = await fetch(mediaUrl(f.drive), { headers });
+        if (!res.ok) return;
+        const url = URL.createObjectURL(await res.blob());
+        if (live) { made = url; setSource({ uri: url }); } else URL.revokeObjectURL(url);
+        return;
+      }
       const { data } = await supabase.storage.from(BUCKET).createSignedUrl(fileKey(u, f), 3600);
-      if (live) setUrl(data?.signedUrl ?? null);
-    })();
-    return () => { live = false; };
-  }, [f?.id, f?.uploaded, on]);
-  return url;
+      if (live && data?.signedUrl) setSource({ uri: data.signedUrl });
+    })().catch(() => undefined);
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [f?.id, f?.uploaded, f?.drive, on]);
+  return source;
 }
+
+/** Deleted here or on another device while offline: move what's left in Drive to its bin. */
+export async function tidyDrive(): Promise<void> {
+  if (!useDrive.getState().connected) return;
+  for (const x of Object.values(useStore.getState().files ?? {})) {
+    if (!x.deleted || !x.drive || useDrive.getState().binned[x.id]) continue;
+    try { await drive.trash(x.drive); } catch { return; }
+    useDrive.setState((s) => ({ binned: { ...s.binned, [x.id]: true } }));
+  }
+}
+
+/** Keep the name in Drive the same as in Buddy (only cosmetic, so a miss is fine). */
+const renameInDrive = (f: FileItem, name: string) => { if (f.drive && name !== f.name) void drive.rename(f.drive, name).catch(() => undefined); };
 
 /** A new folder; returns its id. "New folder" again in the same place becomes "New folder (2)". */
 export function newFolder(name: string, parent: ID | null): ID {
@@ -185,15 +271,18 @@ export function renameItem(f: FileItem, name: string): void {
   const others = namesIn(f.parent ?? null, f.kind).filter((n) => n !== f.name);
   const next = uniqueName(f.kind === 'file' ? renamed(f.name, name) : cleanName(name, f.name), others);
   if (next !== f.name) useStore.getState().patch('files', f.id, { name: next });
+  renameInDrive(f, next);
 }
 
 /** Move to another folder (null = the top), keeping names apart there. */
 export function moveItem(f: FileItem, parent: ID | null): void {
   tap();
-  useStore.getState().patch('files', f.id, { parent, name: uniqueName(f.name, namesIn(parent, f.kind)) });
+  const name = uniqueName(f.name, namesIn(parent, f.kind));
+  useStore.getState().patch('files', f.id, { parent, name });
+  renameInDrive(f, name);
 }
 
-/** Delete a file: the record (synced) and the file in Storage. */
+/** Delete a file: the record (synced) and the file in Storage, or to the bin in Google Drive. */
 export async function deleteFile(f: FileItem): Promise<void> {
   useStore.getState().remove('files', f.id);
   const local = useFileUploads.getState().pending[f.id];
@@ -201,6 +290,7 @@ export async function deleteFile(f: FileItem): Promise<void> {
     dropLocal(local);
     useFileUploads.setState((s) => { const pending = { ...s.pending }; delete pending[f.id]; return { pending }; });
   }
+  if (f.drive) { await tidyDrive(); return; }
   const u = await userId();
   if (u && supabase) await supabase.storage.from(BUCKET).remove([fileKey(u, f)]).catch(() => undefined);
 }

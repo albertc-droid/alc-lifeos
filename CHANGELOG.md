@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.47.0 (2026-12-26)
+- **Much more room for your files: Google Drive.** Once it's set up, Hub → Files has **Connect Google Drive**. New files then go to a "Buddy" folder in your Drive (15 GB free with a Google account, shared with Gmail and Photos), up to 500 MB each.
+- Files you added before, and your photos and voice notes, stay where they are.
+- Buddy can only see the files it put there, not the rest of your Drive.
+- Deleting a Drive file in Buddy moves it to Drive's bin for 30 days. **Disconnect** leaves your files in your Drive.
+
 ## 1.46.0 (2026-12-26)
 - **Snap a receipt.** In Money, tap **Add Transaction**, then **Snap a receipt** (or choose a photo; on the website, **Read a receipt photo**). Buddy fills in the amount, shop, day and category. You check it and tap **Log it**. Nothing is logged before that, and there's an Undo.
 - **It looks out for you:** it says when you already logged the same amount around that day, when the receipt is in another currency, and when it can't read the total instead of guessing.

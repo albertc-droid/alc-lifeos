@@ -1,11 +1,14 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { FileRow, uploadInto, useUploadNote } from '@/components/Files';
 import { Btn, Callout, Chip, ConfirmBtn, Empty, Field, Muted, Progress, Row, Screen, Section, T } from '@/components/ui';
+import { DriveStorage } from '@/components/DriveStorage';
+import { DRIVE_RETURN } from '@/lib/drive';
+import { refreshDrive, useDrive } from '@/lib/driveStore';
 import { canScan, fromList } from '@/lib/filePick';
-import { deleteFolder, newFolder, renameItem, useFileError, usePendingCount, useStorageUse } from '@/lib/fileStore';
+import { deleteFolder, flushFileUploads, newFolder, renameItem, tidyDrive, useFileError, usePendingCount, useStorageUse } from '@/lib/fileStore';
 import { childrenOf, folderPath, totals, usageText } from '@/lib/files';
 import { selectFiles, useStore } from '@/lib/store';
 import { useSyncStatus } from '@/lib/sync';
@@ -20,7 +23,7 @@ const web = Platform.OS === 'web';
  */
 export default function FilesPage() {
   const t = useTheme();
-  const { folder: folderParam } = useLocalSearchParams<{ folder?: string }>();
+  const { folder: folderParam, drive: returned } = useLocalSearchParams<{ folder?: string; drive?: string }>();
   const all = useStore(useShallow(selectFiles));
   const here = folderParam && all.some((x) => x.id === folderParam && x.kind === 'folder') ? folderParam : null;
   const path = folderPath(all, here);
@@ -38,6 +41,17 @@ export default function FilesPage() {
   const [folderName, setFolderName] = useState('');
   const [rename, setRename] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+
+  // Google Drive: ask on opening, and again on coming back from Google's sign-in page in the browser.
+  const driveOn = useDrive((s) => s.connected);
+  const driveStale = useDrive((s) => s.needsReconnect);
+  useFocusEffect(useCallback(() => {
+    const look = () => void refreshDrive().then(() => tidyDrive()).then(() => flushFileUploads());
+    look();
+    const sub = AppState.addEventListener('change', (state) => { if (state === 'active' && !web) look(); });
+    return () => sub.remove();
+  }, []));
+  useEffect(() => { if (returned) void refreshDrive(); }, [returned]);
 
   // Website: drop files anywhere on the page while it's open.
   useFocusEffect(useCallback(() => {
@@ -72,6 +86,12 @@ export default function FilesPage() {
       {signedOut ? (
         <Callout icon="lock-closed-outline">
           <T v="small">Files live in your own private storage, so they need you signed in. Sign in under Settings, then add files here.</T>
+        </Callout>
+      ) : null}
+
+      {returned && DRIVE_RETURN[returned] && (returned !== 'ok' || (driveOn && !driveStale)) ? (
+        <Callout icon={returned === 'ok' ? 'checkmark-circle-outline' : 'alert-circle-outline'}>
+          <T v="small">{DRIVE_RETURN[returned]}</T>
         </Callout>
       ) : null}
 
@@ -143,19 +163,23 @@ export default function FilesPage() {
         </Section>
       ) : (
         <Section label="Storage" gap={8}>
+          <DriveStorage />
           {u ? (
             <>
+              {driveOn ? <Muted>Older files, photos and voice notes stay in Buddy's own storage:</Muted> : null}
               <Progress value={u.share} />
               <T v="small" c={u.near ? 'ember' : 'mute'}>{u.line}</T>
-              {u.near ? <Muted>{u.full ? 'Your free storage is full. Delete files you no longer need, or keep big ones in Google Drive or iCloud.' : 'Your free storage is getting full. Big files and videos are better kept in Google Drive or iCloud.'}</Muted> : null}
+              {u.near && !driveOn ? <Muted>{u.full ? 'Your free storage is full. Delete files you no longer need.' : 'Your free storage is getting full.'}</Muted> : null}
             </>
           ) : use === 'error' ? (
             <Row style={{ gap: 8, alignItems: 'center' }}>
               <View style={{ flex: 1 }}><Muted>Couldn't read how much storage is used. Check the connection.</Muted></View>
               <Btn small kind="quiet" label="Try again" onPress={() => setAgain((x) => x + 1)} />
             </Row>
-          ) : use === 'signed-out' ? <Muted>Sign in to see how much of your 1 GB is used.</Muted> : <Muted>Checking how much storage is used…</Muted>}
-          <Muted>Only your account can open these files: they're kept in your own private storage, with no public link. Each file can be up to 50 MB; your free storage is 1 GB in all, shared with photos and voice notes.</Muted>
+          ) : use === 'signed-out' ? <Muted>Sign in to see how much storage is used.</Muted> : <Muted>Checking how much storage is used…</Muted>}
+          <Muted>{driveOn
+            ? 'New files go to your own Google Drive, up to 500 MB each. Buddy can only see the files it put there, not the rest of your Drive.'
+            : 'Only your account can open these files: they\'re kept in your own private storage, with no public link. Each file can be up to 50 MB; your free storage is 1 GB in all, shared with photos and voice notes.'}</Muted>
         </Section>
       )}
     </Screen>

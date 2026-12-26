@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Buddy and Google Drive</title>
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font: 17px/1.45 -apple-system, system-ui, sans-serif; background: #fff; color: #111; text-align: center; }
+      main { max-width: 340px; padding: 24px; }
+      h1 { font-size: 24px; margin: 0 0 8px; }
+      a { display: inline-block; margin-top: 18px; padding: 13px 26px; border-radius: 999px; background: #111; color: #fff; text-decoration: none; font-weight: 600; }
+      @media (prefers-color-scheme: dark) { body { background: #0c0c0d; color: #f2f2f2; } a { background: #f2f2f2; color: #111; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 id="title">Back to Buddy</h1>
+      <p id="text">Close this page and open Buddy.</p>
+      <a id="back" href="lifeos://files">Open Buddy</a>
+    </main>
+    <script>
+      // Where the phone's browser lands after Google's sign-in (src/lib/driveStore.ts → connectDrive).
+      var result = new URLSearchParams(location.search).get('drive');
+      var words = {
+        ok: ['Google Drive is connected', 'New files you add in Buddy now go to your Drive.'],
+        denied: ['Not connected', 'You closed or declined Google’s page. You can try again in Buddy.'],
+        noaccess: ['Not connected', 'The box that lets Buddy save files was left unticked. Try again in Buddy and tick it.'],
+        failed: ['That didn’t work', 'Try again in Buddy in a minute.']
+      };
+      if (words[result]) {
+        document.getElementById('title').textContent = words[result][0];
+        document.getElementById('text').textContent = words[result][1];
+        document.getElementById('back').href = 'lifeos://files?drive=' + result;
+      }
+    </script>
+  </body>
+</html>

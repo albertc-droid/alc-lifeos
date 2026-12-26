@@ -2,10 +2,11 @@
 // camera scans. A picked file is copied into the app's own folder until it's uploaded (so adding works offline), then
 // that copy is deleted. Opening downloads it to the cache and shows it with Quick Look (iPhone) or the app that opens
 // that type (Android). All from expo-file-system and expo-image-picker, which are already in the app: no reinstall.
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
+import { DriveError } from './drive';
 import { MAX_PICK } from './files';
 import type { Picked } from './filePickTypes';
 
@@ -67,21 +68,33 @@ export async function bodyOf(_p: Picked | null, local: string | null): Promise<B
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 }
 
+/** Send a file's bytes to an upload address (Google Drive's), straight from disk. Returns the answer. */
+export async function sendTo(url: string, _p: Picked | null, local: string | null, mime: string): Promise<{ status: number; body: string }> {
+  if (!local) throw new Error('nothing to send');
+  const res = await new File(local).upload(url, { httpMethod: 'PUT', uploadType: UploadType.BINARY_CONTENT, headers: { 'content-type': mime } });
+  return { status: res.status, body: res.body };
+}
+
 export function dropLocal(uri: string): void {
   try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* already gone */ }
 }
 
-/** Download to the cache (once) and show it; if the phone can't show that type, open it in the browser instead. */
-export async function openSigned(url: string, f: { id: string; ext?: string; name: string; mime?: string }): Promise<void> {
+/**
+ * Download to the cache (once) and show it; if the phone can't show that type, open `elsewhere` in the browser instead.
+ * `headers` is only asked for when the file has to be downloaded, so a copy already here opens offline.
+ */
+export async function openSigned(url: string, f: { id: string; ext?: string; name: string; mime?: string }, headers?: () => Promise<Record<string, string>>, elsewhere = url): Promise<void> {
   try {
     const dir = folder('files-open', Paths.cache);
     // Named as the file is called, so Quick Look's title and "Save to Files" keep the real name.
     const safe = f.name.replace(/[/\\:]/g, ' ').trim() || `${f.id}${f.ext ? `.${f.ext}` : ''}`;
     const sub = folder(f.id, dir);
     const dest = new File(sub, safe);
-    if (!dest.exists) await File.downloadFileAsync(url, dest, { idempotent: true });
+    if (!dest.exists) await File.downloadFileAsync(url, dest, { idempotent: true, headers: await headers?.() });
     await dest.preview({ title: f.name, mimeType: f.mime || undefined });
-  } catch {
-    await Linking.openURL(url);
+  } catch (e) {
+    // No key for Google: say why instead of opening a page that would ask them to sign in.
+    if (e instanceof DriveError) throw e;
+    await Linking.openURL(elsewhere);
   }
 }
