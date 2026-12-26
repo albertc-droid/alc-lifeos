@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { dueLabel } from '@/lib/dates';
 import { parseQuickAdd } from '@/lib/quickAdd';
 import { quickAddOptions, selectAreas, today, useStore } from '@/lib/store';
+import { repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
 import type { Task } from '@/lib/types';
 import { type, useTheme } from '@/theme';
@@ -22,6 +23,7 @@ export function useQuickPreview(text: string, defaults?: Partial<Task>) {
     if (area) bits.push(area.name);
     const due = p.due ?? defaults?.due;
     if (due) bits.push(withClock(dueLabel(due, d).text, p.time));
+    if (p.repeat) bits.push(repeatText(p.repeat));
     if (p.priority === 1) bits.push('High priority');
     return bits.length ? `→ ${bits.join(' · ')}` : null;
   }, [text, areas, d, defaults]);

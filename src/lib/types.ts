@@ -20,6 +20,17 @@ export interface Area extends Base {
 export type Priority = 1 | 2 | 3;
 export type Energy = 'low' | 'med' | 'high';
 
+/** How often a task comes round (v1.48.0). */
+export interface Repeat {
+  unit: 'day' | 'week' | 'month' | 'year';
+  /** Every n units */
+  n: number;
+  /** Weekly: which days, 0 = Sunday */
+  days?: number[];
+  /** Monthly and yearly: the day of the month, so the 31st stays the 31st after February */
+  day?: number;
+}
+
 export interface Task extends Base {
   title: string;
   notes?: string;
@@ -29,6 +40,15 @@ export interface Task extends Base {
   due?: string | null;
   /** "HH:MM" on `due`, on whatever clock the phone is on (v1.44.0): phones with Buddy buzz then. Only with a due day. */
   time?: string | null;
+  /** Comes round again (v1.48.0, repeat.ts): ticking it off brings the next one */
+  repeat?: Repeat | null;
+  /** The usual day and time while just this round was moved or snoozed; the next one goes back to them */
+  usual?: { due: string; time: string | null } | null;
+  /** The first task of its series, and the done one it came after (both set by repeat.ts) */
+  series?: ID;
+  after?: ID;
+  /** Taken back because the one before was un-ticked (not deleted by the user, which ends the series) */
+  unticked?: boolean;
   priority: Priority;
   energy?: Energy | null;
   done: boolean;

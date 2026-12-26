@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { dueLabel } from '@/lib/dates';
 import { tick } from '@/lib/haptics';
+import { repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
 import type { Area, Goal, Task } from '@/lib/types';
 import { font, PAGE, radius, type, useTheme, useWide, type Theme } from '@/theme';
@@ -447,7 +448,7 @@ export function TaskRow({ task, area, goal, today, onToggle, last }: { task: Tas
   const t = useTheme();
   const due = task.due ? dueLabel(task.due, today) : null;
   const late = !!due?.late && !task.done;
-  const meta = [due ? withClock(due.text, task.time, due.late) : null, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
+  const meta = [due ? withClock(due.text, task.time, due.late) : null, task.repeat && !task.done ? `↻ ${repeatText(task.repeat)}` : null, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
   return (
     <View style={[s.taskRow, { borderBottomColor: t.lineSoft, borderBottomWidth: last ? 0 : 1 }]}>
       <Check done={task.done} onPress={onToggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} />

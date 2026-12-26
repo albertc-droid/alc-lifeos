@@ -11,16 +11,17 @@ import { EBGaramond_600SemiBold } from '@expo-google-fonts/eb-garamond/600SemiBo
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { AppState, ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
 import { motionNote } from '@/components/Motion';
 import { Shortcuts } from '@/components/Shortcuts';
+import { ReminderNote } from '@/components/ReminderNote';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
-import { fixTelosEscapes, useStore } from '@/lib/store';
+import { fixTelosEscapes, keepRepeats, startRepeats, useStore } from '@/lib/store';
 import { startReminders, startReminderTaps } from '@/lib/reminderSync';
 import { startSync } from '@/lib/sync';
 import { startWidgets } from '@/lib/widgets';
@@ -49,8 +50,11 @@ export default function RootLayout() {
     if (!hydrated) return;
     fixTelosEscapes();
     startWidgets();
+    startRepeats();
     startReminders();
-    return startSync();
+    const back = AppState.addEventListener('change', (st) => { if (st === 'active') keepRepeats(); }); // a new day
+    const stop = startSync();
+    return () => { back.remove(); stop?.(); };
   }, [hydrated]);
 
   // A tapped reminder opens its task or page (v1.44.0); once the screens are up, so a tap that started Buddy works too.
@@ -113,6 +117,7 @@ export default function RootLayout() {
         </Stack>
       ) : null}
       {ready ? <UpdatedNote /> : null}
+      {ready ? <ReminderNote /> : null}
       {ready ? <Shortcuts /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>

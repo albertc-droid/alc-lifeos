@@ -10,9 +10,14 @@ import { parseQuickAdd } from '@/lib/quickAdd';
 import { taskMoment } from '@/lib/reminders';
 import { openPhoneSettings, useReminders } from '@/lib/reminderSync';
 import { quickAddOptions, selectAreas, selectGoals, today, uid, useStore } from '@/lib/store';
+import { anchored, comingDays, firstDue, repeatFrom, repeatText } from '@/lib/repeat';
 import { cleanClock, clockMinutes, withClock } from '@/lib/timeWords';
-import type { Energy, Priority, Task } from '@/lib/types';
+import type { Energy, Priority, Repeat, Task } from '@/lib/types';
 
+const REPEATS: { label: string; r: Repeat }[] = [
+  { label: 'Every day', r: { unit: 'day', n: 1 } }, { label: 'Weekdays', r: { unit: 'week', n: 1, days: [1, 2, 3, 4, 5] } },
+  { label: 'Every week', r: { unit: 'week', n: 1 } }, { label: 'Every month', r: { unit: 'month', n: 1 } },
+];
 const TIMES = ['09:00', '12:00', '15:00', '18:00', '20:00'];
 
 /** Create or edit a task in a glass sheet. Params: id (edit), or goalId / areaId / title (prefill a new one). */
@@ -35,6 +40,24 @@ export default function TaskEditor() {
   const [priority, setPriority] = useState<Priority>(existing?.priority ?? typed?.priority ?? 2);
   const [energy, setEnergy] = useState<Energy | null>(existing?.energy ?? null);
 
+  // How often it comes back (v1.48.0): a chip, or typed ("every monday and thursday"). A day is always needed, so one is filled in.
+  const [repeat, setRepeat] = useState<Repeat | null>(existing?.repeat ?? typed?.repeat ?? null);
+  const [often, setOften] = useState('');
+  const oftenOk = !often.trim() || !!repeatFrom(often);
+  const pickRepeat = (r: Repeat | null) => {
+    setRepeat(r);
+    if (!r) return;
+    const from = due && isValidYmd(due) && due >= d ? due : d;
+    if (!due || r.days?.length || r.day) setDue(firstDue(r, from));
+  };
+  const typeRepeat = (v: string) => { setOften(v); const hit = repeatFrom(v); if (hit) pickRepeat(hit.repeat); };
+  const rhythm = repeat && due && isValidYmd(due) ? anchored(repeat, due) : repeat;
+  const upcoming = existing?.repeat && !existing.done ? comingDays(existing, 1, '9999-12-31')[0] : undefined;
+  const skip = () => {
+    if (!existing || !upcoming) return;
+    useStore.getState().patch('tasks', existing.id, { due: upcoming, time: existing.usual ? existing.usual.time : existing.time ?? null, usual: null });
+    close();
+  };
   const dueOk = !due || isValidYmd(due);
   // The box takes "3pm" or "15.30"; what's saved is always "15:00". A time with no day means today, or tomorrow once it's gone.
   const clock = time.trim() ? cleanClock(time) : null;
@@ -44,7 +67,7 @@ export default function TaskEditor() {
   const [dayFromTime, setDayFromTime] = useState(false);
   const pickTime = (v: string) => {
     setTime(v);
-    if (due && !dayFromTime) return;
+    if (due && (!dayFromTime || repeat)) return; // one that repeats keeps its day
     const min = clockMinutes(cleanClock(v));
     setDue(min === null ? '' : min > now.getHours() * 60 + now.getMinutes() ? d : addDays(d, 1));
     setDayFromTime(min !== null);
@@ -56,10 +79,13 @@ export default function TaskEditor() {
   const close = () => closeSheet('/tasks');
 
   const save = () => {
-    if (!title.trim() || !dueOk || !timeOk) return;
+    if (!title.trim() || !dueOk || !timeOk || !oftenOk) return;
     const task: Task = {
       ...(existing ?? { id: uid(), done: false, createdAt: Date.now(), updatedAt: Date.now() }),
       title: title.trim(), notes: notes.trim() || undefined, areaId, goalId, due: due || null, time: due ? clock : null, priority, energy,
+      repeat: due ? rhythm : null,
+      // Snoozed or moved for this round, and only the title or notes changed now: its usual day and time stay remembered.
+      usual: existing?.usual && existing.due === due && (existing.time ?? null) === clock && repeatText(rhythm) === repeatText(existing.repeat) ? existing.usual : null,
     };
     upsert('tasks', task);
     close();
@@ -77,10 +103,10 @@ export default function TaskEditor() {
       onClose={close}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
-          {existing ? <ConfirmBtn label="Delete" onConfirm={() => { remove('tasks', existing.id); close(); }} /> : <View />}
+          {existing ? <ConfirmBtn label="Delete" confirmLabel={existing.repeat && !existing.done ? 'Tap again: stops it for good' : undefined} onConfirm={() => { remove('tasks', existing.id); close(); }} /> : <View />}
           <Row>
             <Btn kind="quiet" label="Cancel" onPress={close} />
-            <Btn label="Save" icon="checkmark" onPress={save} disabled={!title.trim() || !dueOk || !timeOk} />
+            <Btn label="Save" icon="checkmark" onPress={save} disabled={!title.trim() || !dueOk || !timeOk || !oftenOk} />
           </Row>
         </Row>
       }
@@ -89,7 +115,7 @@ export default function TaskEditor() {
 
       <Prop label="Due">
         <Row wrap>
-          <Chip label="None" active={!due} onPress={() => { pickDue(''); setTime(''); }} />
+          <Chip label="None" active={!due} onPress={() => { pickDue(''); setTime(''); setRepeat(null); setOften(''); }} />
           <Chip label="Today" active={due === d} onPress={() => pickDue(d)} />
           <Chip label="Tomorrow" active={due === addDays(d, 1)} onPress={() => pickDue(addDays(d, 1))} />
           <Chip label="Next week" active={due === addDays(d, 7)} onPress={() => pickDue(addDays(d, 7))} />
@@ -97,6 +123,17 @@ export default function TaskEditor() {
         <Field value={due} onChangeText={pickDue} placeholder="or type a date: YYYY-MM-DD" autoCapitalize="none" accessibilityLabel="Due date" />
         {due && dueOk ? <Muted>{dueLabel(due, d).text}</Muted> : null}
         {!dueOk ? <T v="small" c="ember">Use the format 2026-12-24.</T> : null}
+      </Prop>
+
+      <Prop label="Comes back">
+        <Row wrap>
+          <Chip label="Once" active={!repeat} onPress={() => { pickRepeat(null); setOften(''); }} />
+          {REPEATS.map((x) => <Chip key={x.label} label={x.label} active={!often.trim() && !!rhythm && repeatText(rhythm) === repeatText(anchored(x.r, due && isValidYmd(due) ? due : d))} onPress={() => { setOften(''); pickRepeat(x.r); }} />)}
+        </Row>
+        <Field value={often} onChangeText={typeRepeat} placeholder="or type it: every monday and thursday" autoCapitalize="none" accessibilityLabel="How often" />
+        {!oftenOk ? <T v="small" c="ember">Try “every monday”, “every 2 weeks” or “every month on the 25th”.</T>
+          : rhythm ? <Muted>{`${repeatText(rhythm)}. Tick it off and the next one appears.`}</Muted> : null}
+        {upcoming ? <Row><Btn small kind="ghost" icon="play-skip-forward-outline" label={`Skip to ${dueLabel(upcoming, d).text.replace('Tomorrow', 'tomorrow')}`} onPress={skip} /></Row> : null}
       </Prop>
 
       <Prop label="Remind me at">
