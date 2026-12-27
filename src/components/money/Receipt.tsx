@@ -149,6 +149,7 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
         : draft.amount === null ? <Muted style={{ color: t.ember }}>The total wasn’t readable. Type it in.</Muted>
         : <Muted>{`Check the amount: ${n === null ? '–' : fmtMoney(n, m.currency)}.${by ? ` Read by ${by}.` : ''}`}</Muted>}
       {draft.foreign ? <Muted style={{ color: t.ember }}>{`This receipt is in ${draft.foreign}. The amount isn’t converted, so change it to ${m.currency}.`}</Muted> : null}
+      {draft.items?.length ? <Muted>{`${draft.items.length} ${draft.items.length === 1 ? 'item' : 'items'} read. Tap Split it to share them out.`}</Muted> : null}
       {twin ? <Muted style={{ color: t.ember }}>{`You already logged ${fmtMoney(twin.amount, m.currency)}${twin.note ? ` for ${twin.note}` : ''} (${pastDayLabel(twin.date, d).toLowerCase()}). Is this the same one?`}</Muted> : null}
 
       <View style={{ gap: 8 }}>

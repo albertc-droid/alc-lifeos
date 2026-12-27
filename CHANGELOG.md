@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.50.0 (2026-12-27)
+- **Split a bill from a photo.** Open **Split a bill** and tap **Snap the receipt** (or choose a photo): the total, the shop and each item fill in by themselves. Add who you're with, tap who had what, done.
+- It warns you if a line seems to be missing, or if you already logged that bill.
+
 ## 1.49.0 (2026-12-26)
 - **Split a bill.** Equally, by what each person had (tax and service are shared fairly), or by amounts you type. Start it from Money → Actions → **Split bills**, the spend box, a snapped receipt (**Split it**), a past spend in History, or search.
 - **Or just tell Buddy:** "split 300k dinner with Sam and Leo", "Sam paid 200k, split with me", and later "Sam paid me back".

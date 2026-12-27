@@ -80,7 +80,7 @@ The app should look and feel like Notion and Stoic, with Liquid Glass elements s
 - No press animations on the glass yet (haptics since v1.18.2).
 
 ## Split bill (v1.49.0)
-A normal glass sheet, top to bottom: total and what for, **With** (name chips, earlier names and People as one-tap suggestions), **Who paid**, **Equally / By item / Amounts**, then each person's part; the button says what will be logged ("Log my share · Rp100.000"). Saved, it shows each person with **Mark paid**, then Edit, Remove split and Share. The list page leads with the total owed to you, one block per person (Paid, Remind). Buddy's card reads "Split bill", the whole amount, who owes what, with **Open** and Undo.
+A normal glass sheet, top to bottom: **Snap the receipt / Choose a photo** (with a small thumbnail and a line saying what was read; the items list shows even before anyone is added), total and what for, **With** (name chips, earlier names and People as one-tap suggestions), **Who paid**, **Equally / By item / Amounts**, then each person's part; the button says what will be logged ("Log my share · Rp100.000"). Saved, it shows each person with **Mark paid**, then Edit, Remove split and Share. The list page leads with the total owed to you, one block per person (Paid, Remind). Buddy's card reads "Split bill", the whole amount, who owes what, with **Open** and Undo.
 
 ## Google Drive in Files (v1.47.0)
 In Files' **Storage** section: a one-line offer and **Connect Google Drive**; once connected, the Google account, its meter, and **Disconnect** (two taps), then Buddy's own meter for older files. A dead connection shows **Reconnect**. Coming back from Google shows one callout.
