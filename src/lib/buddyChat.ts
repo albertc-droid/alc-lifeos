@@ -10,6 +10,7 @@ import { getMoney } from './moneyActions';
 import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
+import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
 import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
 import { newDate, renewed } from './renewals';
@@ -71,7 +72,35 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   const secret = privateFactSaid(msg);
   b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}), ...(secret ? { sealed: true } : {}) });
   if (secret) { keepPrivate(secret, day, !!opts?.voice); return; }
+  const asked = affordQuestion(msg);
+  if (asked) { answerAfford(asked); return; }
   await runBuddy(day);
+}
+
+/** "Can I afford…?", or the price after Buddy asked for it (v1.51.0). */
+function affordQuestion(msg: string): AffordAsk | null {
+  // The message just pushed is last; the one before it is what it may be answering.
+  const prev = useBuddy.getState().chat.at(-2);
+  const price = prev?.role === 'buddy' && prev.priceFor !== undefined ? priceReply(msg) : null;
+  return price !== null ? { item: prev!.priceFor!, price } : affordAsk(msg);
+}
+
+/** The app answers from the Money records by itself: no AI does the sums, and none sees the balances. */
+function answerAfford({ item, price }: AffordAsk): void {
+  const push = (text: string, more: Partial<ChatMsg> = {}) => useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), ...more });
+  const s = useStore.getState();
+  const money = getMoney();
+  if (s.money?.main?.buddy === false) {
+    push('I’m switched off from your money. You can still ask under Money → Actions → Can I afford it?');
+    return;
+  }
+  if (price === null) { push('How much is it?', { priceFor: item }); return; }
+  const a = canAfford({
+    money: s.money?.main, spends: Object.values(s.spends ?? {}), incomes: Object.values(s.incomes ?? {}), bills: Object.values(s.bills ?? {}),
+    pots: Object.values(s.pots ?? {}), wants: Object.values(s.wants ?? {}), worth: Object.values(s.worth ?? {}), journal: s.journal,
+  }, item, price, today(), Object.values(s.facts ?? {}).filter((x) => !x.deleted).map((x) => x.text));
+  tap();
+  push(affordReply(a, today(), money.currency), { brief: affordBrief(a, money.currency), note: 'Worked out by the app from your Money records, not by an AI.' });
 }
 
 /** "Remember privately: …" (v1.45.0): the app keeps it by itself. No AI is asked, so no AI hears it. */
