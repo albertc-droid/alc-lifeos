@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Budgets } from '@/components/money/Budgets';
 import { FlowPill, History, type HistoryView } from '@/components/money/History';
 import { Actions, HomeTop, SideTab, Summary, type HomeSide } from '@/components/money/Home';
+import { AffordTab } from '@/components/money/Afford';
 import { BottomNav, goBack, M, Page, Pill, TopBar, type MoneyTab, type PageHandle } from '@/components/money/kit';
 import { BillsTab, CurrencyPicker, MoneySettingsToggle, WaitTab, WorthTab } from '@/components/money/parts';
 import { Pockets } from '@/components/money/Pockets';
@@ -13,8 +14,8 @@ import { Btn } from '@/components/ui';
 import { runAutoBills, smooth } from '@/lib/moneyActions';
 import { today } from '@/lib/store';
 
-type Sub = 'bills' | 'worth' | 'wait' | 'split';
-const SUBS: Record<Sub, string> = { bills: 'Bills', worth: 'Net worth', wait: 'Wait list', split: 'Split bills' };
+type Sub = 'afford' | 'bills' | 'worth' | 'wait' | 'split';
+const SUBS: Record<Sub, string> = { afford: 'Can I afford it?', bills: 'Bills', worth: 'Net worth', wait: 'Wait list', split: 'Split bills' };
 /** Older links used other names for the tabs. */
 const TABS: Record<string, MoneyTab> = { home: 'home', spend: 'home', pockets: 'pockets', pots: 'pockets', budgets: 'budgets', history: 'history', settings: 'settings' };
 
@@ -38,7 +39,7 @@ export default function Money() {
   if (sub) {
     return (
       <Page top={<TopBar title={SUBS[sub]} right={<HideAmounts />} />}>
-        {sub === 'bills' ? <BillsTab d={d} /> : sub === 'worth' ? <WorthTab d={d} /> : sub === 'split' ? <SplitsTab d={d} /> : <WaitTab d={d} />}
+        {sub === 'afford' ? <AffordTab d={d} /> : sub === 'bills' ? <BillsTab d={d} /> : sub === 'worth' ? <WorthTab d={d} /> : sub === 'split' ? <SplitsTab d={d} /> : <WaitTab d={d} />}
       </Page>
     );
   }

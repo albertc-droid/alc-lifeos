@@ -61,7 +61,7 @@ export function Summary({ d, onPockets }: { d: string; onPockets: () => void }) 
 /** "Rp5.394.765" → "Rp 5.394.765" for the big numbers, as in the look. */
 export const spaced = (s: string) => s.replace(/^(−?)Rp(?=[\d•])/, '$1Rp ');
 
-export function Actions({ d, open }: { d: string; open: (tab: 'bills' | 'worth' | 'wait' | 'split') => void }) {
+export function Actions({ d, open }: { d: string; open: (tab: 'afford' | 'bills' | 'worth' | 'wait' | 'split') => void }) {
   const k = useInk();
   const m = useMoney();
   const { f } = useMoneyFmt();
@@ -72,6 +72,7 @@ export function Actions({ d, open }: { d: string; open: (tab: 'bills' | 'worth' 
   const ready = wantsReady(wants, d);
   const debts = openDebts(useStore(useShallow(selectSpends)));
   const rows: { icon: IconName; title: string; sub: string; alert?: boolean; onPress: () => void }[] = [
+    { icon: 'help-circle-outline', title: 'Can I afford it?', sub: 'A straight answer from your money', onPress: () => open('afford') },
     { icon: 'receipt-outline', title: 'Bills & subscriptions', sub: due.length ? `${due[0].bill.name} · ${f(due[0].bill.amount)} · ${due[0].text}` : bills.length ? 'Nothing due this week' : 'Add rent, phone, streaming…', alert: due.some((x) => daysBetween(d, x.bill.due) < 0), onPress: () => open('bills') },
     { icon: 'people-outline', title: 'Split bills', sub: debts.length ? [owedTotal(debts) ? `${f(owedTotal(debts))} owed to you` : null, owedTotal(debts, true) ? `you owe ${f(owedTotal(debts, true))}` : null].filter(Boolean).join(' · ') : 'Share a bill and track who paid', onPress: () => open('split') },
     { icon: 'hourglass-outline', title: 'Wait list', sub: ready.length ? `Still want ${ready[0].name}?` : 'Park something before buying it', alert: !!ready.length, onPress: () => open('wait') },
