@@ -260,7 +260,7 @@ export function actions(today: string): Place[] {
     { id: 'new-note', title: 'New note', sub: 'A full page to write on', icon: 'create-outline', href: { pathname: '/note', params: { new: '1' } }, words: 'add write idea create' },
     { id: 'new-entry', title: 'Write in your journal', sub: 'A free entry for today', icon: 'pencil-outline', href: { pathname: '/entry', params: { kind: 'free', date: today } }, words: 'journal entry diary new' },
     { id: 'receipt', title: 'Snap a receipt', sub: 'A photo becomes a spend', icon: 'camera-outline', href: { pathname: '/spend', params: { receipt: '1' } }, words: 'scan photo struk nota bill spend camera money log' },
-    { id: 'split', title: 'Split a bill', sub: 'Share it and track who paid', icon: 'people-outline', href: '/split', words: 'split bill friends dinner patungan bagi share owe' },
+    { id: 'split', title: 'Split a bill', sub: 'Share it and track who paid', icon: 'people-outline', href: '/split', words: 'split bill friends dinner patungan bagi share owe receipt photo scan struk' },
     { id: 'focus', title: 'Start focus', sub: 'A focus timer', icon: 'timer-outline', href: '/focus', words: 'focus timer pomodoro deep work' },
     { id: 'capture', title: 'Quick capture', sub: 'One line: a task, note, bug or spark', icon: 'flash-outline', href: '/capture', words: 'add jot friction bugged spark' },
     { id: 'morning', title: 'Morning guide', sub: 'Journal, one question at a time', icon: 'partly-sunny-outline', href: { pathname: '/entry', params: { kind: 'morning', date: today } }, words: 'stoic morning journal' },

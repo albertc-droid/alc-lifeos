@@ -7,10 +7,10 @@ import { useStore } from '@/lib/store';
 
 /**
  * Split a bill (v1.49.0). `id` opens that spend: its split if it has one, else the editor to split it. Without one it starts
- * blank, or from the receipt just read.
+ * blank, or from the receipt just read. `receipt=1` opens the camera straight away on phones (v1.50.0).
  */
 export default function SplitSheet() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, receipt } = useLocalSearchParams<{ id?: string; receipt?: string }>();
   const [draft] = useState(takeSplitDraft);
   const [saved, setSaved] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -19,7 +19,7 @@ export default function SplitSheet() {
   return (
     <Sheet title={view ? 'Split bill' : 'Split a bill'} onClose={() => closeSheet()}>
       {view ? <SplitView spend={spend!} onEdit={() => setEditing(true)} />
-        : <SplitEditor spend={spend} draft={draft} onSaved={(x) => { setSaved(x); setEditing(false); router.setParams({ id: x }); }} />}
+        : <SplitEditor spend={spend} draft={draft} snap={receipt === '1' && !saved} onSaved={(x) => { setSaved(x); setEditing(false); router.setParams({ id: x }); }} />}
     </Sheet>
   );
 }

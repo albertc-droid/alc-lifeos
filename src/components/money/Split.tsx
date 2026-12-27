@@ -2,21 +2,23 @@
 // share as the spend; the others' parts wait until they're marked paid. Also the Money page that lists who owes whom.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { Platform, Pressable, Share, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, Share, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { useMoney, useMoneyFmt } from '@/components/Money';
 import { Btn, Chip, Field, Muted, RemoveX, Row, Section, Segmented, T } from '@/components/ui';
 import { spendCategory } from '@/lib/buddy';
-import { fmtDay } from '@/lib/dates';
+import { fmtDay, pastDayLabel } from '@/lib/dates';
 import { success, tick } from '@/lib/haptics';
 import { fmtMoney, parseAmount, parseWant } from '@/lib/money';
 import { addSpend, smooth } from '@/lib/moneyActions';
+import { alreadyLogged, draftFrom, type Draft } from '@/lib/receipt';
+import { canSnap, keepReceipt, pickReceipt, readReceipt, type Photo } from '@/lib/receiptRead';
 import { byPerson, equalParts, itemParts, makeSplit, openDebts, owedTotal, settled, shareText, splitLine, splitNames, type Debt, type SplitItem } from '@/lib/split';
 import type { SplitDraft } from '@/lib/splitDraft';
 import { selectSpends, today, uid, useStore } from '@/lib/store';
 import type { Spend } from '@/lib/types';
-import { useTheme } from '@/theme';
+import { radius, useTheme } from '@/theme';
 
 type Mode = 'equal' | 'items' | 'custom';
 
@@ -90,12 +92,74 @@ export function SplitView({ spend, onEdit }: { spend: Spend; onEdit: () => void 
   );
 }
 
+// ---------- the receipt's photo ----------
+
+/** Snap or choose a receipt and have it read. `auto`: the camera opens by itself (phones). */
+function PhotoBill({ auto, photo, onRead }: { auto?: boolean; photo?: Photo | null; onRead: (read: Draft, photo: Photo) => void }) {
+  const t = useTheme();
+  const m = useMoney();
+  const [reading, setReading] = useState(false);
+  const [msg, setMsg] = useState('');
+  // A photo cancelled or replaced while it's being read: its answer is dropped.
+  const run = useRef(0);
+
+  const snap = async (from: 'camera' | 'library') => {
+    const mine = ++run.current;
+    try {
+      const got = await pickReceipt(from);
+      if (mine !== run.current || got === null) return;
+      if (got === 'denied') { setMsg('Buddy isn’t allowed to use the camera. Turn it on in the phone’s Settings → Buddy → Camera, or choose a photo.'); return; }
+      setMsg('');
+      setReading(true);
+      try {
+        const { read } = await readReceipt(got);
+        if (mine === run.current) onRead(draftFrom(read, m.categories, m.currency, today()), got);
+      } catch (e) {
+        if (mine === run.current) setMsg(e instanceof Error ? e.message : 'Couldn’t read it.');
+      }
+    } catch {
+      if (mine === run.current) setMsg('That photo couldn’t be opened. Try another one.');
+    }
+    if (mine === run.current) setReading(false);
+  };
+
+  // Once the sheet has settled: iPhones refuse to open the camera while a sheet is still on its way in.
+  useEffect(() => {
+    if (!auto || !canSnap) return;
+    const id = setTimeout(() => void snap('camera'), 700);
+    return () => clearTimeout(id);
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { run.current++; }, []);
+
+  if (reading) {
+    return (
+      <Row style={{ gap: 8 }}>
+        <ActivityIndicator color={t.mute} />
+        <View style={{ flex: 1 }} accessibilityLiveRegion="polite"><T v="bodyMedium">Reading your receipt…</T></View>
+        <Btn small kind="quiet" label="Cancel" onPress={() => { run.current++; setReading(false); }} />
+      </Row>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Row style={{ gap: 10 }}>
+        {photo ? <Image source={{ uri: photo.uri }} accessibilityLabel="Your receipt" resizeMode="cover" style={{ width: 40, height: 52, borderRadius: radius.s, backgroundColor: t.block }} /> : null}
+        <Row wrap style={{ gap: 8, flex: 1 }}>
+          {canSnap ? <Btn small kind="ghost" icon="camera-outline" label={photo ? 'Snap again' : 'Snap the receipt'} onPress={() => void snap('camera')} /> : null}
+          <Btn small kind={canSnap ? 'quiet' : 'ghost'} icon="image-outline" label={canSnap ? 'Choose a photo' : 'Use a receipt photo'} onPress={() => void snap('library')} />
+        </Row>
+      </Row>
+      {msg ? <Muted style={{ color: t.ember }}>{msg}</Muted> : null}
+    </View>
+  );
+}
+
 // ---------- making or changing one ----------
 
 interface Line extends SplitItem { id: string }
 
-/** `spend`: an existing one to split or re-split. `draft`: from a receipt. `onSaved` gets the spend's id. */
-export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: SplitDraft | null; onSaved: (id: string) => void }) {
+/** `spend`: an existing one to split or re-split. `draft`: from a receipt. `snap`: open the camera. `onSaved` gets the spend's id. */
+export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; draft?: SplitDraft | null; snap?: boolean; onSaved: (id: string) => void }) {
   const t = useTheme();
   const m = useMoney();
   const { f } = useMoneyFmt();
@@ -118,6 +182,19 @@ export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: 
   const [custom, setCustom] = useState<Record<string, string>>(() => Object.fromEntries((was?.shares ?? []).map((x) => [x.name, String(x.amount)])));
   const [items, setItems] = useState<Line[]>(() => (draft?.items ?? []).map((x) => ({ ...x, id: uid(), who: [] })));
   const [item, setItem] = useState('');
+  // A receipt read right here (v1.50.0).
+  const [shot, setShot] = useState<{ read: Draft; photo: Photo } | null>(null);
+  const keep = useStore((s) => !!s.settings.keepReceipts);
+
+  const fill = (read: Draft, photo: Photo) => {
+    smooth();
+    setShot({ read, photo });
+    setTotal(read.amount === null ? '' : String(read.amount));
+    if (!note.trim()) setNote(read.note);
+    setItems((read.items ?? []).map((x) => ({ ...x, id: uid(), who: [] })));
+    setCustom({});
+    setMode(read.items?.length ? 'items' : 'equal');
+  };
 
   const suggestions = useMemo(() => {
     const known = [...splitNames(spends), ...Object.values(people ?? {}).filter((p) => !p.deleted).map((p) => p.name)];
@@ -162,6 +239,11 @@ export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: 
   const ready = !!bill && others.length > 0 && !!parts && !over && (mode !== 'items' || items.length > 0);
   const extra = bill !== null && itemsSum > 0 ? Math.round((bill - itemsSum) * 100) / 100 : 0;
   const everyone = ['Me', ...others];
+  const when = shot?.read.date ?? draft?.date ?? d;
+  // A new spend that looks like one already logged would be counted twice.
+  const twin = !spend && shot ? alreadyLogged(spends, bill, when) : null;
+  // Tax and service rarely reach a quarter of the bill: a bigger gap means a line was probably missed.
+  const short = mode === 'items' && bill !== null && itemsSum > 0 && itemsSum < bill * 0.75;
 
   const save = () => {
     if (!ready || !parts || bill === null) return;
@@ -170,19 +252,30 @@ export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: 
     made.split.shares = made.split.shares.map((x) => ({ ...x, paidOn: was?.shares.find((o) => o.name === x.name && o.amount === x.amount)?.paidOn ?? null }));
     if (was?.by && was.by === payer && spend?.amount === made.amount) made.split.settledOn = was.settledOn;
     success();
-    const categoryId = spend?.categoryId ?? spendCategory(draft?.categoryId ?? null, note, m.categories);
+    const categoryId = spend?.categoryId ?? spendCategory(shot?.read.categoryId ?? draft?.categoryId ?? null, note, m.categories);
+    if (keep && shot) void keepReceipt(shot.photo, note.trim(), when).catch(() => false);
     if (spend) {
       useStore.getState().patch('spends', spend.id, { amount: made.amount, note: note.trim() || undefined, split: made.split });
       onSaved(spend.id);
     } else {
-      onSaved(addSpend({ amount: made.amount, categoryId, note: note.trim(), date: draft?.date ?? d, split: made.split }).spend.id);
+      onSaved(addSpend({ amount: made.amount, categoryId, note: note.trim(), date: when, split: made.split }).spend.id);
     }
   };
 
   return (
     <View style={{ gap: 16 }}>
+      <PhotoBill auto={snap} photo={shot?.photo} onRead={fill} />
+      {shot ? (
+        <View style={{ gap: 4 }} accessibilityLiveRegion="polite">
+          <Muted>{shot.read.amount === null ? 'The total wasn’t readable. Type it in, so tax and service are counted.'
+            : items.length ? `Read ${items.length} ${items.length === 1 ? 'item' : 'items'}${when !== d ? ` from ${pastDayLabel(when, d).toLowerCase()}` : ''}. Check them against the receipt.`
+            : 'Read the total, but not the items. Split it equally, or add them under By item.'}</Muted>
+          {shot.read.foreign ? <Muted style={{ color: t.ember }}>{`This receipt is in ${shot.read.foreign}. Amounts aren’t converted, so change them to ${m.currency}.`}</Muted> : null}
+          {twin ? <Muted style={{ color: t.ember }}>{`You already logged ${fmtMoney(twin.amount, m.currency)}${twin.note ? ` for ${twin.note}` : ''}. To split that one, open it in Money → History → Split.`}</Muted> : null}
+        </View>
+      ) : null}
       <Row style={{ gap: 8, alignItems: 'flex-start' }}>
-        <View style={{ flex: 2 }}><Field value={total} onChangeText={setTotal} placeholder="Total bill" keyboardType="decimal-pad" accessibilityLabel="Total bill" autoFocus={!total && !items.length} /></View>
+        <View style={{ flex: 2 }}><Field value={total} onChangeText={setTotal} placeholder="Total bill" keyboardType="decimal-pad" accessibilityLabel="Total bill" autoFocus={!total && !items.length && !snap} /></View>
         <View style={{ flex: 3 }}><Field value={note} onChangeText={setNote} placeholder="What for" accessibilityLabel="What the bill was for" /></View>
       </Row>
 
@@ -237,6 +330,7 @@ export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: 
                 <View style={{ flex: 1 }}><Field value={item} onChangeText={setItem} onSubmitEditing={addItem} submitBehavior="submit" returnKeyType="done" placeholder="Fried rice 45k" accessibilityLabel="Add an item and its price" /></View>
                 <Btn small kind="ghost" icon="add" label="Add" onPress={addItem} disabled={parseWant(item).price === null} />
               </Row>
+              {short ? <Muted style={{ color: t.ember }}>{`The items add up to only ${f(itemsSum)}. One may be missing: check the receipt.`}</Muted> : null}
               <Muted>
                 {!items.length ? 'Add what was ordered, then tap who had it.'
                   : `Tap who had each one. Nobody tapped means shared by all.${extra > 0 ? ` The extra ${f(extra)} (tax, service) is shared in proportion.` : extra < 0 ? ` The bill is ${f(-extra)} under the items (a discount?), shared in proportion.` : ''}`}
@@ -259,7 +353,17 @@ export function SplitEditor({ spend, draft, onSaved }: { spend?: Spend; draft?: 
             </View>
           ) : <Muted>Type the total.</Muted>}
         </>
-      ) : <Muted>Add who you’re splitting with.</Muted>}
+      ) : (
+        <View style={{ gap: 4 }}>
+          {items.map((x) => (
+            <Row key={x.id} style={{ gap: 8 }}>
+              <T v="body" style={{ flex: 1 }}>{x.name}</T>
+              <T v="body">{f(x.price)}</T>
+            </Row>
+          ))}
+          <Muted>{items.length ? 'Now add who you’re with, then tap who had what.' : 'Add who you’re splitting with.'}</Muted>
+        </View>
+      )}
 
       <View style={{ alignItems: 'flex-end' }}>
         <Btn label={spend ? 'Save split' : parts && ready ? `Log my share · ${f(parts[0])}` : 'Log my share'} icon="checkmark" onPress={save} disabled={!ready} />
@@ -286,7 +390,10 @@ export function SplitsTab({ d }: { d: string }) {
 
   return (
     <View style={{ gap: 20 }}>
-      <Btn icon="add" label="Split a bill" onPress={() => router.push('/split')} />
+      <View style={{ gap: 8 }}>
+        <Btn icon="add" label="Split a bill" onPress={() => router.push('/split')} />
+        {canSnap ? <Btn kind="ghost" icon="camera-outline" label="Snap a receipt to split" onPress={() => router.push({ pathname: '/split', params: { receipt: '1' } })} /> : null}
+      </View>
       {debts.length ? (
         <View>
           <T v="title">{f(owed)}</T>
