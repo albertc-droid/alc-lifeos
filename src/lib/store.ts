@@ -5,6 +5,7 @@ import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd, type QuickAddOptions } from './quickAdd.ts';
 import { DEFAULT_HEADS_UP } from './reminders.ts';
 import { tidyRepeats } from './repeat.ts';
+import { RESET_ID } from './reset.ts';
 import { toClock } from './timeWords.ts';
 import { tap, tick } from './haptics.ts';
 import { parseFriction, parseSpark } from './why.ts';
@@ -289,8 +290,11 @@ const live = <T extends { deleted?: boolean }>(r: Record<string, T>) => Object.v
 
 export const selectAreas = (s: State) => live(s.areas).sort((a, b) => a.order - b.order);
 export const selectHabits = (s: State) => live(s.habits).sort((a, b) => a.order - b.order);
-export const selectGoals = (s: State) => live(s.goals).sort((a, b) => (a.target ?? '9999').localeCompare(b.target ?? '9999'));
+/** The ones picked for the year first, then by date. */
+export const selectGoals = (s: State) => live(s.goals).sort((a, b) => Number(!!b.pickedFor) - Number(!!a.pickedFor) || (a.target ?? '9999').localeCompare(b.target ?? '9999'));
 export const selectTasks = (s: State) => live(s.tasks);
+/** The last reset and the next check-in (v1.52.0). */
+export const selectReset = (s: State) => (s.prefs?.[RESET_ID]?.deleted ? undefined : s.prefs?.[RESET_ID]);
 export const selectTelos = (s: State) => (s.telos?.[TELOS_ID]?.deleted ? undefined : s.telos?.[TELOS_ID]);
 export const selectPeople = (s: State) => live(s.people ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectAssets = (s: State) => live(s.assets ?? {}).sort((a, b) => a.name.localeCompare(b.name));

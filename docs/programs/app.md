@@ -131,6 +131,14 @@ Collection `facts` (`Fact`: text, private?, createdAt). Pure logic in **`src/lib
 - **Changing a private fact in ordinary words** seals that message afterwards, so it stays out of an online AI's history.
 - **Limits:** locking a fact later doesn't clean older chat messages (the page says to start a new chat); a spoken fact has been through online speech-to-text; what the local model writes into tasks or notes at the user's request is ordinary data.
 
+## New Year reset (v1.52.0)
+- **Page** `src/app/reset.tsx` (`/reset`), **rules** `src/lib/reset.ts` (pure, `tests/reset.test.ts`), **draft** `src/lib/resetStore.ts` (this device, `lifeos-reset-v1`), **way in** `src/components/ResetCard.tsx`: a card on Today (morning and evening) and Goals when `resetDue` says so (26 Dec to 14 Jan with none in the last 45 days, or the check-in day has come), a quiet line on Goals otherwise; also in search.
+- **Name:** "New Year reset" from 15 Dec to 31 Jan, else "Goals check-in". `goalYear` = the year the goals are for.
+- **Steps:** look back (`resetLook`, since the last reset or the first day anything was noted, at most a year; all on the device), goals, stale tasks (`staleTasks`: over 7 days late, or over 14 days old with no day; never repeating ones), up to 3 picks, save. Empty steps are left out.
+- **Saving:** `planReset` gives the records to write, only ones that change. `Goal.pickedFor` ("2027") marks the picks (first on Goals, a tag, and in Buddy's snapshot). A first step is read by `parseQuickAdd` and becomes a task linked to the goal. The Undo writes the old records back and returns to the last card with the answers.
+- **Synced record:** `prefs` / `reset`: `last`, `next` (91 days on; a phone heads-up through `goalsOn` in `reminders.ts`), `note` (shown next time), `hiddenUntil` ("Later").
+- **Suggest a first step:** `askAI` with `STEP_SYSTEM`, on every AI route; `parseStepIdea` always gives a line with a day.
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

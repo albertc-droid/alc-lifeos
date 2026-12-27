@@ -80,6 +80,7 @@ export default function RootLayout() {
           <Stack.Screen name="entry" />
           <Stack.Screen name="insights" />
           <Stack.Screen name="interview" />
+          <Stack.Screen name="reset" />
           <Stack.Screen name="people" />
           <Stack.Screen name="person" />
           <Stack.Screen name="drift" />

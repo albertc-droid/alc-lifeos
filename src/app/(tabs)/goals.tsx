@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { ResetCard } from '@/components/ResetCard';
 import { WhyCard } from '@/components/WhyCard';
 import {
   Btn, Check, Chip, ConfirmBtn, Divider, Empty, Field, Muted, Progress, RemoveX, Row, Screen, Section, T, Tag, Toggle,
@@ -43,6 +44,8 @@ export default function Goals() {
       sub={active.length ? `${active.length} active · ${avg}% average progress` : 'Pick a season and aim at something.'}
       right={<Btn small label="New" icon="add" onPress={() => { setPrefillArea(null); setAdding((v) => !v); }} />}
     >
+      <ResetCard always />
+
       <WhyCard><Sparks /></WhyCard>
 
       {adding || !goals.length ? <NewGoal key={prefillArea ?? 'new'} initialAreaId={prefillArea} onDone={() => { setAdding(false); setPrefillArea(null); }} /> : null}
@@ -125,6 +128,7 @@ function GoalPage({ goal: g, area, openTasks }: { goal: Goal; area?: Area; openT
   return (
     <View style={{ gap: 12 }}>
       <Row wrap style={{ gap: 6 }}>
+        {g.pickedFor ? <Tag label={g.pickedFor} color={t.ember} /> : null}
         {area ? <Tag label={area.name} color={area.color} /> : <Tag label="No area" />}
         {g.target ? <Tag label={`by ${fmtDay(g.target)}`} /> : null}
         {left !== null ? <T v="metaMedium" c={left < 0 ? 'ember' : 'mute'}>{left < 0 ? `${-left}d past` : `${left}d left`}</T> : null}

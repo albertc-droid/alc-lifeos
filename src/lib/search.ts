@@ -7,6 +7,7 @@
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
 import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { repeatText } from './repeat.ts';
+import { resetName } from './reset.ts';
 import { withClock } from './timeWords.ts';
 import { fmtMoney, maskMoney, parseAmount } from './money.ts';
 import { agoText, driftState, dueText, gapLabel } from './drift.ts';
@@ -265,6 +266,7 @@ export function actions(today: string): Place[] {
     { id: 'capture', title: 'Quick capture', sub: 'One line: a task, note, bug or spark', icon: 'flash-outline', href: '/capture', words: 'add jot friction bugged spark' },
     { id: 'morning', title: 'Morning guide', sub: 'Journal, one question at a time', icon: 'partly-sunny-outline', href: { pathname: '/entry', params: { kind: 'morning', date: today } }, words: 'stoic morning journal' },
     { id: 'evening', title: 'Evening review', sub: 'Journal, Seneca’s three questions', icon: 'moon-outline', href: { pathname: '/entry', params: { kind: 'evening', date: today } }, words: 'stoic evening journal reflect' },
+    { id: 'reset', title: resetName(today), sub: 'Look back, clear out, pick up to three goals', icon: 'flag-outline', href: '/reset', words: 'new year reset resolutions goals season quarter check-in look back tahun baru resolusi' },
     { id: 'plan', title: 'Plan the week', sub: 'Sunday planning', icon: 'calendar-outline', href: '/plan', words: 'weekly plan outcomes sunday' },
     { id: 'rescore', title: 'Rescore your wheel', sub: 'One life area at a time', icon: 'pie-chart-outline', href: { pathname: '/review', params: { score: '1' } }, words: 'wheel of life score areas' },
   ];
