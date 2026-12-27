@@ -1430,7 +1430,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   L.push('', `GOALS (${active.length} active):`);
   for (const g of active.slice(0, lean ? 5 : 12)) {
     const steps = lean ? '' : g.milestones.map((m) => `${m.done ? '✓' : '☐'} ${one(m.title, 60)}`).join('; ');
-    const bits = [areaName(g.areaId), g.target ? `target ${g.target}` : '', `${Math.round(goalProgress(g) * 100)}%`].filter(Boolean).join(', ');
+    const bits = [g.pickedFor ? `one of their top goals for ${g.pickedFor}` : '', areaName(g.areaId), g.target ? `target ${g.target}` : '', `${Math.round(goalProgress(g) * 100)}%`].filter(Boolean).join(', ');
     L.push(`- g:${g.id} ${one(g.title, 100)} (${bits})${g.why ? ` why: ${one(g.why, lean ? 80 : 140)}` : ''}${steps ? ` steps: ${steps}` : ''}`);
   }
   if (!active.length) L.push('- none');

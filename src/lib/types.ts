@@ -70,6 +70,8 @@ export interface Goal extends Base {
   target?: string | null;
   milestones: Milestone[];
   status: 'active' | 'achieved';
+  /** "2027": one of the (up to three) goals picked in the last reset (v1.52.0) */
+  pickedFor?: string | null;
   createdAt: number;
 }
 
@@ -522,10 +524,21 @@ export interface Read extends Base {
   createdAt: number;
 }
 
-/** Synced preferences, one record id `main` (v1.23.0): the hub's pinned tiles. */
+/** Synced preferences: record `main` (v1.23.0) has the hub's pinned tiles. */
 export interface Prefs extends Base {
   /** Hub tile ids pinned to the top, in order */
   hubPinned?: string[];
+  /** Record `reset` (v1.52.0): the last New Year reset or goals check-in (reset.ts) */
+  reset?: {
+    /** YYYY-MM-DD */
+    last?: string | null;
+    /** When Buddy brings the goals back */
+    next?: string | null;
+    /** What they wrote looking back, shown at the next one */
+    note?: string | null;
+    /** "Later" on Today's card: hidden until this day */
+    hiddenUntil?: string | null;
+  };
 }
 
 export type TelosKey = 'mission' | 'goals' | 'problems' | 'strategies' | 'challenges' | 'beliefs' | 'wisdom';

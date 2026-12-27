@@ -10,6 +10,7 @@ import { DriftCard } from '@/components/Drift';
 import { LookBackCard } from '@/components/Decisions';
 import { RenewalsCard } from '@/components/Renewals';
 import { ReachOutCard } from '@/components/People';
+import { ResetCard } from '@/components/ResetCard';
 import { TimeCard } from '@/components/Time';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
@@ -96,6 +97,7 @@ function Morning({ d }: { d: string }) {
       ) : undefined}
     >
       <BriefingCard d={d} />
+      <ResetCard />
       <SparkCallout date={d} />
       <BigThree d={d} />
       <TimeCard d={d} />
@@ -132,6 +134,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
     >
       <EveningQuestion d={d} j={j} />
       <JournalLink kind="evening" d={d} />
+      <ResetCard />
 
       <Section label="How was today?" gap={10}>
         <Scale name="Mood" value={j.mood} onChange={(v) => patchJournal(d, { mood: v })} labels={MOODS} />

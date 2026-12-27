@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useScrollToTop } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
@@ -85,10 +85,12 @@ function usePullToSearch(on: boolean) {
   };
 }
 
-export function Screen({ eyebrow, title, sub, right, back, aside, float, children }: {
+export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, children }: {
   eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
   /** A button that stays at the bottom of the page, under the thumb (Money's Log a spend). */
   float?: ReactNode;
+  /** When this changes (the next card of a guide), the page goes back to its top. */
+  topOn?: string | number;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -100,6 +102,12 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, childre
   // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
   const scroller = useRef<ScrollViewInstance>(null);
   useScrollToTop(scroller);
+  const shownFor = useRef(topOn);
+  useEffect(() => {
+    if (shownFor.current === topOn) return;
+    shownFor.current = topOn;
+    scroller.current?.scrollTo({ y: 0, animated: true });
+  }, [topOn]);
   return (
     // Keyboard: iOS insets the scroll view itself; Android (edge-to-edge, window doesn't resize) shrinks it
     // with padding so the focused field scrolls into view above the keyboard.

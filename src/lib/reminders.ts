@@ -35,6 +35,8 @@ export interface PlannedReminder {
 export interface ReminderData {
   tasks: Task[]; bills: Bill[]; assets: Asset[]; people: Person[]; decisions: Decision[];
   areas?: Record<string, { name: string } | undefined>;
+  /** The next goals check-in (v1.52.0) */
+  goalsOn?: string | null;
 }
 export interface ReminderOptions { now: number; today: string; tasks: boolean; headsUp: boolean; headsUpHour: number }
 
@@ -85,6 +87,7 @@ export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: st
     if (x.deleted || x.review || !x.reviewOn || !isValidYmd(x.reviewOn)) continue;
     add(x.reviewOn, `How did it turn out? ${x.title}`, `/decision?id=${encodeURIComponent(x.id)}`);
   }
+  if (d.goalsOn && isValidYmd(d.goalsOn)) add(d.goalsOn, 'Three months on: which goals still matter?', '/reset');
   return out;
 }
 

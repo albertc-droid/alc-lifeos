@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.52.0 (2026-12-27)
+- **New Year reset.** About ten minutes: see what you really did, let go of old goals and tasks that have been lying around, then pick up to three goals for 2027. Find it on **Today**, on **Goals**, or by searching "reset".
+- **Every goal gets a first step on a real day.** Type "Run 2 km every Tuesday 7am" and it becomes a repeating task that buzzes your phone. Stuck? Tap **Suggest a first step** and Buddy offers one. Only that goal, your reason and its life area are sent.
+- **Nothing changes until you tap Save it,** and one **Undo** puts everything back with your answers still there. You can leave halfway and carry on later.
+- **It comes back every three months,** with a heads-up on your phone, so the goals don't quietly fade.
+- Your picked goals sit at the top of Goals with the year on them, and Buddy knows they matter most.
+
 ## 1.51.0 (2026-12-27)
 - **Can I afford this?** Ask Buddy "can I afford a 3jt jacket?" and get a straight answer: yes, yes but it breaks your budget, only from your savings pockets, wait for payday, or no.
 - **It shows the sums:** what's in your accounts, less your credit card, bills coming up, everyday spending and what you've saved in pockets.

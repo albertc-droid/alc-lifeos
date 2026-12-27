@@ -11,6 +11,7 @@ import { remindersSupported } from './notifications';
 import { DEFAULT_HEADS_UP, diffReminders, planReminders, PREFIX, safeUrl, type PlannedReminder } from './reminders';
 import { fmtDay } from './dates';
 import { nextDue, openOne, snoozed } from './repeat';
+import { RESET_ID } from './reset';
 import { today, useStore } from './store';
 import type { IconName } from '@/components/ui';
 
@@ -54,6 +55,7 @@ function planNow(): PlannedReminder[] {
     {
       tasks: Object.values(s.tasks), bills: Object.values(s.bills ?? {}), assets: Object.values(s.assets ?? {}),
       people: Object.values(s.people ?? {}), decisions: Object.values(s.decisions ?? {}), areas: s.areas,
+      goalsOn: s.prefs?.[RESET_ID]?.deleted ? null : s.prefs?.[RESET_ID]?.reset?.next,
     },
     {
       now: Date.now(), today: today(), tasks: s.settings.taskReminders !== false, headsUp: s.settings.headsUp !== false,
@@ -108,7 +110,7 @@ export function startReminders() {
   void refreshReminders({ force: true });
   useStore.subscribe((s, before) => {
     if (s.tasks === before.tasks && s.bills === before.bills && s.assets === before.assets && s.people === before.people
-      && s.decisions === before.decisions && s.areas === before.areas && s.settings === before.settings) return;
+      && s.decisions === before.decisions && s.prefs === before.prefs && s.areas === before.areas && s.settings === before.settings) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void refreshReminders(), 600);
   });
