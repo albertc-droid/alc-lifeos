@@ -87,3 +87,10 @@ A normal glass sheet, top to bottom: **Snap the receipt / Choose a photo** (with
 In Files' **Storage** section: a one-line offer and **Connect Google Drive**; once connected, the Google account, its meter, and **Disconnect** (two taps), then Buddy's own meter for older files. A dead connection shows **Reconnect**. Coming back from Google shows one callout.
 - **Repeating tasks (v1.48.0):** a row shows `↻ Every Monday` after its day; the editor's **Comes back** has chips and one box to type in. What a notification's button did shows as a small glass note at the top with Undo, in the same place as "Buddy was updated", never both at once.
 - **New Year reset (v1.52.0):** the Sunday plan's look: one `block` card, "2 of 5 · Goals", thin progress bars, serif question, Back / Next. Choices are three chips (Keep, Done it, Let go); let go = struck through and `mute`. Picks are `ground` cards inside. Each step starts at the top of the page (`Screen`'s `topOn`). A step without a day shows one ember line and four rhythm chips.
+
+## v1.53.0 additions
+- **Moods:** the calm face is the icon picture; the others are drawn in SVG from the icon's own blob and eye positions. Sleepy: closed eyes, small "o", two ember z's. Smug: half-lidded, one-sided grin. Cheery: arched eyes, open grin. No sad or angry face, ever.
+- **Brain dump:** a sheet with one big box, **Sort it out** and the mic; the review is a list of tickable cards with the chat cards' icons and labels; **Keep N** sits in the sheet's footer.
+- **Got a few minutes:** time chips, one suggestion card at a time, **Start the timer** / **Done already** / **Something else**. A quiet link on Today under the big three.
+- **Money weather:** the sky's icon and name in its colour (green, brown, rust), one sentence, a filled line with a dashed zero and a dot at the lowest day, then the sums.
+

@@ -191,3 +191,10 @@
 | 2026-12-27 | **Up to three goals, each asked for a first step on a day, which becomes a repeating task.** | User's pick ("Build the New Year reset"). A goal without a day in the week is what fades by February; repeating tasks and reminders (v1.48.0) do the rest. |
 | 2026-12-27 | **The same flow is the goals check-in, every 91 days. The record lives in `prefs` (id `reset`), so no database change.** | One thing to build and learn; it was the "quarterly season retro" left open in `programs/why-layer.md`. |
 | 2026-12-27 | **Buddy only helps with first steps, and only gets that goal, its why and its area. The look back is worked out on the device.** | The look back shows journal wins and what bugged them; none of that needs an AI. |
+| 2026-12-27 | **v1.53.0: five small features at once** (user: "Build 1 to 3, 7 to 8" from a list of fresh ideas): double-tap payments, "I've got 20 minutes", brain dump, money weather, Buddy's moods. | User's pick. Skipped from the same list: a "waiting on" list, what makes you spend, trips. |
+| 2026-12-27 | **Double-tap payments read the screen's words on the server, and write the spend there.** | It works without opening Buddy, which was the point. The phone reads the text (free, no AI); only amount, payee and day are kept. |
+| 2026-12-27 | **When the screen is unclear, log nothing.** | A missing spend is easy to add; a wrong one quietly spoils budgets and forecasts. |
+| 2026-12-27 | **Brain dump asks for a list, not tool calls, sends no snapshot, and saves nothing until ticked.** | Free models make one tool call at a time; a ramble needs many items and a second look. It also works with no AI, more roughly. |
+| 2026-12-27 | **Spare minutes and money weather are worked out by the app.** | Instant, free, offline, and no AI sees balances. |
+| 2026-12-27 | **Buddy's moods only mark bedtime and good news.** | A mascot that sulks about unfinished things is a guilt machine. |
+

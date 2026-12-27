@@ -344,6 +344,8 @@ export interface Spend extends Base {
   /** Set when it came from paying a bill or buying a wait-list item */
   billId?: ID | null;
   wantId?: ID | null;
+  /** Logged by the double-tap Shortcut from a payment screen (v1.53.0, the "pay" function) */
+  via?: 'screen';
   /** A split bill (v1.49.0): `amount` is then my share only */
   split?: SpendSplit | null;
 }

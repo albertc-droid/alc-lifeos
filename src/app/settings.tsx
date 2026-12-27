@@ -12,6 +12,8 @@ import { AREA_COLORS, selectAreas, today, uid, useStore } from '@/lib/store';
 import { supabase, syncConfigured } from '@/lib/supabase';
 import { fmtSleep, fmtSteps } from '@/lib/health';
 import { fmtDay } from '@/lib/dates';
+import { fmtMoney } from '@/lib/money';
+import { getMoney } from '@/lib/moneyActions';
 import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
 import { pad } from '@/lib/dates';
@@ -40,6 +42,7 @@ export default function Settings() {
       <Reminders />
       <SyncCard />
       <AppleHealth />
+      <DoubleTapPay />
       <TimeSettings />
       <WidgetsHelp />
       <PeopleLink />
@@ -408,6 +411,80 @@ function AppleHealth() {
     </Section>
   );
 }
+
+/**
+ * Double-tap payments (v1.53.0): a key for the "pay" Edge Function and the steps for the iPhone Shortcut that Back Tap runs.
+ */
+function DoubleTapPay() {
+  const t = useTheme();
+  const status = useSyncStatus((s) => s.status);
+  const last = useStore((s) => Object.values(s.spends ?? {}).filter((x) => !x.deleted && x.via === 'screen').sort((a, b) => b.createdAt - a.createdAt)[0]);
+  const [key, setKey] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [steps, setSteps] = useState(false);
+  const address = `${process.env.EXPO_PUBLIC_SUPABASE_URL ?? ''}/functions/v1/pay`;
+  const signedIn = status === 'idle' || status === 'syncing' || status === 'error';
+  const mono = { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 12, color: t.ink, backgroundColor: t.block, padding: 10, borderRadius: 8 };
+
+  const make = async () => {
+    if (!supabase) return;
+    setBusy(true); setErr(null);
+    try {
+      const { data, error } = await supabase.functions.invoke('pay', { body: { action: 'new_key' } });
+      if (error) throw new Error('Couldn’t make a key. Are you online and signed in?');
+      setKey((data as { key?: string })?.key ?? null);
+      setSteps(true);
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <Section label="Double-tap payments" gap={10}
+      hint="On an iPhone, tap the back of the phone twice on a payment screen and the spend is logged. Your server reads the words on that screen and keeps only the amount, who you paid and the day.">
+      {last ? <Muted>Last logged this way: {fmtMoney(last.amount, getMoney().currency)}{last.note ? ` · ${last.note}` : ''} ({fmtDay(last.date)}).</Muted> : null}
+      {!syncConfigured || !signedIn ? <Muted>Sign in above first; the Shortcut sends to your account.</Muted> : (
+        <>
+          {key ? (
+            <View style={{ gap: 8 }}>
+              <Muted>Your key. It’s shown only now; making a new one switches the old one off.</Muted>
+              <Text selectable style={mono}>{key}</Text>
+              <Muted>Address:</Muted>
+              <Text selectable style={mono}>{address}</Text>
+              <Row wrap>
+                <Btn small kind="ghost" icon="share-outline" label="Copy or send the key" onPress={() => void Share.share({ message: key }).catch(() => {})} />
+                <Btn small kind="ghost" icon="link-outline" label="Copy or send the address" onPress={() => void Share.share({ message: address }).catch(() => {})} />
+              </Row>
+            </View>
+          ) : (
+            <Row wrap>
+              <Btn kind="ghost" icon="key-outline" label={busy ? 'Making a key…' : last ? 'Make a new key' : 'Create my key'} disabled={busy} onPress={() => void make()} />
+              <Btn kind="quiet" label={steps ? 'Hide the steps' : 'Show the steps'} onPress={() => setSteps(!steps)} />
+            </Row>
+          )}
+          {steps ? (
+            <View style={{ gap: 6 }}>
+              {PAY_STEPS.map((x, i) => <Muted key={x}>{`${i + 1}. ${x}`}</Muted>)}
+              <Muted>Some bank apps black out screenshots. If so, the banner says it couldn’t read any words.</Muted>
+            </View>
+          ) : null}
+        </>
+      )}
+      {err ? <Muted style={{ color: t.ember }}>{err}</Muted> : null}
+    </Section>
+  );
+}
+
+const PAY_STEPS = [
+  'Open the Shortcuts app on your iPhone and tap + to make a new one. Name it “Log payment”.',
+  'Add the action “Take Screenshot”.',
+  'Add “Extract Text from Image” (it uses the screenshot).',
+  'Add “Get Contents of URL” and paste the address. Open its arrow: Method POST.',
+  'Under Headers add x-pay-key, with your key as the value.',
+  'Request Body: JSON. Add a Text field named text, and set its value to “Text from Image”.',
+  'Add “Get Dictionary Value”: the value for the key message.',
+  'Add “Show Notification” with that value. Tap Done.',
+  'iPhone Settings → Accessibility → Touch → Back Tap → Double Tap → pick “Log payment”.',
+];
 
 function SyncCard() {
   const t = useTheme();

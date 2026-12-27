@@ -14,6 +14,8 @@ import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/bud
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { useSyncStatus } from '@/lib/sync';
+import { MOOD_LINES } from '@/lib/mood';
+import { useMood } from '@/lib/useMood';
 import { isTalkLink, TALK_LINK_WAIT_MS, voiceAllowed } from '@/lib/voiceText';
 import { radius, type, useTheme, useWide } from '@/theme';
 
@@ -214,10 +216,12 @@ export default function BuddyChat() {
 
 function Welcome({ hour, needsSignIn, onPick }: { hour: number; needsSignIn: boolean; onPick: (s: string) => void }) {
   const t = useTheme();
+  const mood = useMood();
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
       <BuddyFace size={72} />
       <T v="title" style={{ textAlign: 'center' }}>Hey, I’m Buddy.</T>
+      {MOOD_LINES[mood] ? <T v="small" c="ink2" style={{ textAlign: 'center' }}>{MOOD_LINES[mood]}</T> : null}
       <T v="small" c="mute" style={{ textAlign: 'center', maxWidth: 320 }}>
         I know your tasks, goals, habits and how your days have felt. Ask me anything, or just tell me: “spent 85k on lunch”, “remind me to call Mom Friday”. I do what you ask straight away (with an Undo), and ask first about my own ideas.
       </T>
@@ -279,6 +283,11 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
           <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} onUndo={() => undoAction(m.id, a.id)} />
         </View>
       ))}
+      {m.open ? (
+        <View style={{ marginLeft: 36, alignItems: 'flex-start' }}>
+          <Btn small kind="ghost" icon="arrow-forward" label={m.open.label} onPress={() => router.replace({ pathname: m.open!.path, params: m.open!.params })} />
+        </View>
+      ) : null}
       {m.note ? <T v="meta" c="faint" style={{ marginLeft: 36 }}>{m.note}</T> : null}
     </View>
   );
