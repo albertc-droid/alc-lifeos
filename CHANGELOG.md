@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.51.0 (2026-12-27)
+- **Can I afford this?** Ask Buddy "can I afford a 3jt jacket?" and get a straight answer: yes, yes but it breaks your budget, only from your savings pockets, wait for payday, or no.
+- **It shows the sums:** what's in your accounts, less your credit card, bills coming up, everyday spending and what you've saved in pockets.
+- **Also under Money → Actions → Can I afford it?**, with a button to park it on the wait list.
+- The app works it out itself, so it's instant and no AI does the maths or sees your balances. It's only as good as your last **Monthly check-in** and what you've logged.
+
 ## 1.50.0 (2026-12-27)
 - **Split a bill from a photo.** Open **Split a bill** and tap **Snap the receipt** (or choose a photo): the total, the shop and each item fill in by themselves. Add who you're with, tap who had what, done.
 - It warns you if a line seems to be missing, or if you already logged that bill.

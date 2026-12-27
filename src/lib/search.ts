@@ -240,6 +240,7 @@ export const PAGES: Place[] = [
   { id: 'pots', title: 'Pockets (savings pots)', sub: 'Money', icon: 'cash-outline', href: { pathname: '/money', params: { tab: 'pots' } }, words: 'save savings goal' },
   { id: 'worth', title: 'Net worth', sub: 'Money', icon: 'trending-up-outline', href: { pathname: '/money', params: { tab: 'worth' } }, words: 'accounts bank balance debt' },
   { id: 'splits', title: 'Split bills', sub: 'Money · who owes whom', icon: 'people-outline', href: { pathname: '/money', params: { tab: 'split' } }, words: 'split bill owe owed debt paid back patungan hutang friends share' },
+  { id: 'afford', title: 'Can I afford it?', sub: 'Money · before you buy', icon: 'help-circle-outline', href: { pathname: '/money', params: { tab: 'afford' } }, words: 'afford buy purchase enough money check' },
   { id: 'wait', title: 'Wait list', sub: 'Money · the 30-day rule', icon: 'hourglass-outline', href: { pathname: '/money', params: { tab: 'wait' } }, words: 'want buy later 30 day rule' },
   { id: 'notes', title: 'Notes', sub: 'Second brain', icon: 'bulb-outline', href: '/notes', words: 'ideas second brain' },
   { id: 'inbox', title: 'Notes inbox', sub: 'Notes to sort', icon: 'file-tray-outline', href: { pathname: '/notes', params: { tab: 'inbox' } }, words: 'sort unfiled' },
