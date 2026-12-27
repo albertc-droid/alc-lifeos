@@ -9,13 +9,14 @@ import { BottomNav, goBack, M, Page, Pill, TopBar, type MoneyTab, type PageHandl
 import { BillsTab, CurrencyPicker, MoneySettingsToggle, WaitTab, WorthTab } from '@/components/money/parts';
 import { Pockets } from '@/components/money/Pockets';
 import { SplitsTab } from '@/components/money/Split';
+import { WeatherTab } from '@/components/money/Weather';
 import { HideAmounts, useMoney } from '@/components/Money';
 import { Btn } from '@/components/ui';
 import { runAutoBills, smooth } from '@/lib/moneyActions';
 import { today } from '@/lib/store';
 
-type Sub = 'afford' | 'bills' | 'worth' | 'wait' | 'split';
-const SUBS: Record<Sub, string> = { afford: 'Can I afford it?', bills: 'Bills', worth: 'Net worth', wait: 'Wait list', split: 'Split bills' };
+type Sub = 'weather' | 'afford' | 'bills' | 'worth' | 'wait' | 'split';
+const SUBS: Record<Sub, string> = { weather: 'Money weather', afford: 'Can I afford it?', bills: 'Bills', worth: 'Net worth', wait: 'Wait list', split: 'Split bills' };
 /** Older links used other names for the tabs. */
 const TABS: Record<string, MoneyTab> = { home: 'home', spend: 'home', pockets: 'pockets', pots: 'pockets', budgets: 'budgets', history: 'history', settings: 'settings' };
 
@@ -39,7 +40,7 @@ export default function Money() {
   if (sub) {
     return (
       <Page top={<TopBar title={SUBS[sub]} right={<HideAmounts />} />}>
-        {sub === 'afford' ? <AffordTab d={d} /> : sub === 'bills' ? <BillsTab d={d} /> : sub === 'worth' ? <WorthTab d={d} /> : sub === 'split' ? <SplitsTab d={d} /> : <WaitTab d={d} />}
+        {sub === 'weather' ? <WeatherTab d={d} /> : sub === 'afford' ? <AffordTab d={d} /> : sub === 'bills' ? <BillsTab d={d} /> : sub === 'worth' ? <WorthTab d={d} /> : sub === 'split' ? <SplitsTab d={d} /> : <WaitTab d={d} />}
       </Page>
     );
   }

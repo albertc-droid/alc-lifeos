@@ -100,6 +100,7 @@ function Morning({ d }: { d: string }) {
       <ResetCard />
       <SparkCallout date={d} />
       <BigThree d={d} />
+      <SpareLink />
       <TimeCard d={d} />
       <Divider />
       <OnDeck d={d} />
@@ -134,6 +135,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
     >
       <EveningQuestion d={d} j={j} />
       <JournalLink kind="evening" d={d} />
+      <SpareLink />
       <ResetCard />
 
       <Section label="How was today?" gap={10}>
@@ -157,6 +159,15 @@ function Evening({ d, late }: { d: string; late: boolean }) {
         </View>
       </Toggle>
     </Screen>
+  );
+}
+
+/** "I've got 20 minutes" (v1.53.0): one tap to something that fits. */
+function SpareLink() {
+  return (
+    <View style={{ alignItems: 'flex-start', marginTop: -10 }}>
+      <Btn small kind="quiet" icon="hourglass-outline" label="Got a few minutes?" onPress={() => router.push('/spare')} />
+    </View>
   );
 }
 

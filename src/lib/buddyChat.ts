@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, type ActionData, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -12,6 +12,10 @@ import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
+import { fmtMoney } from './money';
+import { spareAsk, spareIdeas, spareReply } from './spare';
+import { spareData } from './spareData';
+import { moneyWeather, SKY_NAME, weatherAsk, weatherHeadline, weatherTip } from './weather';
 import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
 import { newDate, renewed } from './renewals';
 import { openDebts, settled } from './split';
@@ -74,6 +78,9 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   if (secret) { keepPrivate(secret, day, !!opts?.voice); return; }
   const asked = affordQuestion(msg);
   if (asked) { answerAfford(asked); return; }
+  if (weatherAsk(msg)) { answerWeather(); return; }
+  const free = spareAsk(msg);
+  if (free !== null) { answerSpare(free); return; }
   await runBuddy(day);
 }
 
@@ -103,6 +110,36 @@ function answerAfford({ item, price }: AffordAsk): void {
   push(affordReply(a, today(), money.currency), { brief: affordBrief(a, money.currency), note: 'Worked out by the app from your Money records, not by an AI.' });
 }
 
+const say = (text: string, more: Partial<ChatMsg> = {}) => useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), ...more });
+
+/** "Will I make it to payday?" (v1.53.0): the app forecasts from the Money records; no AI sees them. */
+function answerWeather(): void {
+  const s = useStore.getState();
+  if (s.money?.main?.buddy === false) { say('I’m switched off from your money. The forecast is still under Money → Actions → Money weather.'); return; }
+  const money = getMoney();
+  const f = (n: number) => fmtMoney(n, money.currency);
+  const w = moneyWeather({
+    money: s.money?.main, spends: Object.values(s.spends ?? {}), incomes: Object.values(s.incomes ?? {}), bills: Object.values(s.bills ?? {}),
+    pots: Object.values(s.pots ?? {}), wants: Object.values(s.wants ?? {}), worth: Object.values(s.worth ?? {}), journal: s.journal,
+  }, today(), Object.values(s.facts ?? {}).filter((x) => !x.deleted).map((x) => x.text));
+  tap();
+  say(`${weatherHeadline(w, f)}\n\n${weatherTip(w, f)}`, {
+    brief: `[Note from the app: it answered this itself from their Money records. Money forecast: ${SKY_NAME[w.sky]}.]`,
+    note: 'Worked out by the app from your Money records, not by an AI.',
+    open: { label: 'See the forecast', path: '/money', params: { tab: 'weather' } },
+  });
+}
+
+/** "I've got 20 minutes" (v1.53.0): the app picks by itself. */
+function answerSpare(minutes: number): void {
+  const day = today();
+  tap();
+  say(spareReply(minutes, spareIdeas(minutes, spareData(day), day)), {
+    brief: '[Note from the app: it suggested something of theirs to do with their spare time.]',
+    open: { label: 'Start one', path: '/spare', params: { mins: String(minutes) } },
+  });
+}
+
 /** "Remember privately: …" (v1.45.0): the app keeps it by itself. No AI is asked, so no AI hears it. */
 function keepPrivate(text: string, day: string, voice: boolean): void {
   const old = Object.values(useStore.getState().facts ?? {}).find((f) => !f.deleted && sameFact(f.text, text));
@@ -123,6 +160,12 @@ export async function retryBuddy(day: string): Promise<void> {
   if (b.busy) return;
   b.chat.filter((m) => m.error).forEach((m) => b.drop(m.id));
   await runBuddy(day);
+}
+
+/** What a suggested change is checked against (parseAction): their records, and the words that asked for it. */
+export function actionData(said: string): ActionData {
+  const s = useStore.getState();
+  return { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, currency: getMoney().currency, debts: openDebts(Object.values(s.spends ?? {})), drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
 }
 
 async function runBuddy(day: string): Promise<void> {
@@ -178,7 +221,7 @@ async function runBuddy(day: string): Promise<void> {
     // same steps for every brain, in gatherCalls. Who answered (and the note under the reply) stays the first round's. If a
     // later round fails, what was already done still stands.
     const s = useStore.getState();
-    const data = { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, currency: getMoney().currency, debts: openDebts(Object.values(s.spends ?? {})), drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said: last, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
+    const data = actionData(last);
     const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, sealed ? local.messages : messages, (asked) =>
       // A sealed conversation is finished by the local model or by nobody.
       askAI({ ...(sealed ? { system: local.system, onlyLocal: true } : { system }), messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),

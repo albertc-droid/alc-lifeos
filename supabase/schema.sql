@@ -71,3 +71,13 @@ create table if not exists public.drive_links (
 alter table public.drive_links enable row level security;
 revoke all on table public.drive_links from anon, authenticated;
 grant select, insert, update, delete on table public.drive_links to service_role;
+
+-- Double-tap payments (v1.53.0): private keys for the "pay" Edge Function. See migrations/2026-12-27_pay.sql.
+create table if not exists public.pay_tokens (
+  user_id    uuid        primary key references auth.users (id) on delete cascade,
+  token_hash text        not null unique,
+  created_at timestamptz not null default now()
+);
+alter table public.pay_tokens enable row level security;
+revoke all on table public.pay_tokens from anon, authenticated;
+grant select, insert, update, delete on table public.pay_tokens to service_role;

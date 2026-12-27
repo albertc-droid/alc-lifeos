@@ -153,7 +153,7 @@ function payday(d: MoneyData, facts: string[], today: string): string | null {
 const salaryOf = (d: MoneyData) => (d.incomes ?? []).filter((x) => !x.deleted && PAY_NOTE.test(x.note ?? '')).sort((a, b) => b.date.localeCompare(a.date))[0];
 
 /** Every time the bills fall due up to `end` (overdue ones included), added up. */
-function billsUntil(bills: Bill[], end: string, after = ''): number {
+export function billsUntil(bills: Bill[], end: string, after = ''): number {
   let total = 0;
   for (const b of bills) {
     if (b.deleted) continue;
@@ -176,7 +176,18 @@ function perDay(spends: Spend[], today: string): number {
   return sum(recent.filter((s) => sorted.length < 5 || s.amount <= usual * 5).map((s) => s.amount)) / span;
 }
 
-export function canAfford(d: MoneyData, item: string, price: number, today: string, facts: string[] = []): Afford {
+/** Where their money stands today, from the last check-in and what was logged since. Also used by Money weather. */
+export interface Position {
+  asOf: string | null;
+  have: number; card: number; owe: number; pockets: number;
+  /** An ordinary day's spending; 0 until there's a week of logging */
+  day: number;
+  payday: string | null;
+  /** The last salary logged; 0 if none */
+  salary: number;
+}
+
+export function moneyPosition(d: MoneyData, today: string, facts: string[] = []): Position {
   const m = moneyOrDefault(d.money);
   const spends = d.spends.filter((s) => !s.deleted);
   const incomes = (d.incomes ?? []).filter((x) => !x.deleted);
@@ -195,15 +206,24 @@ export function canAfford(d: MoneyData, item: string, price: number, today: stri
     ? (after(s.split!.settledOn) ? -s.amount : 0)
     : sum(s.split!.shares.filter((x) => after(x.paidOn)).map((x) => x.amount)))));
   const have = check ? round2(kind('liquid') + back + sum(incomes.filter(since).map((x) => x.amount)) - sum(spends.filter(since).map((s) => s.amount + unpaid(s)))) : 0;
-  const card = check ? kind('card') : 0;
-  const owe = sum(spends.filter((s) => s.split?.by && !s.split.settledOn && !since(s)).map((s) => s.amount));
+  return {
+    asOf, have,
+    card: check ? kind('card') : 0,
+    owe: sum(spends.filter((s) => s.split?.by && !s.split.settledOn && !since(s)).map((s) => s.amount)),
+    pockets: sum(d.pots.filter((p) => !p.deleted).map((p) => potSaved(p))),
+    day: perDay(spends, today),
+    payday: payday(d, facts, today),
+    salary: salaryOf(d)?.amount ?? 0,
+  };
+}
 
-  const pay = payday(d, facts, today);
+export function canAfford(d: MoneyData, item: string, price: number, today: string, facts: string[] = []): Afford {
+  const m = moneyOrDefault(d.money);
+  const spends = d.spends.filter((s) => !s.deleted);
+  const { asOf, have, card, owe, pockets, day, payday: pay, salary } = moneyPosition(d, today, facts);
   const until = pay ?? addDays(today, 30);
-  const day = perDay(spends, today);
   const bills = billsUntil(d.bills, until);
   const everyday = Math.round(day * daysBetween(today, until));
-  const pockets = sum(d.pots.filter((p) => !p.deleted).map((p) => potSaved(p)));
   const free = round2(have - card - owe - bills - everyday - pockets);
 
   const b = budgetStatus(m, spends, today);
@@ -213,12 +233,11 @@ export function canAfford(d: MoneyData, item: string, price: number, today: stri
   const overBudget = budget !== null && price > Math.max(0, budget.left);
 
   let verdict: Verdict;
-  if (!check) verdict = budget === null ? 'unknown' : overBudget ? 'over' : 'fits';
+  if (!asOf) verdict = budget === null ? 'unknown' : overBudget ? 'over' : 'fits';
   else if (price <= free) verdict = overBudget ? 'stretch' : 'yes';
   else if (price <= free + pockets) verdict = 'pockets';
   else {
     // Would the next pay cover what's missing, after its own month of bills and everyday spending?
-    const salary = salaryOf(d)?.amount ?? 0;
     const room = pay && salary ? salary - billsUntil(d.bills, addDays(pay, 30), pay) - day * 30 : 0;
     verdict = room > 0 && price <= free + room ? 'payday' : 'no';
   }

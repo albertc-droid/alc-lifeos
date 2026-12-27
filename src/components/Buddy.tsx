@@ -14,13 +14,17 @@ import { today, useStore } from '@/lib/store';
 import { fmtRange } from '@/lib/time';
 import { nextDue, repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
+import { useMood } from '@/lib/useMood';
 import { font, radius, type, useTheme } from '@/theme';
+import { BuddyArt } from './BuddyArt';
 import { Btn, Row, T, Tag, type IconName } from './ui';
 
 const MARK = require('../../assets/buddy-mark.png');
 
-/** Buddy's face (the app icon's blob, transparent background). */
+/** Buddy's face (the app icon's blob, transparent background), in whatever mood he's in (v1.53.0). */
 export function BuddyFace({ size = 32 }: { size?: number }) {
+  const mood = useMood();
+  if (mood !== 'calm') return <BuddyArt mood={mood} size={size} />;
   return <Image source={MARK} style={{ width: size, height: size }} accessibilityIgnoresInvertColors accessible={false} />;
 }
 
@@ -106,7 +110,7 @@ export function Lookups({ items }: { items: LookupDone[] }) {
 
 interface Look { icon: IconName; label: string; doneLabel: string; yes: string; title: string; editable: boolean; details: string[]; list?: string[] }
 
-function useLook(a: BuddyAction): Look {
+export function useLook(a: BuddyAction): Look {
   const areas = useStore((s) => s.areas);
   const tasks = useStore((s) => s.tasks);
   const goals = useStore((s) => s.goals);

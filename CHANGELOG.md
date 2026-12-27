@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.53.0 (2026-12-27)
+- **Double-tap to log a payment (iPhone).** With a payment on screen, tap the back of the phone twice: the spend is logged and a banner tells you what. Set it up once under **Settings → Double-tap payments**. When the screen is unclear it logs nothing and says why. Your server reads the words on the screen and keeps only the amount, who you paid and the day.
+- **Brain dump** (the **+** menu). Talk or type everything at once. Buddy splits it into tasks, spends, notes and journal, you untick what's wrong and tap **Keep**. One **Undo** takes it all back.
+- **Got a few minutes?** (on Today, or tell Buddy "I've got 20 minutes"). One thing that fits, with a button that starts the timer.
+- **Money weather** (Money → Actions, or ask "will I make it to payday?"). Sunny, cloudy or storm, the line of what's left day by day, and how much a day keeps you dry. It needs a Monthly check-in.
+- **Buddy has moods.** Sleepy late at night, smug when your big three are done, cheery when every habit is ticked. He never sulks.
+
 ## 1.52.0 (2026-12-27)
 - **New Year reset.** About ten minutes: see what you really did, let go of old goals and tasks that have been lying around, then pick up to three goals for 2027. Find it on **Today**, on **Goals**, or by searching "reset".
 - **Every goal gets a first step on a real day.** Type "Run 2 km every Tuesday 7am" and it becomes a repeating task that buzzes your phone. Stuck? Tap **Suggest a first step** and Buddy offers one. Only that goal, your reason and its life area are sent.
