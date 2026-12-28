@@ -3,8 +3,8 @@
 // "receipt" (v1.46.0) reads one photo of a receipt: where, how much, when, and which spend category fits. Only the photo, the
 // names of the user's categories, their currency and today's date come here: no chat, no spends, no other LifeOS data.
 
-export type Provider = 'groq' | 'cloudflare' | 'openrouter' | 'claude';
-export const PROVIDERS: Provider[] = ['groq', 'cloudflare', 'openrouter', 'claude'];
+export type Provider = 'groq' | 'cloudflare' | 'gemini' | 'openrouter' | 'claude';
+export const PROVIDERS: Provider[] = ['groq', 'cloudflare', 'gemini', 'openrouter', 'claude'];
 
 /** The app sends a JPEG of at most 1800 px (about 0.2 to 0.7 MB). */
 export const MAX_BYTES = 4 * 1024 * 1024;
@@ -122,9 +122,12 @@ export function chatText(json: unknown): string {
  * its free limit is about two photos a minute; Cloudflare 3 to 10 s).
  * A model the account doesn't have is skipped; RECEIPT_GROQ_MODELS etc. (comma-separated) replace these.
  */
-export const DEFAULT_MODELS: Record<'groq' | 'cloudflare', string[]> = {
+export const DEFAULT_MODELS: Record<'groq' | 'cloudflare' | 'gemini', string[]> = {
   groq: ['qwen/qwen3.8-27b'],
   cloudflare: ['@cf/qwen/qwen3.8-27b'],
+  // Google's own "newest" names, so a retired version doesn't break it. Lite first: live on 2026-12-28 it read a receipt in
+  // 3 s, while gemini-flash-latest took over 25 s.
+  gemini: ['gemini-flash-lite-latest', 'gemini-flash-latest'],
 };
 export function modelList(secret: string | undefined, fallback: string[]): string[] {
   const own = (secret ?? '').split(',').map((m) => m.trim()).filter((m) => /^[@a-z0-9/._\-:]+$/i.test(m));
@@ -153,7 +156,9 @@ export function classify(status: number, body: string): Failure {
 /** The short message inside an error reply. Never the photo: services may quote the request back, so only this is kept. */
 export function errorMessage(body: string): string {
   try {
-    const j = JSON.parse(body) as { error?: { message?: string } | string; errors?: { message?: string }[] };
+    const parsed = JSON.parse(body) as unknown;
+    // Google wraps its error in a list.
+    const j = (Array.isArray(parsed) ? parsed[0] : parsed) as { error?: { message?: string } | string; errors?: { message?: string }[] };
     const m = typeof j.error === 'object' ? j.error?.message : typeof j.error === 'string' ? j.error : j.errors?.[0]?.message;
     if (typeof m === 'string') return m.replace(/[A-Za-z0-9+/]{60,}={0,2}/g, '…').replace(/\borg_\w+/g, 'org').replace(/\s+/g, ' ').slice(0, 160);
   } catch { /* not JSON */ }

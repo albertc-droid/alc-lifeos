@@ -47,10 +47,12 @@ test('a spend they already logged is pointed out', () => {
 });
 
 test('who reads it follows the user\'s own order, and nobody does when everything stays on their computer', () => {
-  assert.deepEqual(readers({}), ['groq', 'cloudflare', 'openrouter', 'claude']);
-  assert.deepEqual(readers({ provider: 'claude' }), ['claude', 'groq', 'cloudflare', 'openrouter']);
-  assert.deepEqual(readers({ provider: 'auto', backups: ['openrouter'] }), ['openrouter', 'claude']);
-  assert.deepEqual(readers({ provider: 'local', localFallback: false }), ['groq', 'cloudflare', 'openrouter']);
+  assert.deepEqual(readers({}), ['groq', 'cloudflare', 'gemini', 'openrouter', 'claude']);
+  assert.deepEqual(readers({ provider: 'claude' }), ['claude', 'groq', 'cloudflare', 'gemini', 'openrouter']);
+  assert.deepEqual(readers({ provider: 'auto', backups: ['openrouter'] }), ['gemini', 'openrouter', 'claude']);
+  assert.deepEqual(readers({ provider: 'auto', backups: ['groq'] }), ['groq', 'gemini', 'claude']);
+  assert.deepEqual(readers({ provider: 'local', localFallback: false }), ['groq', 'cloudflare', 'gemini', 'openrouter']);
+  assert.deepEqual(readers({ provider: 'auto', backups: [] }), ['claude']);
   assert.deepEqual(readers({ provider: 'local', localFallback: false, free: false }), []);
   assert.deepEqual(readers({ provider: 'local', free: false }), ['claude']);
 });
@@ -172,4 +174,14 @@ test('tax, service and discount lines: printed amounts, discounts negative, tota
   const reply = readReply('{"receipt":true,"total":"1","charges":[{"name":"PB1","amount":16682},{"name":"","amount":"1"},{"name":"x","amount":"?"}],"items":[{"name":"A","pri');
   assert.deepEqual(reply!.charges, [{ name: 'PB1', amount: '16682' }]);
   assert.match(prompt(ok), /never work one out/);
+});
+
+test('function: Gemini takes over when the first two are used up, lite model first', async () => {
+  setup({ ...KEYS, GEMINI_API_KEY: 'gm' });
+  script = (u, m) => (u.includes('googleapis') && m === 'gemini-flash-latest' ? says({}) : new Response('[{"error":{"message":"Quota exceeded"}}]', { status: 429 }));
+  const r = await post(ok);
+  assert.deepEqual([r.json.provider, r.json.model, claudeCalls.length], ['gemini', 'gemini-flash-latest', 0]);
+  assert.deepEqual(calls.map((c) => c.model).slice(2), ['gemini-flash-lite-latest', 'gemini-flash-latest']);
+  assert.equal(calls[2].url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
+  assert.equal(errorMessage('[{"error":{"message":"Quota exceeded"}}]'), 'Quota exceeded');
 });

@@ -76,7 +76,7 @@ export function draftFrom(r: ReceiptRead, cats: MoneyCategory[], currency: strin
 export const alreadyLogged = (spends: Spend[], amount: number | null, date: string): Spend | null =>
   (amount === null ? null : spends.find((s) => !s.deleted && Math.abs(s.amount - amount) < 0.005 && Math.abs(daysBetween(s.date, date)) <= 1) ?? null);
 
-export type ReaderName = 'groq' | 'cloudflare' | 'openrouter' | 'claude';
+export type ReaderName = 'groq' | 'cloudflare' | 'gemini' | 'openrouter' | 'claude';
 /**
  * Who may read the photo, in the order of Settings → Buddy → Buddy's AI: free services first and Claude last, unless they chose
  * Claude first. The local model isn't asked (its usual models can't see). Empty = their settings keep everything on their computer.
@@ -84,11 +84,13 @@ export type ReaderName = 'groq' | 'cloudflare' | 'openrouter' | 'claude';
 export function readers(b: { provider?: string; free?: boolean; backups?: string[]; localFallback?: boolean }): ReaderName[] {
   const all: ReaderName[] = ['groq', 'cloudflare', 'openrouter'];
   const free = b.free === false ? [] : all.filter((p) => (Array.isArray(b.backups) ? b.backups : all).includes(p));
+  // Gemini reads photos only (v1.55.0), so it has no chat switch of its own: it joins whenever a free service is on.
+  if (free.length) free.splice(free.includes('openrouter') ? free.indexOf('openrouter') : free.length, 0, 'gemini');
   if (b.provider === 'claude') return ['claude', ...free];
   return b.provider === 'local' && b.localFallback === false ? free : [...free, 'claude'];
 }
 
-export const READER_NAMES: Record<ReaderName, string> = { groq: 'Groq', cloudflare: 'Cloudflare', openrouter: 'OpenRouter', claude: 'Claude' };
+export const READER_NAMES: Record<ReaderName, string> = { groq: 'Groq', cloudflare: 'Cloudflare', gemini: 'Gemini', openrouter: 'OpenRouter', claude: 'Claude' };
 
 export const RECEIPT_ERRORS: Record<string, string> = {
   setup: 'Reading receipts needs sync set up first (Settings → Sync).',

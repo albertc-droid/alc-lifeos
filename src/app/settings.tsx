@@ -628,6 +628,7 @@ function FreeBackups() {
       </Muted>
       {on ? (
         <>
+          <Muted style={{ fontSize: 13 }}>Receipt photos can also be read by Google’s Gemini. On its free tier Google may use what it’s sent, and people there may read it.</Muted>
           {BACKUPS.map((p) => (
             <View key={p} style={{ gap: 2 }}>
               <Row style={{ justifyContent: 'space-between' }}>
