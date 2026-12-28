@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.54.0 (2026-12-28)
+- **Split bills show their working.** PB1, service charge and discounts now have their own lines, and each person sees their food plus their share of each. The amounts are copied from your receipt, so a 5% service charge and a 6% one both come out right. If a receipt doesn't add up, the gap shows as its own line. The message you share with the group has the same breakdown.
+
 ## 1.53.0 (2026-12-27)
 - **Double-tap to log a payment (iPhone).** With a payment on screen, tap the back of the phone twice: the spend is logged and a banner tells you what. Set it up once under **Settings → Double-tap payments**. When the screen is unclear it logs nothing and says why. Your server reads the words on the screen and keeps only the amount, who you paid and the day.
 - **Brain dump** (the **+** menu). Talk or type everything at once. Buddy splits it into tasks, spends, notes and journal, you untick what's wrong and tap **Keep**. One **Undo** takes it all back.

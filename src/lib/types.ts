@@ -352,9 +352,13 @@ export interface Spend extends Base {
 
 /** One person's part of a split bill. */
 export interface SplitShare { name: string; amount: number; /** YYYY-MM-DD when they paid me back */ paidOn?: string | null }
+/** A tax, service charge or discount on a split bill (v1.54.0): a discount is negative. */
+export interface BillLine { name: string; amount: number; /** Already inside the item prices */ included?: boolean }
 export interface SpendSplit {
   /** The whole bill */
   total: number;
+  /** What sits between the items and the total, when there's anything */
+  lines?: BillLine[];
   /** Everyone but me */
   shares: SplitShare[];
   /** Who paid it, when that wasn't me: I owe them `amount` until `settledOn` */

@@ -198,3 +198,5 @@
 | 2026-12-27 | **Spare minutes and money weather are worked out by the app.** | Instant, free, offline, and no AI sees balances. |
 | 2026-12-27 | **Buddy's moods only mark bedtime and good news.** | A mascot that sulks about unfinished things is a guilt machine. |
 
+| 2026-12-28 | **Tax, service and discounts on a split are read off the receipt, never worked out from a rate.** | User: service charge can be 5 or 6 percent. Printed amounts are right whatever the place charges. |
+| 2026-12-28 | **What the lines don't explain is shown as its own line; the parts still add up to what was paid.** | A real receipt paid less than its items plus PB1; hiding the gap made it look like tax was dropped. |

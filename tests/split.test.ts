@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gatherCalls, parseAction, type ActionData, type RawCall } from '../src/lib/buddy.ts';
 import { DEFAULT_CATEGORIES } from '../src/lib/money.ts';
-import { byPerson, equalParts, itemParts, openDebts, owedTotal, paidBack, settled, shareText, splitLine, splitSaid } from '../src/lib/split.ts';
+import { byPerson, equalParts, itemParts, openDebts, owedTotal, paidBack, settled, shareText, splitLine, splitSaid, billLines, slices, makeSplit } from '../src/lib/split.ts';
 import { draftFrom } from '../src/lib/receipt.ts';
 import { readReply } from '../supabase/functions/receipt/parse.ts';
 import type { Spend } from '../src/lib/types.ts';
@@ -127,4 +127,34 @@ test('receipt items, for splitting by who had what', () => {
   assert.deepEqual(draftFrom(read, DEFAULT_CATEGORIES, 'IDR', today).items, [{ name: 'Nasi goreng', price: 45000 }, { name: 'Es teh', price: 10000 }]);
   // A list cut off mid-way still gives the total.
   assert.equal(readReply('{"receipt":true,"shop":"W","total":"9.000","currency":"IDR","date":"","what":"","category":"","items":[{"name":"a","pri')!.total, '9.000');
+});
+
+test('tax, service and discounts are listed, and each slice adds up to the part', () => {
+  const pb1 = { name: 'PB1', amount: 16682 };
+  // A real receipt that doesn't add up: less was paid than the items alone.
+  const lines = billLines(184500, 191816, [pb1], 'IDR');
+  assert.deepEqual(lines, [pb1, { name: 'Unlisted discount', amount: -23998 }]);
+  assert.deepEqual(slices(39348, 184500, lines, 'IDR'), { food: 40909, lines: [{ name: 'PB1', amount: 3558 }, { name: 'Unlisted discount', amount: -5119 }] });
+  // Whatever the service rate, it's the printed amount.
+  for (const service of [5000, 6000]) {
+    const bill = 100000 + service + Math.round((100000 + service) * 0.1);
+    const got = billLines(bill, 100000, [{ name: 'Service', amount: service }, { name: 'PB1', amount: bill - 100000 - service }], 'IDR');
+    assert.deepEqual(got.map((l) => l.name), ['Service', 'PB1']);
+    for (const part of equalParts(bill, 3, 'IDR')) {
+      const s = slices(part, bill, got, 'IDR');
+      assert.equal(s.food + s.lines.reduce((a, l) => a + l.amount, 0), part);
+    }
+  }
+  assert.deepEqual(billLines(100000, 100000, [{ name: 'PPN', amount: 9910 }], 'IDR'), [{ name: 'PPN', amount: 9910, included: true }]);
+  assert.deepEqual(billLines(115, 100, [], 'USD'), [{ name: 'Tax, service & extras', amount: 15 }]);
+  assert.deepEqual(billLines(110100, 100000, [{ name: 'PB1', amount: 10000 }], 'IDR').at(-1), { name: 'Rounding', amount: 100 });
+  assert.deepEqual(billLines(184500, 0, [pb1], 'IDR'), [pb1]);
+  assert.deepEqual(billLines(100, 100, [], 'USD'), []);
+});
+
+test('the group message shows the same lines', () => {
+  const made = makeSplit(115500, ['Sam'], [57750, 57750], null, [{ name: 'Service 5%', amount: 5000 }, { name: 'PB1', amount: 10500 }]);
+  const text = shareText(made.amount, made.split, 'Dinner', 'Mon', (n) => `${n}`, 'IDR');
+  assert.match(text, /Service 5%: 5000\nPB1: 10500\nTotal 115500/);
+  assert.match(text, /Sam: 57750\n  \(Food 50000 · Service 5% \+2500 · PB1 \+5250\)/);
 });

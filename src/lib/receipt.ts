@@ -6,7 +6,7 @@ import { matchCategory, parseAmount } from './money.ts';
 import type { MoneyCategory, Spend } from './types.ts';
 
 /** What the server read. Every field but `receipt` can be empty: an unreadable total stays empty rather than guessed. */
-export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string; /** v1.49.0: each line, for splitting by who had what */ items?: { name: string; price: string }[] }
+export interface ReceiptRead { receipt: boolean; shop: string; total: string; currency: string; date: string; what: string; category: string; /** v1.49.0: each line, for splitting by who had what */ items?: { name: string; price: string }[]; /** v1.54.0: tax, service, discount and fee lines, as printed */ charges?: { name: string; amount: string }[] }
 
 /** Money without small change in daily use: ",00" and ".00" at the end are decoration, every other mark groups thousands. */
 const WHOLE = new Set(['IDR', 'JPY', 'KRW', 'VND']);
@@ -35,6 +35,22 @@ export interface Draft {
   foreign: string | null;
   /** The receipt's lines with readable prices (v1.49.0), when the server sent any */
   items?: { name: string; price: number }[];
+  /** Tax, service, discount and fee lines (v1.54.0): a discount is negative */
+  charges?: { name: string; amount: number }[];
+}
+
+const OFF = /disc|disk|promo|voucher|potongan|cashback/i;
+/** Lines a reader may send along that aren't charges. */
+const NOT_CHARGE = /^\s*(sub.?total|grand.?total|total(?!\s*(disc|disk|promo))|tunai|cash(?!back)|kembali|change|qris|debit|bayar|dibayar|paid|lunas)/i;
+
+/** The receipt's tax, service and discount lines with their amounts as numbers. */
+export function chargeLines(charges: { name: string; amount: string }[], currency: string | null | undefined): { name: string; amount: number }[] {
+  return charges.flatMap((x) => {
+    const n = receiptAmount(x.amount, currency);
+    if (n === null || NOT_CHARGE.test(x.name)) return [];
+    const minus = OFF.test(x.name) || /^\s*\(|[-−]\s*(rp\.?\s*|[$€£¥]\s*)?\d/i.test(x.amount);
+    return [{ name: x.name, amount: minus ? -n : n }];
+  });
 }
 
 /** The spend to confirm. A day in the future, or over a year old, was misread: it becomes today. */
@@ -47,8 +63,10 @@ export function draftFrom(r: ReceiptRead, cats: MoneyCategory[], currency: strin
     const price = receiptAmount(x.price, r.currency || currency);
     return price === null ? [] : [{ name: x.name, price }];
   });
+  const charges = chargeLines(r.charges ?? [], r.currency || currency);
   return {
     ...(items.length ? { items } : {}),
+    ...(charges.length ? { charges } : {}),
     amount: receiptAmount(r.total, r.currency || currency), note, categoryId: spendCategory(picked, `${r.shop} ${r.what}`, cats),
     date: dated ? r.date : today, dated, foreign: r.currency && currency && r.currency !== currency ? r.currency : null,
   };
