@@ -1,6 +1,6 @@
 // Split a bill (v1.49.0). A split hangs on the spend: the spend's amount is MY share (so budgets stay true), and the others'
 // parts sit beside it until they're paid back. Pure, so Node can test it.
-import type { Spend, SpendSplit, SplitShare } from './types.ts';
+import type { BillLine, Spend, SpendSplit, SplitShare } from './types.ts';
 
 /** No small change: rupiah and friends split in whole units; so does any total typed without it. */
 const WHOLE = new Set(['IDR', 'JPY', 'KRW', 'VND']);
@@ -38,11 +38,65 @@ export function itemParts(total: number, items: SplitItem[], n: number, currency
 }
 
 /** The split to store: the others and their parts. `names` and `parts` leave me out / put me first. */
-export function makeSplit(total: number, names: string[], parts: number[], by?: string | null): { amount: number; split: SpendSplit } {
+export function makeSplit(total: number, names: string[], parts: number[], by?: string | null, lines?: BillLine[]): { amount: number; split: SpendSplit } {
   return {
     amount: parts[0],
-    split: { total, shares: names.map((name, i) => ({ name, amount: parts[i + 1] ?? 0 })), ...(by ? { by } : {}) },
+    split: { total, shares: names.map((name, i) => ({ name, amount: parts[i + 1] ?? 0 })), ...(by ? { by } : {}), ...(lines?.length ? { lines } : {}) },
   };
+}
+
+// ---------- tax, service and discounts (v1.54.0) ----------
+// No rate is ever assumed: service is 5 % at one place and 6 % at the next, so only printed amounts and the total are used.
+
+const TAX = /\b(pb ?1|ppn|pajak|tax|vat|gst)/i;
+const INCLUDED = /\b(incl|inc\.|termasuk)/i;
+
+/**
+ * What stands between the items and the bill: the receipt's own lines, then whatever they don't explain, so it always adds up.
+ * `itemsSum` 0 = the items aren't known, so only the printed lines can be shown.
+ */
+export function billLines(bill: number, itemsSum: number, printed: BillLine[], currency?: string | null): BillLine[] {
+  const lines = printed.filter((l) => l.amount).map((l): BillLine => ({ name: l.name, amount: l.amount, ...(l.included || INCLUDED.test(l.name) ? { included: true } : {}) }));
+  if (itemsSum <= 0) return lines;
+  const unit = unitFor(bill, currency);
+  const near = Math.max(unit * 5, bill * 0.003);
+  const gap = cents(bill - itemsSum);
+  const added = () => cents(lines.reduce((a, l) => a + (l.included ? 0 : l.amount), 0));
+  // A tax that's already inside the prices: the bill only works out without adding it.
+  const untaxed = cents(lines.reduce((a, l) => a + (l.included || TAX.test(l.name) ? 0 : l.amount), 0));
+  if (Math.abs(gap - added()) > near && Math.abs(gap - untaxed) <= near) {
+    for (const l of lines) if (TAX.test(l.name)) l.included = true;
+  }
+  const rest = cents(gap - added());
+  if (Math.abs(rest) < unit / 2) return lines;
+  const name = Math.abs(rest) <= near ? 'Rounding'
+    : lines.length ? (rest < 0 ? 'Unlisted discount' : 'Unlisted charge')
+    : rest < 0 ? 'Discount' : 'Tax, service & extras';
+  return [...lines, { name, amount: rest }];
+}
+
+/** One person's part taken apart: their food, and their share of each added line. Always adds up to their part. */
+export function slices(part: number, total: number, lines: BillLine[], currency?: string | null): { food: number; lines: BillLine[] } {
+  const added = lines.filter((l) => !l.included);
+  if (!added.length || total <= 0 || part <= 0) return { food: part, lines: [] };
+  const unit = unitFor(total, currency);
+  const near = (n: number) => cents(Math.round((n * part) / total / unit) * unit);
+  // Rounded up: parts are rounded down, so this lands back on the price on the menu.
+  const food = cents(Math.ceil(((total - added.reduce((a, l) => a + l.amount, 0)) * part) / total / unit - 1e-7) * unit);
+  let left = cents(part - food);
+  const out = added.map((l, i): BillLine => {
+    const amount = i === added.length - 1 ? left : near(l.amount);
+    left = cents(left - amount);
+    return { name: l.name, amount };
+  });
+  return { food, lines: out.filter((l) => l.amount) };
+}
+
+/** "Food Rp40.909 · PB1 +Rp3.558 · Service 5% +Rp2.045": '' when nothing was added to their food. */
+export function sliceLine(part: number, total: number, lines: BillLine[], money: (n: number) => string, currency?: string | null): string {
+  const s = slices(part, total, lines, currency);
+  if (!s.lines.length) return '';
+  return [`Food ${money(s.food)}`, ...s.lines.map((l) => `${l.name} ${l.amount < 0 ? '−' : '+'}${money(Math.abs(l.amount))}`)].join(' · ');
 }
 
 // ---------- who owes whom ----------
@@ -116,13 +170,21 @@ export function splitLine(amount: number, split: SpendSplit, money: (n: number) 
 }
 
 /** The message to send the group. */
-export function shareText(amount: number, split: SpendSplit, note: string, day: string, money: (n: number) => string): string {
-  const lines = [`${note || 'Bill'} · ${day}`, `Total ${money(split.total)}`, ''];
+export function shareText(amount: number, split: SpendSplit, note: string, day: string, money: (n: number) => string, currency?: string | null): string {
+  const extras = split.lines ?? [];
+  const lines = [`${note || 'Bill'} · ${day}`,
+    ...extras.map((l) => `${l.name}: ${l.amount < 0 ? '−' : ''}${money(Math.abs(l.amount))}${l.included ? ' (in the prices)' : ''}`),
+    `Total ${money(split.total)}`, ''];
+  const who = (name: string, part: number, tail = '') => {
+    lines.push(`${name}: ${money(part)}${tail}`);
+    const apart = sliceLine(part, split.total, extras, money, currency);
+    if (apart) lines.push(`  (${apart})`);
+  };
   if (split.by) {
-    lines.push(`${split.by} paid. My part: ${money(amount)}${split.settledOn ? ' (paid)' : ''}`);
+    who(`${split.by} paid. My part`, amount, split.settledOn ? ' (paid)' : '');
   } else {
-    for (const s of split.shares) lines.push(`${s.name}: ${money(s.amount)}${s.paidOn ? ' ✓ paid' : ''}`);
-    lines.push(`Me: ${money(amount)}`);
+    for (const s of split.shares) who(s.name, s.amount, s.paidOn ? ' ✓ paid' : '');
+    who('Me', amount);
   }
   return lines.join('\n');
 }

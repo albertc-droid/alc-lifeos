@@ -14,10 +14,10 @@ import { fmtMoney, parseAmount, parseWant } from '@/lib/money';
 import { addSpend, smooth } from '@/lib/moneyActions';
 import { alreadyLogged, draftFrom, type Draft } from '@/lib/receipt';
 import { canSnap, keepReceipt, pickReceipt, readReceipt, type Photo } from '@/lib/receiptRead';
-import { byPerson, equalParts, itemParts, makeSplit, openDebts, owedTotal, settled, shareText, splitLine, splitNames, type Debt, type SplitItem } from '@/lib/split';
+import { billLines, byPerson, equalParts, itemParts, makeSplit, openDebts, owedTotal, settled, shareText, sliceLine, splitLine, splitNames, unitFor, type Debt, type SplitItem } from '@/lib/split';
 import type { SplitDraft } from '@/lib/splitDraft';
 import { selectSpends, today, uid, useStore } from '@/lib/store';
-import type { Spend } from '@/lib/types';
+import type { BillLine, Spend } from '@/lib/types';
 import { radius, useTheme } from '@/theme';
 
 type Mode = 'equal' | 'items' | 'custom';
@@ -47,6 +47,32 @@ function setPaid(d: Debt, on: string | null) {
   if (sp?.split) s.patch('spends', sp.id, { split: settled(sp.split, d, on) });
 }
 
+// ---------- tax, service and discounts ----------
+
+/** How the total is made up: the food, each line on top or off, then the total. */
+function BillBreakdown({ total, lines, currency }: { total: number; lines: BillLine[]; currency?: string | null }) {
+  const { f } = useMoneyFmt();
+  if (!lines.length) return null;
+  const signed = (n: number) => (n < 0 ? `−${f(-n)}` : f(n));
+  const unit = unitFor(total, currency);
+  const food = Math.round(lines.reduce((a, l) => a - (l.included ? 0 : l.amount), total) / unit) * unit;
+  const unlisted = lines.find((l) => l.name.startsWith('Unlisted'));
+  const row = (name: string, value: string, strong?: boolean) => (
+    <Row key={name} style={{ gap: 10, alignItems: 'flex-start' }}>
+      <T v={strong ? 'bodyMedium' : 'body'} c={strong ? 'ink' : 'mute'} style={{ flex: 1 }}>{name}</T>
+      <T v={strong ? 'bodyMedium' : 'body'} c={strong ? 'ink' : 'mute'}>{value}</T>
+    </Row>
+  );
+  return (
+    <View style={{ gap: 4 }}>
+      {row('Food and drinks', f(food))}
+      {lines.map((l) => row(l.included ? `${l.name} (in the prices)` : l.name, signed(l.amount)))}
+      {row('Total', f(total), true)}
+      {unlisted ? <Muted>{`${f(Math.abs(unlisted.amount))} isn’t on any line Buddy read. Check the receipt.`}</Muted> : null}
+    </View>
+  );
+}
+
 // ---------- one split, saved ----------
 
 export function SplitView({ spend, onEdit }: { spend: Spend; onEdit: () => void }) {
@@ -56,6 +82,8 @@ export function SplitView({ spend, onEdit }: { spend: Spend; onEdit: () => void 
   const split = spend.split!;
   const d = today();
   const real = (n: number) => fmtMoney(n, currency);
+  const lines = split.lines ?? [];
+  const apart = (part: number) => sliceLine(part, split.total, lines, f, currency);
   const rows: { name: string; amount: number; paid: boolean; debt: Debt }[] = split.by
     ? [{ name: `You owe ${split.by}`, amount: spend.amount, paid: !!split.settledOn, debt: { spendId: spend.id, name: split.by, amount: spend.amount, note: '', date: spend.date, mine: true } }]
     : split.shares.map((x, index) => ({ name: x.name, amount: x.amount, paid: !!x.paidOn, debt: { spendId: spend.id, name: x.name, amount: x.amount, note: '', date: spend.date, mine: false, index } }));
@@ -70,23 +98,28 @@ export function SplitView({ spend, onEdit }: { spend: Spend; onEdit: () => void 
         <T v="title">{f(split.total)}</T>
         <Muted>{`${spend.note || 'Bill'} · ${fmtDay(spend.date)}${split.by ? ` · ${split.by} paid` : ''}`}</Muted>
       </View>
+      <BillBreakdown total={split.total} lines={lines} currency={currency} />
       <View style={{ gap: 4 }}>
         {rows.map((r, i) => (
-          <Row key={`${r.name}-${i}`} style={{ gap: 10, minHeight: 40 }}>
-            <Ionicons name={r.paid ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={r.paid ? t.ember : t.mute} />
-            <T v="body" style={{ flex: 1 }} c={r.paid ? 'mute' : 'ink'}>{r.name}</T>
-            <T v="bodyMedium" c={r.paid ? 'mute' : 'ink'}>{f(r.amount)}</T>
-            <Chip label={r.paid ? 'Paid ✓' : 'Mark paid'} active={r.paid} accessibilityRole="checkbox" onPress={() => { success(); smooth(false); setPaid(r.debt, r.paid ? null : d); }} />
-          </Row>
+          <View key={`${r.name}-${i}`}>
+            <Row style={{ gap: 10, minHeight: 40 }}>
+              <Ionicons name={r.paid ? 'checkmark-circle' : 'ellipse-outline'} size={18} color={r.paid ? t.ember : t.mute} />
+              <T v="body" style={{ flex: 1 }} c={r.paid ? 'mute' : 'ink'}>{r.name}</T>
+              <T v="bodyMedium" c={r.paid ? 'mute' : 'ink'}>{f(r.amount)}</T>
+              <Chip label={r.paid ? 'Paid ✓' : 'Mark paid'} active={r.paid} accessibilityRole="checkbox" onPress={() => { success(); smooth(false); setPaid(r.debt, r.paid ? null : d); }} />
+            </Row>
+            {apart(r.amount) ? <Muted style={{ paddingLeft: 28 }}>{apart(r.amount)}</Muted> : null}
+          </View>
         ))}
         {!split.by ? <Muted>{`Your share: ${f(spend.amount)} (that’s what Money counts).`}</Muted> : <Muted>Your share is already in Money, so paying back logs nothing new.</Muted>}
+        {!split.by && apart(spend.amount) ? <Muted>{apart(spend.amount)}</Muted> : null}
       </View>
       <Row wrap style={{ justifyContent: 'space-between' }}>
         <Row>
           <Btn small kind="quiet" icon="create-outline" label="Edit" onPress={onEdit} />
           <Btn small kind="quiet" icon="close-outline" label="Remove split" onPress={remove} />
         </Row>
-        <SendButton text={() => shareText(spend.amount, split, spend.note ?? '', fmtDay(spend.date), real)} />
+        <SendButton text={() => shareText(spend.amount, split, spend.note ?? '', fmtDay(spend.date), real, currency)} />
       </Row>
     </View>
   );
@@ -182,6 +215,7 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
   const [custom, setCustom] = useState<Record<string, string>>(() => Object.fromEntries((was?.shares ?? []).map((x) => [x.name, String(x.amount)])));
   const [items, setItems] = useState<Line[]>(() => (draft?.items ?? []).map((x) => ({ ...x, id: uid(), who: [] })));
   const [item, setItem] = useState('');
+  const [charges, setCharges] = useState<BillLine[]>(() => draft?.charges ?? []);
   // A receipt read right here (v1.50.0).
   const [shot, setShot] = useState<{ read: Draft; photo: Photo } | null>(null);
   const keep = useStore((s) => !!s.settings.keepReceipts);
@@ -193,6 +227,7 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
     if (!note.trim()) setNote(read.note);
     setItems((read.items ?? []).map((x) => ({ ...x, id: uid(), who: [] })));
     setCustom({});
+    setCharges(read.charges ?? []);
     setMode(read.items?.length ? 'items' : 'equal');
   };
 
@@ -239,6 +274,11 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
   const ready = !!bill && others.length > 0 && !!parts && !over && (mode !== 'items' || items.length > 0);
   const extra = bill !== null && itemsSum > 0 ? Math.round((bill - itemsSum) * 100) / 100 : 0;
   const everyone = ['Me', ...others];
+  // Only against a real total: with none typed, the items are the bill and there's nothing to explain. A saved split being
+  // edited keeps its lines while its total stays the same.
+  const lines = bill === null || !total.trim() ? []
+    : itemsSum > 0 || charges.length ? billLines(bill, itemsSum, charges, m.currency)
+    : was?.total === bill ? was.lines ?? [] : [];
   const when = shot?.read.date ?? draft?.date ?? d;
   // A new spend that looks like one already logged would be counted twice.
   const twin = !spend && shot ? alreadyLogged(spends, bill, when) : null;
@@ -247,7 +287,7 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
 
   const save = () => {
     if (!ready || !parts || bill === null) return;
-    const made = makeSplit(bill, others, parts, payer);
+    const made = makeSplit(bill, others, parts, payer, lines);
     // Who had already paid stays paid, as long as their part didn't change.
     made.split.shares = made.split.shares.map((x) => ({ ...x, paidOn: was?.shares.find((o) => o.name === x.name && o.amount === x.amount)?.paidOn ?? null }));
     if (was?.by && was.by === payer && spend?.amount === made.amount) made.split.settledOn = was.settledOn;
@@ -333,21 +373,29 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
               {short ? <Muted style={{ color: t.ember }}>{`The items add up to only ${f(itemsSum)}. One may be missing: check the receipt.`}</Muted> : null}
               <Muted>
                 {!items.length ? 'Add what was ordered, then tap who had it.'
-                  : `Tap who had each one. Nobody tapped means shared by all.${extra > 0 ? ` The extra ${f(extra)} (tax, service) is shared in proportion.` : extra < 0 ? ` The bill is ${f(-extra)} under the items (a discount?), shared in proportion.` : ''}`}
+                  : `Tap who had each one. Nobody tapped means shared by all.${extra || lines.length ? ' Tax, service and discounts are shared in proportion.' : ''}`}
               </Muted>
             </View>
           ) : null}
 
+          {bill !== null ? <BillBreakdown total={bill} lines={lines} currency={m.currency} /> : null}
+
           {parts ? (
             <View style={{ gap: 6 }}>
-              {everyone.map((p, k) => (
-                <Row key={p} style={{ gap: 10, minHeight: 36 }}>
-                  <T v="body" style={{ flex: 1 }}>{p}</T>
-                  {mode === 'custom' && k > 0 ? (
-                    <View style={{ width: 140 }}><Field value={custom[p] ?? ''} onChangeText={(v) => setCustom({ ...custom, [p]: v })} placeholder="0" keyboardType="decimal-pad" accessibilityLabel={`${p}'s part`} /></View>
-                  ) : <T v="bodyMedium" c={k === 0 && over ? 'ember' : 'ink'}>{f(parts[k])}</T>}
-                </Row>
-              ))}
+              {everyone.map((p, k) => {
+                const apart = over || bill === null ? '' : sliceLine(parts[k], bill, lines, f, m.currency);
+                return (
+                  <View key={p}>
+                    <Row style={{ gap: 10, minHeight: 36 }}>
+                      <T v="body" style={{ flex: 1 }}>{p}</T>
+                      {mode === 'custom' && k > 0 ? (
+                        <View style={{ width: 140 }}><Field value={custom[p] ?? ''} onChangeText={(v) => setCustom({ ...custom, [p]: v })} placeholder="0" keyboardType="decimal-pad" accessibilityLabel={`${p}'s part`} /></View>
+                      ) : <T v="bodyMedium" c={k === 0 && over ? 'ember' : 'ink'}>{f(parts[k])}</T>}
+                    </Row>
+                    {apart ? <Muted>{apart}</Muted> : null}
+                  </View>
+                );
+              })}
               {over ? <Muted style={{ color: t.ember }}>{`That’s ${f(-parts[0])} more than the bill.`}</Muted>
                 : mode === 'custom' ? <Muted>Type the others’ parts. Yours is what’s left.</Muted> : null}
             </View>
@@ -361,6 +409,7 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
               <T v="body">{f(x.price)}</T>
             </Row>
           ))}
+          {bill !== null ? <BillBreakdown total={bill} lines={lines} currency={m.currency} /> : null}
           <Muted>{items.length ? 'Now add who you’re with, then tap who had what.' : 'Add who you’re splitting with.'}</Muted>
         </View>
       )}

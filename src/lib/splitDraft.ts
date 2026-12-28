@@ -2,6 +2,7 @@
 export interface SplitDraft {
   total: number | null; note: string; categoryId: string; date: string;
   items: { name: string; price: number }[];
+  charges?: { name: string; amount: number }[];
 }
 
 let draft: SplitDraft | null = null;

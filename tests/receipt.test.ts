@@ -165,3 +165,11 @@ test('function: half-read receipts and "no receipt" come back as they are, a dea
   assert.deepEqual([r.status, r.json.tried], [502, ['claude claude-haiku-5-5: out of credit']]);
   g.claude = before;
 });
+
+test('tax, service and discount lines: printed amounts, discounts negative, totals left out', () => {
+  const charges = [{ name: 'Service 6%', amount: '6.000' }, { name: 'PB1', amount: '10.600' }, { name: 'Diskon', amount: '5.000' }, { name: 'Member', amount: '-Rp2.000' }, { name: 'Sub-Total', amount: '100.000' }, { name: 'QRIS', amount: '109.600' }];
+  assert.deepEqual(draftFrom(read({ charges }), DEFAULT_CATEGORIES, 'IDR', today).charges, [{ name: 'Service 6%', amount: 6000 }, { name: 'PB1', amount: 10600 }, { name: 'Diskon', amount: -5000 }, { name: 'Member', amount: -2000 }]);
+  const reply = readReply('{"receipt":true,"total":"1","charges":[{"name":"PB1","amount":16682},{"name":"","amount":"1"},{"name":"x","amount":"?"}],"items":[{"name":"A","pri');
+  assert.deepEqual(reply!.charges, [{ name: 'PB1', amount: '16682' }]);
+  assert.match(prompt(ok), /never work one out/);
+});

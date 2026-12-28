@@ -131,7 +131,7 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
 
   const split = () => {
     if (!ready) return;
-    setSplitDraft({ total: n, note: note.trim(), categoryId: cat, date: when, items: draft.items ?? [] });
+    setSplitDraft({ total: n, note: note.trim(), categoryId: cat, date: when, items: draft.items ?? [], charges: draft.charges });
     if (keep) void keepReceipt(photo, note.trim(), when).catch(() => false);
     router.replace('/split');
   };
