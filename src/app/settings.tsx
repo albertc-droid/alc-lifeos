@@ -604,6 +604,7 @@ function FreeBackups() {
   const claudeFirst = useBuddy((s) => s.provider === 'claude');
   const on = useBuddy((s) => s.free !== false);
   const backups = useBuddy((s) => (Array.isArray(s.backups) ? s.backups : BACKUPS));
+  const gemini = useBuddy((s) => s.gemini !== false);
   const set = useBuddy((s) => s.set);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -628,7 +629,6 @@ function FreeBackups() {
       </Muted>
       {on ? (
         <>
-          <Muted style={{ fontSize: 13 }}>Receipt photos can also be read by Google’s Gemini. On its free tier Google may use what it’s sent, and people there may read it.</Muted>
           {BACKUPS.map((p) => (
             <View key={p} style={{ gap: 2 }}>
               <Row style={{ justifyContent: 'space-between' }}>
@@ -638,6 +638,13 @@ function FreeBackups() {
               <Muted style={{ fontSize: 13 }}>{BACKUP_NOTES[p]}</Muted>
             </View>
           ))}
+          <View style={{ gap: 2 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Muted style={{ flex: 1 }}>Google Gemini (receipts only)</Muted>
+              <Switch value={gemini} onValueChange={(v) => set({ gemini: v })} accessibilityLabel="Use Google Gemini for receipts" />
+            </Row>
+            <Muted style={{ fontSize: 13 }}>Reads receipt photos when Groq and Cloudflare can’t. On its free tier Google may use what it’s sent, and people there may read it.</Muted>
+          </View>
           <Row wrap>
             <Btn kind="ghost" label={busy ? 'Checking…' : 'Check what’s set up'} icon="pulse-outline" disabled={busy} onPress={() => void check()} />
           </Row>
