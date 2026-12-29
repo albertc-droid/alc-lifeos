@@ -7,6 +7,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 ## 1.58.0 (2026-12-29)
 - **Gemini is now a full member of the team.** Buddy chats with Google's Gemini right after Groq: it adds tasks, logs spending and the rest, like the other free services. It reads receipts second too.
 - **Voice:** Gemini can hear you as well, but goes last (after Groq and Cloudflare), because in tests it misheard money amounts.
+- **Reminders keep their day.** "Call Mom on Friday at 3pm" could land on today if the AI left out "Friday". The app now fills it in, whichever AI answers.
 - **One switch** for all of it: **Settings → Buddy → Free services → Gemini**. If you had switched it off for receipts, it stays off.
 - On Google's free tier, what's sent may be used by Google and read by people there. That now includes chat messages and, rarely, your voice.
 

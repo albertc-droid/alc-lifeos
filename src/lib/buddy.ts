@@ -917,6 +917,29 @@ function timeSaid(title: string, said: string | undefined, now: number | undefin
   return words3(title).some((w) => part.has(w)) ? hit : null;
 }
 
+/** A day they named: "Friday", "tomorrow", "Jumat", "besok". Not "Friday's report", which is a name. */
+const DAY_SAID = /\b(tomorrow|tmrw|tmr|besok|sunday|monday|tuesday|wednesday|thursday|friday|saturday|minggu depan|senin|selasa|rabu|kamis|jumat|sabtu)\b(?![’']s)/gi;
+const DAY_NUMBER: Record<string, number> = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6,
+};
+
+/**
+ * The day their message gives a task the model gave none (seen live 2026-12-29: Gemini set "call Mom" at 15:00 and left out
+ * "Friday", so it landed on today). Same rule as its time: with several things said, the day in the task's own part.
+ */
+function daySaid(title: string, said: string, today: string): string | null {
+  const several = /[,;]|\.\s|\b(and|then|also|dan|terus|lalu)\b/i.test(said);
+  const part = new Set(words3(title));
+  const days = new Set([...said.matchAll(DAY_SAID)]
+    .filter((m) => !several || words3(around(said, m.index ?? 0, CLAUSE_END).here).some((w) => part.has(w)))
+    .map((m) => m[1].toLowerCase()));
+  if (days.size !== 1) return null;
+  const word = [...days][0];
+  if (/^(tom|tmr|besok)/.test(word)) return addDays(today, 1);
+  const wd = DAY_NUMBER[word];
+  return wd === undefined ? null : addDays(today, (wd - toDate(today).getDay() + 7) % 7 || 7);
+}
+
 /**
  * A task's day and time from a model's call, checked against what was said, so every brain gets it right: a small model may
  * leave the time in the title, forget it, work out "in 20 minutes" wrongly, or make one up.
@@ -932,6 +955,7 @@ function taskWhen(i: Record<string, unknown>, title: string, data: ActionData): 
   }
   title = withoutRemindMe(title);
   if (!data.today) return { title, due, time: due ? time : null };
+  if (!due && i.asked === true && data.said) due = daySaid(title, data.said, data.today);
   const said = i.asked === true ? timeSaid(title, data.said, data.now) : null;
   if (time && i.asked === true && data.said !== undefined && !TIME_HINT.test(data.said)) time = null;
   if (said?.days !== null && said?.days !== undefined) return { title, ...settleTime(said, null, data.today, data.now) };

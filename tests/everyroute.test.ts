@@ -106,3 +106,18 @@ test('a spend call that can\'t become a card doesn\'t hide that amount from the 
     async () => ({ text: '', calls: [] }), (c) => c !== bad);
   assert.equal(got.calls.filter((c) => c.name === 'log_spend' && (c.input as { amount: number }).amount === 50000 && c !== bad).length, 1);
 });
+
+// Seen live 2026-12-29: Gemini called add_task with a time and no day for "…on Friday at 3pm", so it landed on today.
+test('a day they named is kept when the model leaves it out, whoever answered', () => {
+  const today = '2026-12-29'; // a Tuesday
+  const add = (said: string, input: Record<string, unknown>) => {
+    const a = parseAction('add_task', { asked: true, ...input }, { areas: [], tasks: [], goals: [], today, said });
+    return a?.kind === 'add_task' ? [a.due, a.time ?? null] : null;
+  };
+  assert.deepEqual(add('Remind me to call Mom on Friday at 3pm', { title: 'Call Mom', time: '15:00' }), ['2027-01-01', '15:00']);
+  assert.deepEqual(add('Besok jam 9 ingatkan saya bayar listrik', { title: 'Bayar listrik', time: '09:00' }), ['2026-12-30', '09:00']);
+  assert.deepEqual(add('Remind me at 3pm to finish Friday’s report', { title: 'Finish Friday’s report', time: '15:00' }), [today, '15:00']);
+  assert.deepEqual(add('Call the bank at 3pm, and buy a cake on Friday', { title: 'Call the bank', time: '15:00' }), [today, '15:00']);
+  assert.deepEqual(add('Call the bank at 3pm, and buy a cake on Friday', { title: 'Buy a cake' }), ['2027-01-01', null]);
+  assert.deepEqual(add('Add call Mom Friday', { title: 'Call Mom', due: '2027-01-02' }), ['2027-01-02', null], 'a day the model did give stands');
+});
