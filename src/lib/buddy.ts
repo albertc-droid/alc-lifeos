@@ -1551,7 +1551,8 @@ export interface RawCall { id: string; name: string; input: unknown }
 /** An OpenAI-compatible chat completion (Ollama, LM Studio) → text + tool calls. Thinking tags are dropped. */
 export function parseOpenAiReply(json: unknown): { text: string; calls: RawCall[] } {
   const msg = (json as { choices?: { message?: { content?: unknown; tool_calls?: unknown } }[] })?.choices?.[0]?.message ?? {};
-  const text = typeof msg.content === 'string' ? msg.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
+  // Thinking a model prints into its answer (Gemma writes <thought>…), closed or cut off, is never shown.
+  const text = typeof msg.content === 'string' ? msg.content.replace(/<(think|thought)>[\s\S]*?(<\/\1>|$)/g, '').trim() : '';
   const calls: RawCall[] = [];
   if (Array.isArray(msg.tool_calls)) {
     msg.tool_calls.forEach((c: { id?: string; function?: { name?: string; arguments?: unknown } }, i: number) => {

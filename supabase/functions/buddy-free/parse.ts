@@ -54,7 +54,8 @@ export function chatBody(model: string, body: Pick<FreeBody, 'system' | 'message
   return {
     model,
     stream: false,
-    max_tokens: maxTokens,
+    // Gemma thinks out loud first, so it needs room left over for the answer.
+    max_tokens: model.startsWith('gemma') ? Math.max(maxTokens, 4000) : maxTokens,
     temperature: 0.6,
     messages: [{ role: 'system', content: body.system }, ...body.messages],
     ...(body.tools.length
@@ -76,7 +77,8 @@ export function readChat(json: unknown, allowed: Set<string>): { text: string; a
   const raw = typeof content === 'string' ? content
     : Array.isArray(content) ? content.map((p) => (p && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : '')).join('')
       : '';
-  const text = raw.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  // Gemma writes its thinking as <thought>…</thought> in front of the answer; a cut-off one runs to the end.
+  const text = raw.replace(/<(think|thought)>[\s\S]*?(<\/\1>|$)/g, '').trim();
   const actions: Action[] = [];
   const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
   calls.forEach((c: { id?: unknown; function?: { name?: unknown; arguments?: unknown } }, i: number) => {
@@ -132,8 +134,9 @@ export const DEFAULT_MODELS: Record<Exclude<Provider, 'openrouter'>, string[]> =
   // The user's pick (2026-12-08). Checked live on their account: gpt-oss-20b answers and calls tools; Qwen (qwen/qwen3-32b,
   // qwen/qwen3.6-27b) and llama-3.3-70b-versatile are "not found / no access" there.
   groq: ['openai/gpt-oss-20b'],
-  // Lite only: live on 2026-12-29 the bigger "latest" took 30 s and more, longer than handing over to Cloudflare.
-  gemini: ['gemini-flash-lite-latest'],
+  // Gemma 4 26B first (the user's pick, 2026-12-29). Google's free tier often answers it "busy" within a second, and Gemini's
+  // lite model then takes over. The bigger "gemini-flash-latest" is left out: it took 30 s and more.
+  gemini: ['gemma-4-26b-a4b-it', 'gemini-flash-lite-latest'],
   cloudflare: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/openai/gpt-oss-120b', '@cf/mistralai/mistral-small-3.1-24b-instruct'],
 };
 

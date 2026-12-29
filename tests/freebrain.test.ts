@@ -2,7 +2,7 @@
 // with Deno shimmed and every outside call mocked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUDDY_TOOLS, LEAN_TOOL_NAMES, buddyContext, buddyTools, leanTools, type BuddyData } from '../src/lib/buddy.ts';
+import { BUDDY_TOOLS, LEAN_TOOL_NAMES, parseOpenAiReply, buddyContext, buddyTools, leanTools, type BuddyData } from '../src/lib/buddy.ts';
 import { BACKUPS, migrateBuddy, brainOrder, checkLine, claudeFailure, claudeName, freeErrorText, freeReasons, nobodyAnswered, replyNote, triedWhy, routeParts, routeText, trimForFree, worthMentioning } from '../src/lib/fallback.ts';
 import {
   DEFAULT_MODELS, chatBody, classify, errorMessage, modelList, parseBody, pickFreeOpenRouter, readChat, validAccountId,
@@ -513,7 +513,7 @@ test('buddy-free function: Gemini comes right after Groq, on Google’s OpenAI-s
   setKeys({ ...ALL, GEMINI_API_KEY: 'gm' });
   script = (c) => (c.url.includes('groq.com') ? err(429, 'limit') : chatReply('From Gemini', { name: 'add_task', args: { title: 'Call the bank' } }));
   const r = await post(ok);
-  assert.deepEqual({ provider: r.json.provider, model: r.json.model }, { provider: 'gemini', model: 'gemini-flash-lite-latest' });
+  assert.deepEqual({ provider: r.json.provider, model: r.json.model }, { provider: 'gemini', model: 'gemma-4-26b-a4b-it' });
   assert.equal(r.json.actions.length, 1);
   assert.equal(calls.at(-1)!.url, 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   assert.equal(calls.at(-1)!.auth, 'Bearer gm');
@@ -541,4 +541,22 @@ test('saved settings: Gemini joins the free services unless its receipts switch 
   assert.deepEqual(migrateBuddy({ provider: 'claude' }, 0), { provider: 'auto' });
   assert.deepEqual(migrateBuddy({ gemini: false }, 1), { backups: three });
   assert.deepEqual(migrateBuddy({ backups: three }, 2), { backups: three });
+});
+
+test('buddy-free function: Gemma is Gemini’s first model; when Google says busy, the lite one takes over', async () => {
+  setKeys({ GEMINI_API_KEY: 'gm' });
+  script = (c) => (c.body?.model === 'gemma-4-26b-a4b-it' ? Response.json([{ error: { message: 'high demand' } }], { status: 503 }) : chatReply('From lite'));
+  const r = await post(ok);
+  assert.deepEqual([r.json.model, r.json.text], ['gemini-flash-lite-latest', 'From lite']);
+  assert.deepEqual(calls.map((c) => [c.body?.model, c.body?.max_tokens]), [['gemma-4-26b-a4b-it', 4000], ['gemini-flash-lite-latest', 1200]]);
+});
+
+test('thinking printed into an answer is never shown, on any route', () => {
+  const said = (content: string) => ({ choices: [{ message: { content } }] });
+  for (const read of [(j: unknown) => readChat(j, new Set()).text, (j: unknown) => parseOpenAiReply(j).text]) {
+    assert.equal(read(said('<thought>The user wants… <b></thought>Done.')), 'Done.');
+    assert.equal(read(said('<think>hm</think>Done.')), 'Done.');
+    assert.equal(read(said('<thought>cut off before the answer')), '');
+    assert.equal(read(said('A plain answer.')), 'A plain answer.');
+  }
 });

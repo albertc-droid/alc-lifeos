@@ -79,6 +79,8 @@ type Attempt =
   | { ok: false; kind: 'no_key' | 'bad_key' | 'limited' | 'too_big' | 'error'; detail: string };
 
 const CALL_MS = 30_000;
+/** Gemini has a quicker spare behind its first model, so it gets less time (live, Gemma stalled past 20 s on 3 of 8 chats). */
+const GEMINI_MS = 12_000;
 const TOTAL_MS = 100_000;
 
 /**
@@ -98,7 +100,7 @@ async function ask(p: Provider, body: Pick<FreeBody, 'system' | 'messages' | 'to
     for (let pass = 0; pass < 2; pass++) {
       if (Date.now() > deadline) break models;
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), Math.min(CALL_MS, Math.max(1000, deadline - Date.now())));
+      const timer = setTimeout(() => ctrl.abort(), Math.min(p === 'gemini' ? GEMINI_MS : CALL_MS, Math.max(1000, deadline - Date.now())));
       let res: Response;
       try {
         res = await fetch(svc.url, {

@@ -209,4 +209,4 @@
 | 2026-12-29 | **Gemini has its own switch, on by default, under Free services.** | User asked. Google's free tier may use photos; turning it off shouldn't cost the other free services. |
 | 2026-12-29 | **Gemini is a full free service: chat and receipts right after Groq, on one switch.** Replaces the receipts-only switch; a phone that had it off stays off. | User: "give gemini the same level of priority and access as groq". Google's free tier may use what it's sent, so the one switch still turns it off. |
 | 2026-12-29 | **For voice, Gemini goes last (after Groq and Cloudflare Whisper).** | User's pick after live tests: Gemini lite heard "85,000" as "5,000", and Buddy logs spoken spends straight away. |
-| 2026-12-29 | **Chat and voice use only Gemini's lite model.** | The bigger model took 17 to 46 s; handing over to the next service is faster. |
+| 2026-12-29 | **In chat, Gemini's first model is Gemma 4 26B, with flash-lite right behind it.** Voice and receipts use lite only. | User: "make that the default model for gemini in buddy". On the free key Gemma is often "busy", so it needs a spare; it can't take audio, and never answered a receipt test. |
