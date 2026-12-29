@@ -2,6 +2,11 @@
 
 _Proposed 2026-11-30, **built 2026-11-30 (commit `f9f9668`)**. Mockups: [LifeOS redesign canvas](https://claude.ai/artifact/WoeomhEj6pyKxMhd6LGnTx) (Today morning/light, Today evening/dark, Review/light, Today on desktop)._
 
+## Easter eggs (v1.57.0)
+- Good news only, never blocks a tap, and movement (coin, rain, wobble) is skipped with Reduce Motion.
+- Outfits are drawn in the icon's own coordinates (`BuddyArt`) so they sit on him at every size.
+- The wardrobe: two-column tiles, unfound ones are his grey outline and "???" with a hint. "New in Buddy's wardrobe" drops from the top, under the update note, for 5 seconds.
+
 ## Goal (user, 2026-11-30)
 The app should look and feel like Notion and Stoic, with Liquid Glass elements so it feels at home on iOS 27, and **the same look on Android and desktop** (web, and later Mac/Windows).
 

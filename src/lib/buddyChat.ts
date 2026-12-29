@@ -12,6 +12,8 @@ import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
+import { coinResult, eggSaid, MEMENTO_LINES, niceThing, type Said } from './eggs';
+import { findEgg, wear } from './eggStore';
 import { fmtMoney } from './money';
 import { spareAsk, spareIdeas, spareReply } from './spare';
 import { spareData } from './spareData';
@@ -76,6 +78,8 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   const secret = privateFactSaid(msg);
   b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}), ...(secret ? { sealed: true } : {}) });
   if (secret) { keepPrivate(secret, day, !!opts?.voice); return; }
+  const egg = eggSaid(msg);
+  if (egg) { answerEgg(egg); return; }
   const asked = affordQuestion(msg);
   if (asked) { answerAfford(asked); return; }
   if (weatherAsk(msg)) { answerWeather(); return; }
@@ -108,6 +112,27 @@ function answerAfford({ item, price }: AffordAsk): void {
   }, item, price, today(), Object.values(s.facts ?? {}).filter((x) => !x.deleted).map((x) => x.text));
   tap();
   push(affordReply(a, today(), money.currency), { brief: affordBrief(a, money.currency), note: 'Worked out by the app from your Money records, not by an AI.' });
+}
+
+/** The secret phrases (v1.57.0): the app plays these by itself, no AI asked. */
+function answerEgg(egg: Said): void {
+  const s = useStore.getState();
+  const d = today();
+  tap();
+  if (egg.kind === 'night') {
+    findEgg('nightcap'); wear('nightcap');
+    const nice = niceThing({ today: d, journal: s.journal[d], tasks: Object.values(s.tasks), habits: Object.values(s.habits), focus: Object.values(s.focus ?? {}) });
+    // `brief`: the nice thing can be their own journal words, which no AI gets from here.
+    say(`*yawns* ${nice} Sleep well.`, { brief: '[Note from the app: it said good night back.]' });
+  } else if (egg.kind === 'memento') {
+    findEgg('wreath'); wear('wreath');
+    say(MEMENTO_LINES[Math.floor(Math.random() * MEMENTO_LINES.length)]);
+  } else {
+    findEgg('coin');
+    const flip = coinResult(egg.options, Math.random());
+    const action: BuddyAction = { kind: 'decision', title: flip.title, why: 'The coin said so.', expect: null, date: d, reviewOn: addDays(d, 7), areaId: null };
+    say(flip.text, { coin: flip.side, actions: [{ id: uid(), name: 'save_note', input: {}, action, status: 'pending' }] });
+  }
 }
 
 const say = (text: string, more: Partial<ChatMsg> = {}) => useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), ...more });

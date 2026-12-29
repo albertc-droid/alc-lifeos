@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActionCard, BuddyFace, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
+import { CoinFlip, CoinRain, EggNote, PokeFace } from '@/components/Eggs';
 import { Glass } from '@/components/Glass';
 import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { closeSheet } from '@/components/Sheet';
@@ -117,8 +118,8 @@ export default function BuddyChat() {
         <Glass strong radius={28} style={{ flex: 1, width: wide ? 440 : '100%', maxWidth: wide ? 440 : 640, alignSelf: wide ? 'flex-end' : 'center', overflow: 'hidden' }}>
           <View accessibilityViewIsModal role="dialog" aria-modal aria-label="Buddy chat" style={{ flex: 1 }}>
             {/* Header */}
-            <Row style={{ paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: t.line }}>
-              <BuddyFace size={36} />
+            <Row style={{ paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: t.line, zIndex: 2 }}>
+              <PokeFace size={36} />
               <View style={{ flex: 1 }}>
                 <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
                 {route || lastFailed ? <RouteLine route={route} failed={lastFailed} /> : <T v="meta" c="mute">{sub}</T>}
@@ -210,6 +211,8 @@ export default function BuddyChat() {
           </View>
         </Glass>
       </View>
+      {/* On an iPhone this sheet is its own window, so what's drawn over the app has to be drawn here too. */}
+      {Platform.OS === 'ios' ? <><CoinRain /><EggNote inSheet /></> : null}
     </KeyboardAvoidingView>
   );
 }
@@ -219,7 +222,7 @@ function Welcome({ hour, needsSignIn, onPick }: { hour: number; needsSignIn: boo
   const mood = useMood();
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14, paddingVertical: 12 }}>
-      <BuddyFace size={72} />
+      <PokeFace size={72} />
       <T v="title" style={{ textAlign: 'center' }}>Hey, I’m Buddy.</T>
       {MOOD_LINES[mood] ? <T v="small" c="ink2" style={{ textAlign: 'center' }}>{MOOD_LINES[mood]}</T> : null}
       <T v="small" c="mute" style={{ textAlign: 'center', maxWidth: 320 }}>
@@ -277,6 +280,7 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
           <T selectable style={{ flex: 1, lineHeight: 23 }}>{m.text}</T>
         </Row>
       ) : null}
+      {m.coin ? <View style={{ marginLeft: 36, alignItems: 'flex-start' }}><CoinFlip side={m.coin} at={m.at} /></View> : null}
       {m.lookups?.length ? <View style={{ marginLeft: 36 }}><Lookups items={m.lookups} /></View> : null}
       {m.actions?.map((a) => (
         <View key={a.id} style={{ marginLeft: 36 }}>

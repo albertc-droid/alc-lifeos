@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.57.0 (2026-12-29)
+- **Buddy has secrets.** Thirteen of them: hats and costumes he earns from your real life, a few things that happen when you poke him, and some words worth saying to him.
+- **Some to start with:** tap his face five times fast (in his chat), tell him “flip a coin”, or say good night.
+- **A hidden wardrobe** fills up as you find them. When something new lands, a note appears; you can also search “wardrobe”. Find all thirteen for a prize.
+- Good news only, and no AI is asked for any of it.
+
 ## 1.56.0 (2026-12-29)
 - **Monthly recap.** One page for the month: where the money went, which habits held, your mood as a calendar, what you finished, your wins and what bugged you.
 - **One thing to change.** Buddy picks what stood out, such as a blown budget or a habit that slipped. Tap **Make it a task** and it's on today's list (with Undo).

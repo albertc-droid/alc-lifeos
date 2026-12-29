@@ -56,6 +56,10 @@ export interface Settings {
   hideMoney?: boolean;
   /** Last focus length picked, in minutes */
   focusMins?: number;
+  /** What Buddy has on for one day (easter eggs, v1.57.0, this device): an egg id, or 'none' */
+  outfit?: { id: string; on: string } | null;
+  /** Golden Buddy, once every egg is found */
+  golden?: boolean;
   /** App version last opened on this device, for the "Buddy was updated" note */
   lastSeenVersion?: string;
 }

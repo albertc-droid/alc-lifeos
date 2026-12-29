@@ -15,16 +15,18 @@ import { fmtRange } from '@/lib/time';
 import { nextDue, repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
 import { useMood } from '@/lib/useMood';
+import { useOutfit } from '@/lib/useOutfit';
 import { font, radius, type, useTheme } from '@/theme';
 import { BuddyArt } from './BuddyArt';
 import { Btn, Row, T, Tag, type IconName } from './ui';
 
 const MARK = require('../../assets/buddy-mark.png');
 
-/** Buddy's face (the app icon's blob, transparent background), in whatever mood he's in (v1.53.0). */
+/** Buddy's face (the app icon's blob, transparent background), in whatever mood he's in (v1.53.0) and whatever he has on. */
 export function BuddyFace({ size = 32 }: { size?: number }) {
   const mood = useMood();
-  if (mood !== 'calm') return <BuddyArt mood={mood} size={size} />;
+  const { outfit, golden } = useOutfit();
+  if (mood !== 'calm' || outfit || golden) return <BuddyArt mood={mood} size={size} outfit={outfit} golden={golden} />;
   return <Image source={MARK} style={{ width: size, height: size }} accessibilityIgnoresInvertColors accessible={false} />;
 }
 
