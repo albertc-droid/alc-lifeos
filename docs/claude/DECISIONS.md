@@ -206,3 +206,4 @@
 | 2026-12-29 | **All the easter eggs are built, plus Golden Buddy as a 13th reward for finding them all.** | User: "Do all 13" to a list of twelve. |
 | 2026-12-29 | **Eggs are good news only and never ask an AI; secret phrases must be the whole message.** | Fun must not nag, cost money or swallow a real request. |
 | 2026-12-29 | **Each find is its own `prefs` record.** | No database change, and devices can't overwrite each other's finds. |
+| 2026-12-29 | **Gemini has its own switch, on by default, under Free services.** | User asked. Google's free tier may use photos; turning it off shouldn't cost the other free services. |

@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.57.1 (2026-12-29)
+- **Gemini has its own switch.** **Settings → Buddy → Free services → Google Gemini (receipts only).** Turn it off and your receipt photos stop going to Google, while the other free services carry on. It starts on.
+
 ## 1.57.0 (2026-12-29)
 - **Buddy has secrets.** Thirteen of them: hats and costumes he earns from your real life, a few things that happen when you poke him, and some words worth saying to him.
 - **Some to start with:** tap his face five times fast (in his chat), tell him “flip a coin”, or say good night.

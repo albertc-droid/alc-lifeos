@@ -52,7 +52,10 @@ test('who reads it follows the user\'s own order, and nobody does when everythin
   assert.deepEqual(readers({ provider: 'auto', backups: ['openrouter'] }), ['gemini', 'openrouter', 'claude']);
   assert.deepEqual(readers({ provider: 'auto', backups: ['groq'] }), ['groq', 'gemini', 'claude']);
   assert.deepEqual(readers({ provider: 'local', localFallback: false }), ['groq', 'cloudflare', 'gemini', 'openrouter']);
-  assert.deepEqual(readers({ provider: 'auto', backups: [] }), ['claude']);
+  assert.deepEqual(readers({ provider: 'auto', backups: [] }), ['gemini', 'claude']);
+  assert.deepEqual(readers({ gemini: false }), ['groq', 'cloudflare', 'openrouter', 'claude']);
+  assert.deepEqual(readers({ provider: 'auto', backups: [], gemini: false }), ['claude']);
+  assert.deepEqual(readers({ free: false, gemini: true }), ['claude']);
   assert.deepEqual(readers({ provider: 'local', localFallback: false, free: false }), []);
   assert.deepEqual(readers({ provider: 'local', free: false }), ['claude']);
 });

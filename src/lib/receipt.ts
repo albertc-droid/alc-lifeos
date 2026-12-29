@@ -81,11 +81,11 @@ export type ReaderName = 'groq' | 'cloudflare' | 'gemini' | 'openrouter' | 'clau
  * Who may read the photo, in the order of Settings → Buddy → Buddy's AI: free services first and Claude last, unless they chose
  * Claude first. The local model isn't asked (its usual models can't see). Empty = their settings keep everything on their computer.
  */
-export function readers(b: { provider?: string; free?: boolean; backups?: string[]; localFallback?: boolean }): ReaderName[] {
+export function readers(b: { provider?: string; free?: boolean; backups?: string[]; gemini?: boolean; localFallback?: boolean }): ReaderName[] {
   const all: ReaderName[] = ['groq', 'cloudflare', 'openrouter'];
   const free = b.free === false ? [] : all.filter((p) => (Array.isArray(b.backups) ? b.backups : all).includes(p));
-  // Gemini reads photos only (v1.55.0), so it has no chat switch of its own: it joins whenever a free service is on.
-  if (free.length) free.splice(free.includes('openrouter') ? free.indexOf('openrouter') : free.length, 0, 'gemini');
+  // Gemini reads photos only (v1.55.0), with its own switch (v1.57.1); "Free services" off still turns it off.
+  if (b.free !== false && b.gemini !== false) free.splice(free.includes('openrouter') ? free.indexOf('openrouter') : free.length, 0, 'gemini');
   if (b.provider === 'claude') return ['claude', ...free];
   return b.provider === 'local' && b.localFallback === false ? free : [...free, 'claude'];
 }
