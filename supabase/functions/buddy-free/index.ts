@@ -1,10 +1,12 @@
-// Supabase Edge Function "buddy-free": Buddy's backup brains, on the free tiers of Groq, Cloudflare Workers AI and OpenRouter.
+// Supabase Edge Function "buddy-free": Buddy's backup brains, on the free tiers of Groq, Google Gemini, Cloudflare Workers AI
+// and OpenRouter.
 // The app only calls it when Claude and the local model couldn't answer (src/lib/ai.ts). Keys live here as Supabase secrets;
 // the app never sees them:
 //   GROQ_API_KEY                         Groq (console.groq.com)
+//   GEMINI_API_KEY                       Google Gemini (aistudio.google.com)
 //   CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN   Cloudflare Workers AI (token with the "Workers AI" permission)
 //   OPENROUTER_API_KEY                   OpenRouter (only its ":free" models are ever used)
-// Optional: GROQ_MODELS, CLOUDFLARE_MODELS, OPENROUTER_MODELS (comma-separated model ids, tried in order).
+// Optional: GROQ_MODELS, GEMINI_MODELS, CLOUDFLARE_MODELS, OPENROUTER_MODELS (comma-separated model ids, tried in order).
 // A provider without its secret is skipped. With none set, the answer is "no_key" and the app says so in plain words.
 //
 // The app sends { system, messages, tools?, providers? } (the same Claude-shaped request as the "buddy" function, but with a
@@ -43,6 +45,7 @@ const env = (name: string) => (Deno.env.get(name) ?? '').trim();
 /** Where to send the request and with which key, or null when this provider's secrets aren't set. */
 function service(p: Provider): { url: string; key: string } | null {
   if (p === 'groq') return env('GROQ_API_KEY') ? { url: 'https://api.groq.com/openai/v1/chat/completions', key: env('GROQ_API_KEY') } : null;
+  if (p === 'gemini') return env('GEMINI_API_KEY') ? { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: env('GEMINI_API_KEY') } : null;
   if (p === 'openrouter') return env('OPENROUTER_API_KEY') ? { url: 'https://openrouter.ai/api/v1/chat/completions', key: env('OPENROUTER_API_KEY') } : null;
   const id = env('CLOUDFLARE_ACCOUNT_ID');
   if (!validAccountId(id) || !env('CLOUDFLARE_API_TOKEN')) return null;
@@ -68,7 +71,7 @@ async function openRouterModels(): Promise<string[]> {
 
 async function models(p: Provider): Promise<string[]> {
   if (p === 'openrouter') return openRouterModels();
-  return modelList(env(p === 'groq' ? 'GROQ_MODELS' : 'CLOUDFLARE_MODELS'), DEFAULT_MODELS[p]);
+  return modelList(env(`${p.toUpperCase()}_MODELS`), DEFAULT_MODELS[p]);
 }
 
 type Attempt =
@@ -79,8 +82,8 @@ const CALL_MS = 30_000;
 const TOTAL_MS = 100_000;
 
 /**
- * Asks one provider, trying its models in order. Groq limits each model separately, so a limit there moves on to the next
- * model; Cloudflare's and OpenRouter's daily allowance is for all models, so a limit ends that provider.
+ * Asks one provider, trying its models in order. Groq and Gemini limit each model separately, so a limit there moves on to the
+ * next model; Cloudflare's and OpenRouter's daily allowance is for all models, so a limit ends that provider.
  */
 async function ask(p: Provider, body: Pick<FreeBody, 'system' | 'messages' | 'tools'>, tried: string[], deadline: number, maxTokens: number, maxModels = 4): Promise<Attempt> {
   const svc = service(p);
@@ -125,7 +128,7 @@ async function ask(p: Provider, body: Pick<FreeBody, 'system' | 'messages' | 'to
       if (kind === 'next' && res.status === 400 && tools.length && /tool|function/i.test(msg)) { tools = []; continue; }
       if (kind === 'limited') {
         worst = { ok: false, kind, detail: msg || 'free quota used up' };
-        // Groq's limits are per model: another model may still have room. The others share one allowance per day,
+        // Groq's and Gemini's limits are per model: another model may still have room. The others share one allowance per day,
         // except when OpenRouter says a single model is busy upstream.
         const shared = p === 'cloudflare' || (p === 'openrouter' && /per.?day|daily/i.test(msg));
         if (shared) return worst;

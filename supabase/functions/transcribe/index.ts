@@ -6,13 +6,14 @@
 // Free speech-to-text, in this order, each only if its secrets exist (the same secrets the "buddy-free" function uses):
 //   GROQ_API_KEY                                  Groq Whisper (whisper-large-v3-turbo, then whisper-large-v3)
 //   CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN  Cloudflare Workers AI Whisper (@cf/openai/whisper-large-v3-turbo)
-// Optional: GROQ_STT_MODELS, CLOUDFLARE_STT_MODELS (comma-separated model ids, tried in order).
+//   GEMINI_API_KEY                                Google Gemini, only when the app sends gemini: true
+// Optional: GROQ_STT_MODELS, GEMINI_STT_MODELS, CLOUDFLARE_STT_MODELS (comma-separated model ids, tried in order).
 //
 // Errors { error, message, tried }: signed_out 401, bad_request 400, too_big 413, no_key 500, used_up 429, unavailable 502.
 // Deployed with "Verify JWT" off like the other functions: the caller's login is checked here by asking Supabase Auth.
 
 import {
-  DEFAULT_STT_MODELS, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript, validAccountId,
+  DEFAULT_STT_MODELS, classifyStt, errorMessage, geminiSttBody, modelList, parseVoiceBody, readGeminiTranscript, readTranscript, validAccountId,
   type SttProvider, type VoiceBody,
 } from './parse.ts';
 
@@ -38,6 +39,7 @@ const env = (name: string) => (Deno.env.get(name) ?? '').trim();
 
 function ready(p: SttProvider): boolean {
   if (p === 'groq') return !!env('GROQ_API_KEY');
+  if (p === 'gemini') return !!env('GEMINI_API_KEY');
   return validAccountId(env('CLOUDFLARE_ACCOUNT_ID')) && !!env('CLOUDFLARE_API_TOKEN');
 }
 
@@ -54,7 +56,7 @@ async function call(url: string, init: RequestInit): Promise<Response | 'slow' |
 }
 
 async function ask(p: SttProvider, v: VoiceBody, tried: string[]): Promise<Result> {
-  const list = modelList(env(p === 'groq' ? 'GROQ_STT_MODELS' : 'CLOUDFLARE_STT_MODELS'), DEFAULT_STT_MODELS[p]);
+  const list = modelList(env(`${p.toUpperCase()}_STT_MODELS`), DEFAULT_STT_MODELS[p]);
   let worst: Result = { ok: false, kind: 'error' };
   for (const model of list) {
     let res: Response | 'slow' | 'down';
@@ -67,6 +69,11 @@ async function ask(p: SttProvider, v: VoiceBody, tried: string[]): Promise<Resul
       res = await call('https://api.groq.com/openai/v1/audio/transcriptions', {
         method: 'POST', headers: { authorization: `Bearer ${env('GROQ_API_KEY')}` }, body: form,
       });
+    } else if (p === 'gemini') {
+      res = await call(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST', headers: { 'x-goog-api-key': env('GEMINI_API_KEY'), 'content-type': 'application/json' },
+        body: JSON.stringify(geminiSttBody(v.b64, v.mime)),
+      });
     } else {
       res = await call(`https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/run/${model}`, {
         method: 'POST', headers: { authorization: `Bearer ${env('CLOUDFLARE_API_TOKEN')}`, 'content-type': 'application/json' },
@@ -76,7 +83,11 @@ async function ask(p: SttProvider, v: VoiceBody, tried: string[]): Promise<Resul
     if (typeof res === 'string') { tried.push(`${p} ${model}: ${res === 'slow' ? 'too slow' : 'not reachable'}`); continue; }
     if (res.ok) {
       const json = await res.json().catch(() => null);
-      return { ok: true, text: readTranscript(json), model };
+      if (p !== 'gemini') return { ok: true, text: readTranscript(json), model };
+      const text = readGeminiTranscript(json);
+      if (text !== null) return { ok: true, text, model };
+      tried.push(`${p} ${model}: no usable answer`);
+      continue;
     }
     const body = (await res.text().catch(() => '')).slice(0, 2000);
     const kind = classifyStt(res.status, body);
@@ -97,8 +108,8 @@ Deno.serve(async (req) => {
     if (v === 'too_big') return fail(413, 'too_big', 'That recording is too long.');
     if (typeof v === 'string') return fail(400, 'bad_request', v);
 
-    const providers = (['groq', 'cloudflare'] as SttProvider[]).filter(ready);
-    if (!providers.length) return fail(500, 'no_key', 'Neither Groq nor Cloudflare has a key on the server.');
+    const providers = (['groq', 'cloudflare', 'gemini'] as SttProvider[]).filter((p) => (p !== 'gemini' || v.gemini) && ready(p));
+    if (!providers.length) return fail(500, 'no_key', 'No speech-to-text service has a key on the server.');
 
     const tried: string[] = [];
     let limited = false;

@@ -1,10 +1,11 @@
 // Voice input (v1.34.0): a recording from Buddy's mic (or quick capture) → text, through the Edge Function "transcribe"
-// (Groq's free Whisper first, Cloudflare's as the backup). Only the recording is sent; the text comes back and is used as
+// (Groq's free Whisper first, then Cloudflare's, then Gemini if they allow it). Only the recording is sent; the text comes back and is used as
 // if it had been typed. The recording itself isn't kept: the phone's copy is deleted once it's been turned into words.
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
+import { useBuddy } from './buddyStore';
 import { dropFile, readBytes } from './localFile';
 import { supabase } from './supabase';
-import { VOICE_ERRORS, bytesToB64, tidyTranscript } from './voiceText';
+import { VOICE_ERRORS, bytesToB64, tidyTranscript, voiceGemini } from './voiceText';
 
 export class VoiceError extends Error { code?: string }
 const voiceError = (code: string, fallback?: string) => Object.assign(new VoiceError(VOICE_ERRORS[code] ?? fallback ?? code), { code });
@@ -15,7 +16,7 @@ export async function transcribe(uri: string, ext: string): Promise<string> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw voiceError('signed_out', 'Sign in under Settings → Sync first, so Buddy can reach your server.');
   const bytes = await readBytes(uri);
-  const { data, error } = await supabase.functions.invoke('transcribe', { body: { audio: bytesToB64(bytes), ext } });
+  const { data, error } = await supabase.functions.invoke('transcribe', { body: { audio: bytesToB64(bytes), ext, gemini: voiceGemini(useBuddy.getState()) } });
   if (error) {
     if (error instanceof FunctionsHttpError) {
       const res = error.context as Response;

@@ -1,12 +1,12 @@
 // Pure helpers for the "buddy-free" Edge Function (no Deno APIs), so Node can test them (tests/freebrain.test.ts).
 //
 // buddy-free is Buddy's second line of defence: when Claude and the local model can't answer, the app asks this function,
-// which tries the free tiers of Groq, Cloudflare Workers AI and OpenRouter in that order. All three speak the OpenAI
+// which tries the free tiers of Groq, Google Gemini, Cloudflare Workers AI and OpenRouter in that order. All speak the OpenAI
 // "chat completions" language, so one request shape serves them all.
 
-export type Provider = 'groq' | 'cloudflare' | 'openrouter';
+export type Provider = 'groq' | 'gemini' | 'cloudflare' | 'openrouter';
 /** The order they are tried in: fast and generous first, the one whose free models run on third parties' servers last. */
-export const PROVIDERS: Provider[] = ['groq', 'cloudflare', 'openrouter'];
+export const PROVIDERS: Provider[] = ['groq', 'gemini', 'cloudflare', 'openrouter'];
 
 export const LIMITS = { system: 40_000, messages: 30, message: 12_000, tools: 12 };
 
@@ -28,7 +28,7 @@ export function parseBody(raw: unknown): FreeBody | string {
   const b = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
   const asked = Array.isArray(b.providers) ? b.providers.filter((p): p is Provider => PROVIDERS.includes(p as Provider)) : PROVIDERS;
   const providers = PROVIDERS.filter((p) => asked.includes(p));
-  if (!providers.length) return 'providers must name at least one of groq, cloudflare, openrouter';
+  if (!providers.length) return 'providers must name at least one of groq, gemini, cloudflare, openrouter';
   if (b.check === true) return { check: true, system: '', messages: [], tools: [], providers };
 
   if (typeof b.system !== 'string' || !b.system.trim() || b.system.length > LIMITS.system) return `system must be a non-empty string under ${LIMITS.system / 1000}k characters`;
@@ -99,6 +99,8 @@ export type FailKind =
 /** What an error reply means, in terms of what to try next. Messages carry no keys, so they're safe to keep in `tried`. */
 export function classify(status: number, text: string): FailKind {
   if (status === 401 || status === 403) return 'bad_key';
+  // Google answers a wrong key with a 400, not a 401.
+  if (status === 400 && /api key not valid|api_key_invalid/i.test(text)) return 'bad_key';
   if (status === 429) return 'limited';
   if (status === 413) return 'too_big';
   if (status === 400 && /too large|request too big|reduce (the )?(length|your)|tokens per minute|context (length|window)|maximum context|exceeds? the/i.test(text)) return 'too_big';
@@ -109,7 +111,9 @@ export function classify(status: number, text: string): FailKind {
 export function errorMessage(text: string): string {
   let msg = text.trim();
   try {
-    const j = JSON.parse(text) as { error?: unknown; message?: unknown; errors?: { message?: unknown }[] };
+    const parsed = JSON.parse(text) as unknown;
+    // Google wraps its error in a list: [{"error": {…}}].
+    const j = (Array.isArray(parsed) ? parsed[0] : parsed) as { error?: unknown; message?: unknown; errors?: { message?: unknown }[] };
     const e = j?.error;
     msg = typeof e === 'string' ? e
       : typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message
@@ -121,13 +125,15 @@ export function errorMessage(text: string): string {
 
 /**
  * Models to try, in order. Defaults are the ones that handled tool calls well when this was written; the free tiers' model
- * lists change often, so a secret (GROQ_MODELS, CLOUDFLARE_MODELS, OPENROUTER_MODELS: comma-separated) replaces them,
+ * lists change often, so a secret (GROQ_MODELS, GEMINI_MODELS, CLOUDFLARE_MODELS, OPENROUTER_MODELS: comma-separated) replaces them,
  * and a model that no longer exists is simply skipped.
  */
 export const DEFAULT_MODELS: Record<Exclude<Provider, 'openrouter'>, string[]> = {
   // The user's pick (2026-12-08). Checked live on their account: gpt-oss-20b answers and calls tools; Qwen (qwen/qwen3-32b,
   // qwen/qwen3.6-27b) and llama-3.3-70b-versatile are "not found / no access" there.
   groq: ['openai/gpt-oss-20b'],
+  // Lite only: live on 2026-12-29 the bigger "latest" took 30 s and more, longer than handing over to Cloudflare.
+  gemini: ['gemini-flash-lite-latest'],
   cloudflare: ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/openai/gpt-oss-120b', '@cf/mistralai/mistral-small-3.1-24b-instruct'],
 };
 

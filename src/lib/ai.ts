@@ -1,5 +1,5 @@
 // One door to the AI, for Buddy and the weekly coach: a local model (Ollama, LM Studio) called straight from this device,
-// free services (Groq, Cloudflare Workers AI, OpenRouter) through the Edge Function "buddy-free" (v1.25.0), and Claude
+// free services (Groq, Gemini, Cloudflare Workers AI, OpenRouter) through the Edge Function "buddy-free" (v1.25.0), and Claude
 // through the Edge Function "buddy" (the Anthropic key stays on the server). By default the local model goes first, then the
 // free services, and Claude is the last resort; the order is in fallback.ts.
 import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js';
@@ -141,7 +141,7 @@ async function askClaude(req: AiRequest): Promise<AiReply> {
   return { text: d.text ?? '', calls: Array.isArray(d.actions) ? d.actions : [], refused: !!d.refused, model: typeof d.model === 'string' ? d.model : undefined };
 }
 
-// ---------- free backups (v1.25.0): Edge Function "buddy-free" → Groq, Cloudflare Workers AI, OpenRouter ----------
+// ---------- free backups (v1.25.0): Edge Function "buddy-free" → Groq, Gemini, Cloudflare Workers AI, OpenRouter ----------
 const enabledBackups = (): Backup[] => {
   const b = useBuddy.getState();
   return BACKUPS.filter((p) => (Array.isArray(b.backups) ? b.backups : BACKUPS).includes(p));
