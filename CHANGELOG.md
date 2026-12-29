@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.55.0 (2026-12-28)
+- **Google's Gemini can read your receipts.** When the free picture reading you had runs out for the moment, Gemini takes the next turn. It uses the Google key already on your server, so there's nothing to set up. Google's free tier may use what it's sent, and people there may read it; switch **Free services** off in Settings if you'd rather not.
+
 ## 1.54.0 (2026-12-28)
 - **Split bills show their working.** PB1, service charge and discounts now have their own lines, and each person sees their food plus their share of each. The amounts are copied from your receipt, so a 5% service charge and a 6% one both come out right. If a receipt doesn't add up, the gap shows as its own line. The message you share with the group has the same breakdown.
 

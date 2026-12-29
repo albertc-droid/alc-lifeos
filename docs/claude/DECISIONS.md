@@ -200,3 +200,4 @@
 
 | 2026-12-28 | **Tax, service and discounts on a split are read off the receipt, never worked out from a rate.** | User: service charge can be 5 or 6 percent. Printed amounts are right whatever the place charges. |
 | 2026-12-28 | **What the lines don't explain is shown as its own line; the parts still add up to what was paid.** | A real receipt paid less than its items plus PB1; hiding the gap made it look like tax was dropped. |
+| 2026-12-28 | **Gemini reads receipt photos only, third in line.** | The user hit the free limit; chat wasn't asked for. Its free tier may use what's sent, so it takes the overflow rather than going first. |

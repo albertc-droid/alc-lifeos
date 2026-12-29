@@ -4,9 +4,10 @@
 // what was read and the user confirms it; nothing is logged as a spend from here. The photo isn't kept or logged.
 //
 // Who reads it, in the order the app asks for (the user's setting), each only if its secrets exist (the same ones the other
-// functions use): GROQ_API_KEY, CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN, OPENROUTER_API_KEY (free models only),
+// functions use): GROQ_API_KEY, CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN, GEMINI_API_KEY (v1.55.0, Google's OpenAI-style
+// address), OPENROUTER_API_KEY (free models only),
 // ANTHROPIC_API_KEY (Claude Haiku). A reader that finds no total hands over to the next one.
-// Optional: RECEIPT_GROQ_MODELS, RECEIPT_CLOUDFLARE_MODELS, RECEIPT_OPENROUTER_MODELS, BUDDY_HAIKU_MODEL.
+// Optional: RECEIPT_GROQ_MODELS, RECEIPT_CLOUDFLARE_MODELS, RECEIPT_GEMINI_MODELS, RECEIPT_OPENROUTER_MODELS, BUDDY_HAIKU_MODEL.
 //
 // Errors { error, message, tried }: signed_out 401, bad_request 400, too_big 413, no_key 500, used_up 429, unavailable 502.
 // "Verify JWT" is off like the other functions: the caller's login is checked here by asking Supabase Auth.
@@ -43,11 +44,12 @@ function ready(p: Provider): boolean {
   if (p === 'groq') return !!env('GROQ_API_KEY');
   if (p === 'cloudflare') return validAccountId(env('CLOUDFLARE_ACCOUNT_ID')) && !!env('CLOUDFLARE_API_TOKEN');
   if (p === 'openrouter') return !!env('OPENROUTER_API_KEY');
+  if (p === 'gemini') return !!env('GEMINI_API_KEY');
   return !!env('ANTHROPIC_API_KEY');
 }
 
 async function models(p: Exclude<Provider, 'claude'>): Promise<string[]> {
-  if (p !== 'openrouter') return modelList(env(p === 'groq' ? 'RECEIPT_GROQ_MODELS' : 'RECEIPT_CLOUDFLARE_MODELS'), DEFAULT_MODELS[p]);
+  if (p !== 'openrouter') return modelList(env(`RECEIPT_${p.toUpperCase()}_MODELS`), DEFAULT_MODELS[p]);
   const own = modelList(env('RECEIPT_OPENROUTER_MODELS'), []);
   if (own.length) return own;
   try {
@@ -61,8 +63,9 @@ type Answer = { read: ReceiptRead | null; model: string; limited?: boolean };
 async function askChat(p: Exclude<Provider, 'claude'>, text: string, image: string, tried: string[], deadline: number): Promise<Answer> {
   const url = p === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions'
     : p === 'openrouter' ? 'https://openrouter.ai/api/v1/chat/completions'
+    : p === 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
     : `https://api.cloudflare.com/client/v4/accounts/${env('CLOUDFLARE_ACCOUNT_ID')}/ai/v1/chat/completions`;
-  const key = env(p === 'groq' ? 'GROQ_API_KEY' : p === 'openrouter' ? 'OPENROUTER_API_KEY' : 'CLOUDFLARE_API_TOKEN');
+  const key = env(p === 'cloudflare' ? 'CLOUDFLARE_API_TOKEN' : `${p.toUpperCase()}_API_KEY`);
   let limited = false;
   for (const model of await models(p)) {
     const left = deadline - Date.now();
