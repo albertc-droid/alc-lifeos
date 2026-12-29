@@ -56,6 +56,7 @@ function planNow(): PlannedReminder[] {
       tasks: Object.values(s.tasks), bills: Object.values(s.bills ?? {}), assets: Object.values(s.assets ?? {}),
       people: Object.values(s.people ?? {}), decisions: Object.values(s.decisions ?? {}), areas: s.areas,
       goalsOn: s.prefs?.[RESET_ID]?.deleted ? null : s.prefs?.[RESET_ID]?.reset?.next,
+      recaps: true,
     },
     {
       now: Date.now(), today: today(), tasks: s.settings.taskReminders !== false, headsUp: s.settings.headsUp !== false,

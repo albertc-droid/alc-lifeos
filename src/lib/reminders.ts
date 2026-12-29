@@ -4,6 +4,7 @@
 // - headsUp: one notification in the morning of a day that has a bill, renewal, birthday or decision to look back on.
 //   Days with nothing get nothing, and several things on one day share one notification.
 import { addDays, daysBetween, isValidYmd, toDate } from './dates.ts';
+import { addMonths, fmtMonth, monthOf } from './money.ts';
 import { nextBirthday } from './people.ts';
 import { baseOf, comingDays } from './repeat.ts';
 import { flatten, warnOf, whenText } from './renewals.ts';
@@ -37,6 +38,8 @@ export interface ReminderData {
   areas?: Record<string, { name: string } | undefined>;
   /** The next goals check-in (v1.52.0) */
   goalsOn?: string | null;
+  /** Say on the 1st that last month's recap is ready (v1.56.0) */
+  recaps?: boolean;
 }
 export interface ReminderOptions { now: number; today: string; tasks: boolean; headsUp: boolean; headsUpHour: number }
 
@@ -88,6 +91,12 @@ export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: st
     add(x.reviewOn, `How did it turn out? ${x.title}`, `/decision?id=${encodeURIComponent(x.id)}`);
   }
   if (d.goalsOn && isValidYmd(d.goalsOn)) add(d.goalsOn, 'Three months on: which goals still matter?', '/reset');
+  if (d.recaps) {
+    for (let month = monthOf(today); `${month}-01` <= last; month = addMonths(month, 1)) {
+      const ended = addMonths(month, -1);
+      add(`${month}-01`, `Your ${fmtMonth(ended, `${ended}-01`)} recap is ready`, `/recap?month=${ended}`);
+    }
+  }
   return out;
 }
 

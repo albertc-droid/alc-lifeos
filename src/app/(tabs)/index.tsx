@@ -11,6 +11,7 @@ import { LookBackCard } from '@/components/Decisions';
 import { RenewalsCard } from '@/components/Renewals';
 import { ReachOutCard } from '@/components/People';
 import { ResetCard } from '@/components/ResetCard';
+import { RecapCard } from '@/components/RecapCard';
 import { TimeCard } from '@/components/Time';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
@@ -97,6 +98,7 @@ function Morning({ d }: { d: string }) {
       ) : undefined}
     >
       <BriefingCard d={d} />
+      <RecapCard />
       <ResetCard />
       <SparkCallout date={d} />
       <BigThree d={d} />
@@ -136,6 +138,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
       <EveningQuestion d={d} j={j} />
       <JournalLink kind="evening" d={d} />
       <SpareLink />
+      <RecapCard />
       <ResetCard />
 
       <Section label="How was today?" gap={10}>

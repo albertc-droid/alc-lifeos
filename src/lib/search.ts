@@ -250,6 +250,7 @@ export const PAGES: Place[] = [
   { id: 'highlights', title: 'Highlights', sub: 'Quotes you kept', icon: 'bookmark-outline', href: { pathname: '/notes', params: { tab: 'highlights' } }, words: 'quotes kindle' },
   { id: 'habits', title: 'Habits', sub: 'Daily habits and streaks', icon: 'repeat-outline', href: '/habits', words: 'routine streak' },
   { id: 'review', title: 'Weekly review', sub: 'The week, the wheel and the coach', icon: 'stats-chart-outline', href: '/review', words: 'coach wheel of life scores rescore sunday' },
+  { id: 'recap', title: 'Monthly recap', sub: 'The month on one page', icon: 'calendar-number-outline', href: '/recap', words: 'recap month monthly summary wrap up report bulan rekap ringkasan' },
   { id: 'insights', title: 'Insights', sub: 'Mood, sleep and patterns', icon: 'analytics-outline', href: '/insights', words: 'stats patterns mood sleep steps health' },
   { id: 'settings', title: 'Settings', sub: 'Appearance, sync, Buddy', icon: 'settings-outline', href: '/settings', words: 'preferences appearance dark mode sync account sign in reminder areas export widgets' },
   { id: 'buddy', title: 'Buddy', sub: 'Chat with Buddy', icon: 'chatbubble-ellipses-outline', href: '/buddy', words: 'assistant ai chat ask' },

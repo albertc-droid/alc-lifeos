@@ -149,6 +149,14 @@ Collection `facts` (`Fact`: text, private?, createdAt). Pure logic in **`src/lib
 - **Money weather** (Money → Actions, search, or "will I make it to payday?"; `src/lib/weather.ts`, `components/money/Weather.tsx`). `moneyPosition` in `afford.ts` is now shared with "Can I afford this?". Day by day from what's free today: bills on their days, ordinary spending daily, to the day before payday (else 30 days). Cloudy = under a week's spending at some point; storm = below nothing. No AI, and chat history only gets the sky.
 - **Buddy's moods** (`src/lib/mood.ts`, `useMood.ts`, `components/BuddyArt.tsx`): sleepy 22:00–05:00, smug with the big three done, cheery with every habit ticked, otherwise the icon picture. Every `BuddyFace` wears it; the app icon and widgets don't change.
 
+## Monthly recap (v1.56.0)
+- **Files:** `src/lib/recap.ts` (pure, 7 tests in `tests/recap.test.ts`), `src/app/recap.tsx` (`/recap?month=YYYY-MM`), `src/components/RecapCard.tsx` (Today's card, `useRecapData`, `markRecapSeen`).
+- **Which month:** the one just ended in days 1–7, else this one "so far", compared with the same days of the month before. Arrows move by month.
+- **Page:** four numbers; **One thing to change**; Money (total against last month, income, budget, top 4 categories, biggest spend; the eye hides amounts); Habits (days done of days it existed); Mood calendar, feelings, sleep; What you did; wins and bugs.
+- **One thing to change** (`changes()`, rules in this order, "Show another" cycles): over budget → category up ≥25 % → spent more than logged in → habit slipped → habit under 40 % → mood after short sleep → mood down → 3+ bugs → few days rated → "nothing stands out". **Make it a task** adds it for today (Undo). Task names never hold amounts.
+- **Ways in:** Today card (`prefs` record `recap`, `recapSeen`, so it goes once opened or put away, on every device), heads-up on the 1st (under the heads-up switch), Hub tile `recap`, search, Insights.
+- Worked out on the device: nothing goes to any AI. Buddy's chat doesn't know about it.
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).
