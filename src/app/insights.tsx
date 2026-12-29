@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Glass } from '@/components/Glass';
-import { Empty, Muted, Row, Screen, Section, T } from '@/components/ui';
+import { Btn, Empty, Muted, Row, Screen, Section, T } from '@/components/ui';
 import { addDays, dayInitial, fmtDay, weekStart } from '@/lib/dates';
 import { moodPatterns, weekInsights, type Pattern } from '@/lib/insights';
 import { fmtSleep, fmtSteps, weekHealth } from '@/lib/health';
@@ -151,6 +152,8 @@ export default function Insights() {
       ) : null}
 
       {!wide ? patterns : null}
+
+      <Row><Btn small kind="ghost" icon="calendar-number-outline" label="Monthly recap" onPress={() => router.push('/recap')} /></Row>
     </Screen>
   );
 }

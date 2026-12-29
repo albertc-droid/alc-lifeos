@@ -79,6 +79,7 @@ export default function RootLayout() {
           <Stack.Screen name="review" />
           <Stack.Screen name="entry" />
           <Stack.Screen name="insights" />
+          <Stack.Screen name="recap" />
           <Stack.Screen name="interview" />
           <Stack.Screen name="reset" />
           <Stack.Screen name="people" />

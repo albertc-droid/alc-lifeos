@@ -93,4 +93,5 @@ In Files' **Storage** section: a one-line offer and **Connect Google Drive**; on
 - **Brain dump:** a sheet with one big box, **Sort it out** and the mic; the review is a list of tickable cards with the chat cards' icons and labels; **Keep N** sits in the sheet's footer.
 - **Got a few minutes:** time chips, one suggestion card at a time, **Start the timer** / **Done already** / **Something else**. A quiet link on Today under the big three.
 - **Money weather:** the sky's icon and name in its colour (green, brown, rust), one sentence, a filled line with a dashed zero and a dot at the lowest day, then the sums.
+- **Monthly recap (v1.56.0):** serif month, glass month arrows, four soft number tiles, then **One thing to change** as the one card with an ember outline and Buddy's face. Plain sections below with thin bars (ember = over budget or a habit under 40 %), mood as a month calendar of dots (darker is better). On a computer, the card and your words sit in the side column.
 

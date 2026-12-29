@@ -18,7 +18,8 @@ import { success, tick } from '@/lib/haptics';
 import { healthLine, healthToday } from '@/lib/health';
 import { hubOrder, togglePin, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
-import { budgetStatus } from '@/lib/money';
+import { budgetStatus, fmtMonth } from '@/lib/money';
+import { defaultMonth } from '@/lib/recap';
 import { reachOut } from '@/lib/people';
 import { selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
@@ -325,6 +326,11 @@ function useTiles(d: string): Tile[] {
       id: 'review', title: due ? 'Plan your week' : 'Weekly review', icon: due ? 'calendar-outline' : 'stats-chart-outline', color: '#3B82F6', alert: !!due,
       glance: due ? 'Ten calm minutes for next week' : 'Wins, friction and your wheel',
       open: () => router.push(due ? '/plan' : '/review'),
+    }),
+    tile({
+      id: 'recap', title: 'Monthly recap', icon: 'calendar-number-outline', color: '#D946EF',
+      glance: `${fmtMonth(defaultMonth(d), d)} on one page`,
+      open: () => router.push('/recap'),
     }),
     tile({
       id: 'insights', title: 'Insights', icon: 'pulse-outline', color: '#EC4899',

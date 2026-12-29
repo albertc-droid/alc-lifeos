@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.56.0 (2026-12-29)
+- **Monthly recap.** One page for the month: where the money went, which habits held, your mood as a calendar, what you finished, your wins and what bugged you.
+- **One thing to change.** Buddy picks what stood out, such as a blown budget or a habit that slipped. Tap **Make it a task** and it's on today's list (with Undo).
+- **It finds you.** In the first week of a month a card on **Today** offers last month's recap, and your phone says so on the 1st. Any time: **Hub → Monthly recap**, or search "recap".
+- The app works it all out itself, so nothing is sent to any AI.
+
 ## 1.55.0 (2026-12-28)
 - **Google's Gemini can read your receipts.** When the free picture reading you had runs out for the moment, Gemini takes the next turn. It uses the Google key already on your server, so there's nothing to set up. Google's free tier may use what it's sent, and people there may read it; switch **Free services** off in Settings if you'd rather not.
 
