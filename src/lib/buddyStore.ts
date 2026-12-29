@@ -29,7 +29,7 @@ interface BuddyState {
   free: boolean;
   /** Which free services may be asked (the server skips one that has no key). Missing = all three. */
   backups: Backup[];
-  /** Gemini reads receipt photos when the others can't (v1.56.1). Missing = on; the free-services switch turns it off too. */
+  /** Gemini reads receipt photos when the others can't (v1.57.1). Missing = on; the free-services switch turns it off too. */
   gemini?: boolean;
   /** Voice input (v1.34.0): the mic in Buddy's chat and quick capture. Missing = on, except Local model with the free services off (voiceAllowed). */
   voice?: boolean;

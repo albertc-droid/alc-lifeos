@@ -203,4 +203,7 @@
 | 2026-12-28 | **Gemini reads receipt photos only, third in line.** | The user hit the free limit; chat wasn't asked for. Its free tier may use what's sent, so it takes the overflow rather than going first. |
 | 2026-12-29 | **The monthly recap is worked out on the device, with no AI.** | Instant, free, works offline, and money and journal totals stay private. |
 | 2026-12-29 | **It shows one thing to change, not a list, and can put it on today's tasks.** | One change gets done; a list of seven gets ignored. |
+| 2026-12-29 | **All the easter eggs are built, plus Golden Buddy as a 13th reward for finding them all.** | User: "Do all 13" to a list of twelve. |
+| 2026-12-29 | **Eggs are good news only and never ask an AI; secret phrases must be the whole message.** | Fun must not nag, cost money or swallow a real request. |
+| 2026-12-29 | **Each find is its own `prefs` record.** | No database change, and devices can't overwrite each other's finds. |
 | 2026-12-29 | **Gemini has its own switch, on by default, under Free services.** | User asked. Google's free tier may use photos; turning it off shouldn't cost the other free services. |

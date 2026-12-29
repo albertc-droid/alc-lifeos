@@ -84,7 +84,7 @@ export type ReaderName = 'groq' | 'cloudflare' | 'gemini' | 'openrouter' | 'clau
 export function readers(b: { provider?: string; free?: boolean; backups?: string[]; gemini?: boolean; localFallback?: boolean }): ReaderName[] {
   const all: ReaderName[] = ['groq', 'cloudflare', 'openrouter'];
   const free = b.free === false ? [] : all.filter((p) => (Array.isArray(b.backups) ? b.backups : all).includes(p));
-  // Gemini reads photos only (v1.55.0), with its own switch (v1.56.1); "Free services" off still turns it off.
+  // Gemini reads photos only (v1.55.0), with its own switch (v1.57.1); "Free services" off still turns it off.
   if (b.free !== false && b.gemini !== false) free.splice(free.includes('openrouter') ? free.indexOf('openrouter') : free.length, 0, 'gemini');
   if (b.provider === 'claude') return ['claude', ...free];
   return b.provider === 'local' && b.localFallback === false ? free : [...free, 'claude'];
