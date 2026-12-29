@@ -149,6 +149,15 @@ Collection `facts` (`Fact`: text, private?, createdAt). Pure logic in **`src/lib
 - **Money weather** (Money → Actions, search, or "will I make it to payday?"; `src/lib/weather.ts`, `components/money/Weather.tsx`). `moneyPosition` in `afford.ts` is now shared with "Can I afford this?". Day by day from what's free today: bills on their days, ordinary spending daily, to the day before payday (else 30 days). Cloudy = under a week's spending at some point; storm = below nothing. No AI, and chat history only gets the sky.
 - **Buddy's moods** (`src/lib/mood.ts`, `useMood.ts`, `components/BuddyArt.tsx`): sleepy 22:00–05:00, smug with the big three done, cheery with every habit ticked, otherwise the icon picture. Every `BuddyFace` wears it; the app icon and widgets don't change.
 
+## Easter eggs (v1.57.0)
+- **Files:** `src/lib/eggs.ts` (pure: the 13, unlock rules, outfit order, secret phrases; 11 tests in `tests/eggs.test.ts`), `eggStore.ts`, `useOutfit.ts`, `components/Eggs.tsx` (`PokeFace`, `CoinFlip`, `CoinRain`, `EggNote`, `EggWatcher`), `components/BuddyArt.tsx` (drawn face + outfits), `app/wardrobe.tsx` (`/wardrobe`, also in search).
+- **The 13:** fresh cut (a haircut-named Drift item done today), payday (salary-like money in today: coin rain when it lands), halo (a no-spend day, or 18:00+ with nothing spent by someone who logged a spend in the last 14 days), party hat / crown / wizard hat (a habit at 7 / 30 / 100 days), shades (a split share paid to you today), tickle (5 fast taps; 10th "Sir, I have work to do."), googly eyes (drag), moustache (1 in 200 per app open), laurel wreath ("memento mori"), coin ("flip a coin", with "pizza or sushi" optional; offers a decision with a 7-day look-back), nightcap ("good night").
+- **All 13 found:** Golden Buddy (a switch in the wardrobe, `settings.golden`).
+- **Outfit order:** picked today (`settings.outfit`, this device) → moustache → streak hat (only the day it reaches the number) → shades → fresh cut → halo. Every `BuddyFace` wears it; app icon and widgets don't.
+- **Found state:** one `prefs` record each (`egg-<id>`, `foundOn`), so it syncs with no database change and two devices can't overwrite each other.
+- **Phrases** are whole messages only, answered by the app before any AI route. Good night's line can hold journal words, so it goes to AIs only as `brief`.
+- `PokeFace` is in the chat header, chat welcome and wardrobe. On iOS the Buddy sheet is its own window, so it draws its own `CoinRain` / `EggNote`.
+
 ## Monthly recap (v1.56.0)
 - **Files:** `src/lib/recap.ts` (pure, 7 tests in `tests/recap.test.ts`), `src/app/recap.tsx` (`/recap?month=YYYY-MM`), `src/components/RecapCard.tsx` (Today's card, `useRecapData`, `markRecapSeen`).
 - **Which month:** the one just ended in days 1–7, else this one "so far", compared with the same days of the month before. Arrows move by month.

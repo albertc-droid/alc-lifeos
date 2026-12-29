@@ -1252,6 +1252,8 @@ export interface ChatMsg {
   brief?: string;
   /** Buddy asked what this thing costs (v1.51.0): a bare amount next answers it. */
   priceFor?: string;
+  /** Buddy flipped a coin (easter egg, v1.57.0): drawn under the reply */
+  coin?: 'heads' | 'tails';
   /** A page the app's own answer points to (v1.53.0): a button under it (never sent to the model) */
   open?: { label: string; path: '/spare' | '/money'; params: Record<string, string> };
   /** Which brain and model really answered this reply (v1.25.1), shown on top of the chat (never sent to the model). */

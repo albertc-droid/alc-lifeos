@@ -16,6 +16,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
+import { CoinRain, EggNote, EggWatcher } from '@/components/Eggs';
 import { motionNote } from '@/components/Motion';
 import { Shortcuts } from '@/components/Shortcuts';
 import { ReminderNote } from '@/components/ReminderNote';
@@ -93,6 +94,7 @@ export default function RootLayout() {
           <Stack.Screen name="decisions" />
           <Stack.Screen name="decision" />
           <Stack.Screen name="memory" />
+          <Stack.Screen name="wardrobe" />
           <Stack.Screen name="money" />
           <Stack.Screen name="money-analytics" />
           <Stack.Screen name="money-liquid" />
@@ -123,6 +125,9 @@ export default function RootLayout() {
       ) : null}
       {ready ? <UpdatedNote /> : null}
       {ready ? <ReminderNote /> : null}
+      {ready ? <EggWatcher /> : null}
+      {ready ? <EggNote /> : null}
+      {ready ? <CoinRain /> : null}
       {ready ? <Shortcuts /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>

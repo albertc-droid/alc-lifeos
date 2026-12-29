@@ -534,6 +534,8 @@ export interface Read extends Base {
 export interface Prefs extends Base {
   /** Hub tile ids pinned to the top, in order */
   hubPinned?: string[];
+  /** Records `egg-…` (v1.57.0): the day that easter egg was found */
+  foundOn?: string;
   /** Record `recap` (v1.56.0): the latest month (YYYY-MM) whose recap was opened or put away */
   recapSeen?: string;
   /** Record `reset` (v1.52.0): the last New Year reset or goals check-in (reset.ts) */
