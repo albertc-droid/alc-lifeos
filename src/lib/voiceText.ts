@@ -46,10 +46,18 @@ export function voiceAllowed(s: { voice?: boolean; provider?: string; free?: boo
   return !(s.provider === 'local' && s.free === false);
 }
 
+/**
+ * May Google's Gemini hear the recording (v1.58.0)? Only with the free services on and Gemini among them, so switching it off
+ * keeps voice with Groq and Cloudflare.
+ */
+export function voiceGemini(s: { free?: boolean; backups?: string[] }): boolean {
+  return s.free !== false && (!Array.isArray(s.backups) || s.backups.includes('gemini'));
+}
+
 /** The server's error codes in plain words. */
 export const VOICE_ERRORS: Record<string, string> = {
   signed_out: 'Your sign-in has run out. Sign in again under Settings → Sync, then try again.',
-  no_key: 'Voice needs the Groq or Cloudflare key on your server, and neither is there.',
+  no_key: 'Voice needs a Groq, Gemini or Cloudflare key on your server, and there’s none it may use.',
   used_up: 'The free speech-to-text is used up for now. Try again later, or type it.',
   unavailable: 'The speech-to-text services didn’t answer just now. Try again in a moment.',
   too_big: 'That recording is too long. Keep it under 2 minutes.',

@@ -2,7 +2,7 @@
 // and every outside call mocked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, isTalkLink, soundedSilent, tidyTranscript, voiceAllowed } from '../src/lib/voiceText.ts';
+import { MAX_VOICE_SECS, VOICE_ERRORS, appendSpoken, bytesToB64, isTalkLink, soundedSilent, tidyTranscript, voiceAllowed, voiceGemini } from '../src/lib/voiceText.ts';
 import { toApiMessages } from '../src/lib/buddy.ts';
 import {
   DEFAULT_STT_MODELS, MAX_BYTES, classifyStt, errorMessage, modelList, parseVoiceBody, readTranscript,
@@ -139,7 +139,7 @@ test.after(() => { globalThis.fetch = realFetch; });
 const CF_ID = '0123456789abcdef0123456789abcdef';
 const ALL = { GROQ_API_KEY: 'gk', CLOUDFLARE_ACCOUNT_ID: CF_ID, CLOUDFLARE_API_TOKEN: 'ck' };
 const setKeys = (keys: Record<string, string>) => {
-  for (const k of ['GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GROQ_STT_MODELS', 'CLOUDFLARE_STT_MODELS']) delete env[k];
+  for (const k of ['GROQ_API_KEY', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GEMINI_API_KEY', 'GROQ_STT_MODELS', 'GEMINI_STT_MODELS', 'CLOUDFLARE_STT_MODELS']) delete env[k];
   Object.assign(env, keys);
   calls = [];
 };
@@ -242,4 +242,30 @@ test('soundedSilent: too short or never louder than a still room is not sent', (
   assert.equal(soundedSilent(3, -28), false);
   assert.equal(soundedSilent(3, undefined), false);
   assert.equal(soundedSilent(0, undefined), false);
+});
+
+const geminiSays = (out: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(out) }] } }] });
+
+test('transcribe: Gemini comes last, and only when the app allows it', async () => {
+  setKeys({ ...ALL, GEMINI_API_KEY: 'gm' });
+  script = (c) => (c.url.includes('googleapis') ? geminiSays({ speech: true, text: 'Remind me to call Mom' }) : err(429, 'Rate limit reached'));
+  let r = await post({ ...body, gemini: true });
+  assert.deepEqual(r.json, { text: 'Remind me to call Mom', provider: 'gemini', model: 'gemini-flash-lite-latest' });
+  assert.deepEqual(calls.map((x) => new URL(x.url).host), ['api.groq.com', 'api.groq.com', 'api.cloudflare.com', 'generativelanguage.googleapis.com']);
+  const c = calls.at(-1)!;
+  assert.equal(c.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent');
+  assert.equal((c.json as any).contents[0].parts[0].inlineData.mimeType, 'audio/mp4');
+  calls = [];
+  r = await post(body);
+  assert.equal(r.json.error, 'used_up');
+  assert.ok(calls.every((x) => !x.url.includes('googleapis')), 'an older app sends nothing to Google');
+});
+
+test('transcribe: Gemini’s silence is empty, and an unusable reply is an error, not made-up words', async () => {
+  setKeys({ ...ALL, GEMINI_API_KEY: 'gm' });
+  script = (c) => (c.url.includes('googleapis') ? geminiSays({ speech: false, text: 'The weekend.' }) : err(429, 'limit'));
+  assert.equal((await post({ ...body, gemini: true })).json.text, '');
+  script = (c) => (c.url.includes('googleapis') ? Response.json({ candidates: [] }) : err(500, 'oops'));
+  assert.equal((await post({ ...body, gemini: true })).json.error, 'unavailable');
+  assert.deepEqual([voiceGemini({}), voiceGemini({ free: false }), voiceGemini({ backups: ['groq'] }), voiceGemini({ backups: ['gemini'] })], [true, false, false, true]);
 });

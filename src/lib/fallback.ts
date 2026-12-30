@@ -2,24 +2,43 @@
 // tests/freebrain.test.ts can check it; the calls themselves are in ai.ts.
 //
 // The order, by the user's choice in Settings → Buddy → "Buddy's AI":
-//   Free first (the default):  the local model (if one is set up) → Groq → Cloudflare → OpenRouter → Claude, last resort
+//   Free first (the default):  the local model (if one is set up) → Groq → Gemini → Cloudflare → OpenRouter → Claude, last resort
 //   Claude first:              Claude → the local model (if one is set up) → the free backups
 //   Local model:               the local model → the free backups → Claude   (Claude only while "When it doesn't answer, use
 //                              Claude" is on. Since v1.33.2 the free backups come second either way, journal switch on too,
 //                              as Settings says; switching the free services off keeps everything on the computer)
-// The free backups are Groq, then Cloudflare Workers AI, then OpenRouter, each only if its key is on the server.
+// The free backups are Groq, then Google Gemini (v1.58.0), then Cloudflare Workers AI, then OpenRouter, each only if its key is
+// on the server.
 // Heavy jobs (the Why interview's draft, the weekly coach, planning a day) never go to a free backup: their prompts are long
 // and their answers matter. With "Let Buddy read my journal" on (or a planning chat), a free brain doesn't go first either (it
 // can't see journal text), so the local model or Claude answers first; since v1.31.1 a chat still asks the free brains last
 // instead of ending with only Claude's error.
 import type { ApiMessage } from './buddy';
 
-export type Backup = 'groq' | 'cloudflare' | 'openrouter';
-export const BACKUPS: Backup[] = ['groq', 'cloudflare', 'openrouter'];
-export const BACKUP_NAMES: Record<Backup, string> = { groq: 'Groq', cloudflare: 'Cloudflare', openrouter: 'OpenRouter' };
+export type Backup = 'groq' | 'gemini' | 'cloudflare' | 'openrouter';
+export const BACKUPS: Backup[] = ['groq', 'gemini', 'cloudflare', 'openrouter'];
+export const BACKUP_NAMES: Record<Backup, string> = { groq: 'Groq', gemini: 'Gemini', cloudflare: 'Cloudflare', openrouter: 'OpenRouter' };
 export type Brain = 'claude' | 'local' | Backup;
 export type Step = 'claude' | 'local' | 'free';
 export type Mode = 'auto' | 'claude' | 'local';
+
+/**
+ * Saved Buddy settings from an older version → today's. Gemini is added to the free services unless they had switched its
+ * receipts-only switch off (v1.57.1), which keeps it off everywhere.
+ */
+export function migrateBuddy(saved: unknown, version: number): Record<string, unknown> {
+  let s = { ...((saved ?? {}) as Record<string, unknown>) };
+  if (version < 1 && s.provider === 'claude') s.provider = 'auto';
+  if (version < 2) {
+    const { gemini, ...rest } = s;
+    s = rest;
+    if (Array.isArray(s.backups)) {
+      const on = s.backups as unknown[];
+      s.backups = BACKUPS.filter((p) => (p === 'gemini' ? gemini !== false : on.includes(p)));
+    } else if (gemini === false) s.backups = BACKUPS.filter((p) => p !== 'gemini');
+  }
+  return s;
+}
 
 export function brainOrder(o: { provider: Mode; hasLocal: boolean; localFallback: boolean; free: boolean; backups: Backup[]; deep?: boolean; journal?: boolean; lean?: boolean }): Step[] {
   const on = o.free && o.backups.length > 0;

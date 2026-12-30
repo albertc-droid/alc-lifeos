@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ChatMsg } from './buddy';
-import { BACKUPS, type Backup } from './fallback';
+import { BACKUPS, migrateBuddy, type Backup } from './fallback';
 
 /**
  * Buddy's order of brains (v1.25.0): 'auto' = the local model if one is set up, then the free services, Claude last (the default);
@@ -25,12 +25,10 @@ interface BuddyState {
   localFallback: boolean;
   /** Online lookups (v1.24.0): Buddy may look up public facts (only the question goes to the web search). Missing = on. */
   lookups: boolean;
-  /** Free backups (v1.25.0): the free services on the server (Groq, Cloudflare, OpenRouter). Missing = on. */
+  /** Free backups (v1.25.0): the free services on the server (Groq, Gemini, Cloudflare, OpenRouter). Missing = on. */
   free: boolean;
-  /** Which free services may be asked (the server skips one that has no key). Missing = all three. */
+  /** Which free services may be asked (the server skips one that has no key). Missing = all of them. */
   backups: Backup[];
-  /** Gemini reads receipt photos when the others can't (v1.57.1). Missing = on; the free-services switch turns it off too. */
-  gemini?: boolean;
   /** Voice input (v1.34.0): the mic in Buddy's chat and quick capture. Missing = on, except Local model with the free services off (voiceAllowed). */
   voice?: boolean;
   chat: ChatMsg[];
@@ -41,7 +39,7 @@ interface BuddyState {
   /** The question Buddy is looking up online right now, for "Looking up …" (not saved). */
   looking: string | null;
 
-  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'free' | 'backups' | 'gemini' | 'voice' | 'readJournal' | 'busy' | 'looking'>>): void;
+  set(p: Partial<Pick<BuddyState, 'provider' | 'localUrl' | 'localModel' | 'everyday' | 'localFallback' | 'lookups' | 'free' | 'backups' | 'voice' | 'readJournal' | 'busy' | 'looking'>>): void;
   push(m: ChatMsg): void;
   update(id: string, fn: (m: ChatMsg) => ChatMsg): void;
   drop(id: string): void;
@@ -74,13 +72,11 @@ export const useBuddy = create<BuddyState>()(
     {
       name: 'lifeos-buddy-v1',
       // v1 (2026-12-08): "Claude" was the old default, so everyone saved on it moves to the new free-first order once.
-      version: 1,
-      migrate: (saved, version) => {
-        const s = (saved ?? {}) as { provider?: string };
-        return (version < 1 && s.provider === 'claude' ? { ...s, provider: 'auto' } : s) as unknown as BuddyState;
-      },
+      // v2 (2026-12-29): Gemini joined the free services; its own receipts switch (`gemini`) folds into the list.
+      version: 2,
+      migrate: (saved, version) => migrateBuddy(saved, version) as unknown as BuddyState,
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, gemini, voice, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, gemini, voice, chat, readJournal }),
+      partialize: ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, voice, chat, readJournal }) => ({ provider, localUrl, localModel, everyday, localFallback, lookups, free, backups, voice, chat, readJournal }),
     },
   ),
 );
