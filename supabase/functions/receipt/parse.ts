@@ -3,8 +3,8 @@
 // "receipt" (v1.46.0) reads one photo of a receipt: where, how much, when, and which spend category fits. Only the photo, the
 // names of the user's categories, their currency and today's date come here: no chat, no spends, no other LifeOS data.
 
-export type Provider = 'groq' | 'cloudflare' | 'gemini' | 'openrouter' | 'claude';
-export const PROVIDERS: Provider[] = ['groq', 'cloudflare', 'gemini', 'openrouter', 'claude'];
+export type Provider = 'groq' | 'gemini' | 'cloudflare' | 'openrouter' | 'claude';
+export const PROVIDERS: Provider[] = ['groq', 'gemini', 'cloudflare', 'openrouter', 'claude'];
 
 /** The app sends a JPEG of at most 1800 px (about 0.2 to 0.7 MB). */
 export const MAX_BYTES = 4 * 1024 * 1024;

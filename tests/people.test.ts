@@ -39,7 +39,7 @@ test('people: due catch-ups and the Reach out list', () => {
   assert.match(peopleSummary([dad, sara], '2026-12-01').join('\n'), /Dad: wants to catch up every 2 weeks; last catch-up 3 weeks ago; DUE/);
 });
 
-// ---------- notes about people, from chat (v1.58.0) ----------
+// ---------- notes about people, from chat (v1.59.0) ----------
 const TODAY = '2026-12-30';
 const known = [p({ name: 'Sam Lee', updatedAt: 1 }), p({ name: 'Mom' })];
 const data: ActionData = { areas: [], tasks: [], goals: [], people: known, today: TODAY };

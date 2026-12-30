@@ -311,7 +311,7 @@ export type BuddyAction =
   | { kind: 'remember'; factId: string | null; text: string; was: string | null; private?: boolean }
   | { kind: 'forget'; factId: string; text: string; private?: boolean }
   /**
-   * About someone (v1.58.0), through save_note with `person`, kept in People. personId null = a new person. `talked`: the note
+   * About someone (v1.59.0), through save_note with `person`, kept in People. personId null = a new person. `talked`: the note
    * is a catch-up on `date`, else it joins their notes. `unsure`: several people share the name, so it waits on a card.
    */
   | { kind: 'person'; personId: string | null; name: string; job: string | null; note: string | null; talked: CatchUp['kind'] | null; date: string; unsure?: boolean }
@@ -343,7 +343,7 @@ export interface ActionData {
   decisions?: Pick<Decision, 'id' | 'title' | 'deleted' | 'review'>[];
   /** What Buddy remembers (v1.45.0, through save_note) */
   facts?: Fact[];
-  /** People (v1.58.0, through save_note with `person`) */
+  /** People (v1.59.0, through save_note with `person`) */
   people?: Person[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
@@ -659,7 +659,7 @@ export function aboutSpending(said: string | undefined, done: { name: string; in
   if (aboutDecision(said)) return false;
   // "Remember I pay 2jt rent on the 1st" (v1.45.0) is a fact, not money that went out today.
   if (factSaid(said) && !withoutFact(said)) return false;
-  // "Talked to Sam about what I paid for the car" (v1.58.0) is a note about Sam, not money that went out today.
+  // "Talked to Sam about what I paid for the car" (v1.59.0) is a note about Sam, not money that went out today.
   const chat = personSaid(said);
   if (chat?.talked && !SPENT_RE.test((said ?? '').replace(chat.note ?? '', ''))) return false;
   if (SPENT_RE.test(said ?? '') || RECEIVED_RE.test(said ?? '')) return true;
@@ -708,7 +708,7 @@ export async function gatherCalls<C extends RawCall>(
   valid: (c: RawCall) => boolean = () => true,
   /** Splits not paid back yet (v1.49.0) */
   debts: Debt[] = [],
-  /** People (v1.58.0), so a name in the message is known whatever its capitals */
+  /** People (v1.59.0), so a name in the message is known whatever its capitals */
   people: Person[] = [],
 ): Promise<{ calls: RawCall[]; text: string }> {
   const seen = new Set<string>();
@@ -935,6 +935,29 @@ function timeSaid(title: string, said: string | undefined, now: number | undefin
   return words3(title).some((w) => part.has(w)) ? hit : null;
 }
 
+/** A day they named: "Friday", "tomorrow", "Jumat", "besok". Not "Friday's report", which is a name. */
+const DAY_SAID = /\b(tomorrow|tmrw|tmr|besok|sunday|monday|tuesday|wednesday|thursday|friday|saturday|minggu depan|senin|selasa|rabu|kamis|jumat|sabtu)\b(?![’']s)/gi;
+const DAY_NUMBER: Record<string, number> = {
+  sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6,
+};
+
+/**
+ * The day their message gives a task the model gave none (seen live 2026-12-29: Gemini set "call Mom" at 15:00 and left out
+ * "Friday", so it landed on today). Same rule as its time: with several things said, the day in the task's own part.
+ */
+function daySaid(title: string, said: string, today: string): string | null {
+  const several = /[,;]|\.\s|\b(and|then|also|dan|terus|lalu)\b/i.test(said);
+  const part = new Set(words3(title));
+  const days = new Set([...said.matchAll(DAY_SAID)]
+    .filter((m) => !several || words3(around(said, m.index ?? 0, CLAUSE_END).here).some((w) => part.has(w)))
+    .map((m) => m[1].toLowerCase()));
+  if (days.size !== 1) return null;
+  const word = [...days][0];
+  if (/^(tom|tmr|besok)/.test(word)) return addDays(today, 1);
+  const wd = DAY_NUMBER[word];
+  return wd === undefined ? null : addDays(today, (wd - toDate(today).getDay() + 7) % 7 || 7);
+}
+
 /**
  * A task's day and time from a model's call, checked against what was said, so every brain gets it right: a small model may
  * leave the time in the title, forget it, work out "in 20 minutes" wrongly, or make one up.
@@ -950,6 +973,7 @@ function taskWhen(i: Record<string, unknown>, title: string, data: ActionData): 
   }
   title = withoutRemindMe(title);
   if (!data.today) return { title, due, time: due ? time : null };
+  if (!due && i.asked === true && data.said) due = daySaid(title, data.said, data.today);
   const said = i.asked === true ? timeSaid(title, data.said, data.now) : null;
   if (time && i.asked === true && data.said !== undefined && !TIME_HINT.test(data.said)) time = null;
   if (said?.days !== null && said?.days !== undefined) return { title, ...settleTime(said, null, data.today, data.now) };
@@ -988,7 +1012,7 @@ function factAction(i: Record<string, unknown>, text: string, data: ActionData):
   return { kind: 'remember', factId: hit?.id ?? null, text: words, was: hit && hit.text !== words ? hit.text : null, ...(hit?.private ? { private: true } : {}) };
 }
 
-// ---------- notes about people (v1.58.0) ----------
+// ---------- notes about people (v1.59.0) ----------
 /** Words that mean they talked, so a model's `talked` isn't taken from a plain fact about someone. */
 const TALK_HINT = /\b(talk\w*|spoke|speak\w*|chat\w*|caught up|catch[- ]?up|met|meet\w*|call\w*|phoned|messag\w*|text\w*|told|said|says|mention\w*|coffee|lunch|dinner|breakfast|drinks|hung out|discuss\w*|ask\w*|ngobrol|ketemu|cerita|bilang)\b/i;
 const JOB_FILLER = new Set('a an the he she they is are was works work working as at in for job now currently'.split(' '));
@@ -1294,7 +1318,7 @@ export interface Undo {
   patch?: { coll: Coll; id: string; changes: Record<string, unknown> }[];
   big3?: { date: string; items: unknown[] };
   focus?: boolean;
-  /** A change to someone in People (v1.58.0) */
+  /** A change to someone in People (v1.59.0) */
   person?: PersonUndo;
 }
 export interface ActionItem {
@@ -1404,7 +1428,7 @@ export interface BuddyData {
   facts?: Fact[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
-  /** Their last few messages (v1.58.0): the people named there are put first */
+  /** Their last few messages (v1.59.0): the people named there are put first */
   said?: string;
 }
 
@@ -1445,7 +1469,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const why = lean ? [] : telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
 
-  // The short snapshot carries only the people their last messages name (v1.58.0), so any brain can answer "what does Sam do?".
+  // The short snapshot carries only the people their last messages name (v1.59.0), so any brain can answer "what does Sam do?".
   const ps = peopleSummary(d.people ?? [], today, { said: d.said, onlyNamed: lean });
   if (ps.length) L.push('', lean ? 'PEOPLE THEY NAMED (from their People page):' : 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
 
@@ -1603,7 +1627,8 @@ export interface RawCall { id: string; name: string; input: unknown }
 /** An OpenAI-compatible chat completion (Ollama, LM Studio) → text + tool calls. Thinking tags are dropped. */
 export function parseOpenAiReply(json: unknown): { text: string; calls: RawCall[] } {
   const msg = (json as { choices?: { message?: { content?: unknown; tool_calls?: unknown } }[] })?.choices?.[0]?.message ?? {};
-  const text = typeof msg.content === 'string' ? msg.content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : '';
+  // Thinking a model prints into its answer (Gemma writes <thought>…), closed or cut off, is never shown.
+  const text = typeof msg.content === 'string' ? msg.content.replace(/<(think|thought)>[\s\S]*?(<\/\1>|$)/g, '').trim() : '';
   const calls: RawCall[] = [];
   if (Array.isArray(msg.tool_calls)) {
     msg.tool_calls.forEach((c: { id?: string; function?: { name?: string; arguments?: unknown } }, i: number) => {

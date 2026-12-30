@@ -25,7 +25,7 @@ import { refreshEvents } from '@/lib/phoneEvents';
 import { LOCAL_DEFAULT_URL, checkBackups, listLocalModels, needsHttps } from '@/lib/ai';
 import { BACKUPS, BACKUP_NAMES, checkLine, type Backup, type CheckResult } from '@/lib/fallback';
 import { useBuddy, type Everyday, type Provider } from '@/lib/buddyStore';
-import { voiceAllowed } from '@/lib/voiceText';
+import { voiceAllowed, voiceGemini } from '@/lib/voiceText';
 import { useTheme } from '@/theme';
 import { refreshWidgets, appGroupInfo, widgetsError, widgetsShared, widgetsSupported, widgetsUpdatedAt } from '@/lib/widgets';
 
@@ -572,6 +572,7 @@ function LookupsSwitch() {
 /** Talking to Buddy (v1.34.0): the mic in Buddy's chat and quick capture. Off by default only in "Local model" with the free services off. */
 function VoiceSwitch() {
   const on = useBuddy(voiceAllowed);
+  const gemini = useBuddy(voiceGemini);
   const set = useBuddy((s) => s.set);
   return (
     <View style={{ gap: 4 }}>
@@ -581,7 +582,7 @@ function VoiceSwitch() {
       </Row>
       <Muted style={{ fontSize: 13 }}>
         {on
-          ? 'A mic in Buddy’s chat and in quick capture. Hold the Buddy button to start talking straight away. Your recording goes to Groq’s free speech-to-text (Cloudflare’s if Groq is busy) only to turn it into words, and isn’t kept. Needs you signed in.'
+          ? `A mic in Buddy’s chat and in quick capture. Hold the Buddy button to start talking straight away. Your recording goes to Groq’s free speech-to-text (Cloudflare’s if Groq is busy${gemini ? ', then Google’s Gemini' : ''}) only to turn it into words, and Buddy doesn’t keep it. Needs you signed in.`
           : 'Off: no mic, and nothing you say leaves this device.'}
       </Muted>
     </View>
@@ -590,12 +591,13 @@ function VoiceSwitch() {
 
 const BACKUP_NOTES: Record<Backup, string> = {
   groq: 'Fast, with a free daily allowance.',
+  gemini: 'Google’s free tier. Google may use what it’s sent there, and people there may read it. Also reads receipts and hears your voice.',
   cloudflare: 'A free daily allowance too.',
   openrouter: 'Free models run on other companies’ servers, each with its own rules, so this one is the least private. It goes last.',
 };
 
 /**
- * Free services (v1.25.0): Groq, Cloudflare Workers AI and OpenRouter, asked through the server's "buddy-free" function.
+ * Free services (v1.25.0): Groq, Google Gemini, Cloudflare Workers AI and OpenRouter, asked through the server's "buddy-free" function.
  * By default they answer before Claude (2026-12-08); in "Claude first" only when Claude can't. This device chooses whether,
  * and which; the keys live on the server.
  */
@@ -604,7 +606,6 @@ function FreeBackups() {
   const claudeFirst = useBuddy((s) => s.provider === 'claude');
   const on = useBuddy((s) => s.free !== false);
   const backups = useBuddy((s) => (Array.isArray(s.backups) ? s.backups : BACKUPS));
-  const gemini = useBuddy((s) => s.gemini !== false);
   const set = useBuddy((s) => s.set);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -623,8 +624,8 @@ function FreeBackups() {
       <Muted style={{ fontSize: 13 }}>
         {on
           ? `${claudeFirst
-            ? 'If Claude and your local model can’t answer, Buddy asks free AI services instead: Groq, then Cloudflare, then OpenRouter.'
-            : 'Buddy asks these before Claude: Groq, then Cloudflare, then OpenRouter. Claude is the last resort.'} Their answers are shorter and simpler, and they only do the everyday jobs: planning, the Why interview and the weekly coach skip them. They get your question, your last few messages and a short summary of your tasks, goals and habits. Never your journal text${claudeFirst ? '' : ', so a chat with your journal switched on skips them'}. Free services may keep what they receive.`
+            ? 'If Claude and your local model can’t answer, Buddy asks free AI services instead: Groq, then Gemini, then Cloudflare, then OpenRouter.'
+            : 'Buddy asks these before Claude: Groq, then Gemini, then Cloudflare, then OpenRouter. Claude is the last resort.'} Their answers are shorter and simpler, and they only do the everyday jobs: planning, the Why interview and the weekly coach skip them. They get your question, your last few messages and a short summary of your tasks, goals and habits. Never your journal text${claudeFirst ? '' : ', so a chat with your journal switched on skips them'}. Free services may keep what they receive.`
           : claudeFirst ? 'Off: if Claude and your local model can’t answer, Buddy says so.' : 'Off: Buddy asks your local model, then Claude.'}
       </Muted>
       {on ? (
@@ -638,13 +639,6 @@ function FreeBackups() {
               <Muted style={{ fontSize: 13 }}>{BACKUP_NOTES[p]}</Muted>
             </View>
           ))}
-          <View style={{ gap: 2 }}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <Muted style={{ flex: 1 }}>Google Gemini (receipts only)</Muted>
-              <Switch value={gemini} onValueChange={(v) => set({ gemini: v })} accessibilityLabel="Use Google Gemini for receipts" />
-            </Row>
-            <Muted style={{ fontSize: 13 }}>Reads receipt photos when Groq and Cloudflare can’t. On its free tier Google may use what it’s sent, and people there may read it.</Muted>
-          </View>
           <Row wrap>
             <Btn kind="ghost" label={busy ? 'Checking…' : 'Check what’s set up'} icon="pulse-outline" disabled={busy} onPress={() => void check()} />
           </Row>
@@ -652,7 +646,7 @@ function FreeBackups() {
             <View style={{ gap: 2 }}>
               {BACKUPS.filter((p) => backups.includes(p)).map((p) => <Muted key={p}>{checkLine(BACKUP_NAMES[p], res[p])}</Muted>)}
               {BACKUPS.some((p) => backups.includes(p) && res[p]?.state === 'no_key') ? (
-                <Muted style={{ fontSize: 13 }}>Keys are added on your server: Supabase → Edge Functions → Secrets. Names: GROQ_API_KEY · CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN · OPENROUTER_API_KEY. A service without a key is skipped.</Muted>
+                <Muted style={{ fontSize: 13 }}>Keys are added on your server: Supabase → Edge Functions → Secrets. Names: GROQ_API_KEY · GEMINI_API_KEY · CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN · OPENROUTER_API_KEY. A service without a key is skipped.</Muted>
               ) : null}
             </View>
           ) : null}
@@ -700,7 +694,7 @@ function BuddySettings() {
         options={[{ value: 'auto', label: 'Free first' }, { value: 'claude', label: 'Claude first' }, { value: 'local', label: 'Local model' }]} />
       <Muted>
         {provider === 'auto'
-          ? 'Order: your local model (if you set one up below), then Groq, Cloudflare and OpenRouter, and Claude only as the last resort. Keeps Claude’s cost down.'
+          ? 'Order: your local model (if you set one up below), then Groq, Gemini, Cloudflare and OpenRouter, and Claude only as the last resort. Keeps Claude’s cost down.'
           : provider === 'claude'
             ? 'Order: Claude, then your local model (if set up), then the free services.'
             : 'Order: your local model, then the free services, then Claude (if you leave “When it doesn’t answer, use Claude” on). To keep everything on your computer, also turn the free services off below.'}

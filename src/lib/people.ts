@@ -134,7 +134,7 @@ const talks = (p: Person, max: number, chars: number) => [...(p.log ?? [])]
   .slice(0, max)
   .map((c) => `${fmtDay(c.date)}: ${squash(c.note!, chars)}`);
 
-/** The boxes on a person's page, after what they do (v1.58.0). `tag`: how Buddy's snapshot names each. */
+/** The boxes on a person's page, after what they do (v1.59.0). `tag`: how Buddy's snapshot names each. */
 export const DETAILS = [
   { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met' },
   { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives' },
@@ -165,7 +165,7 @@ export function undoPerson(p: Person, u: PersonUndo): 'remove' | Partial<Person>
 
 /**
  * For Buddy's snapshot: who matters, what they do, what was talked about, when they last talked, who's due, birthdays soon.
- * People named in `said` come first and in more detail. `onlyNamed` (v1.58.0, the short snapshot): nobody else.
+ * People named in `said` come first and in more detail. `onlyNamed` (v1.59.0, the short snapshot): nobody else.
  */
 export function peopleSummary(people: Person[], today: string, opts: { said?: string; onlyNamed?: boolean } = {}): string[] {
   const live = people.filter((p) => !p.deleted);
@@ -194,7 +194,7 @@ export function peopleSummary(people: Person[], today: string, opts: { said?: st
     });
 }
 
-// ---------- notes about people, from chat (v1.58.0) ----------
+// ---------- notes about people, from chat (v1.59.0) ----------
 export const JOB_MAX = 100;
 export const PERSON_NOTE_MAX = 500;
 
