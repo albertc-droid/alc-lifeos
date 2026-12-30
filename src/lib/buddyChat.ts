@@ -12,6 +12,8 @@ import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
+import { hasJot, matchPerson, newCatchUp, undoPerson, type PersonUndo } from './people';
+import type { Person } from './types';
 import { coinResult, eggSaid, MEMENTO_LINES, niceThing, type Said } from './eggs';
 import { findEgg, wear } from './eggStore';
 import { fmtMoney } from './money';
@@ -49,6 +51,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       assets: Object.values(s.assets ?? {}),
       decisions: Object.values(s.decisions ?? {}),
       facts: Object.values(s.facts ?? {}),
+      said: useBuddy.getState().chat.filter((m) => m.role === 'user').slice(-3).map((m) => m.text).join('\n'),
     },
     { now: new Date(), day, today: today(), includeEntries, lean, local },
   );
@@ -190,7 +193,7 @@ export async function retryBuddy(day: string): Promise<void> {
 /** What a suggested change is checked against (parseAction): their records, and the words that asked for it. */
 export function actionData(said: string): ActionData {
   const s = useStore.getState();
-  return { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, currency: getMoney().currency, debts: openDebts(Object.values(s.spends ?? {})), drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), today: today(), said, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
+  return { areas: selectAreas(s), tasks: selectTasks(s), goals: selectGoals(s), notes: Object.values(s.notes ?? {}), categories: getMoney().categories, currency: getMoney().currency, debts: openDebts(Object.values(s.spends ?? {})), drift: Object.values(s.drift ?? {}), assets: Object.values(s.assets ?? {}), decisions: Object.values(s.decisions ?? {}), facts: Object.values(s.facts ?? {}), people: Object.values(s.people ?? {}), today: today(), said, now: minuteOf(new Date()), remindAt: morningTime(s.settings) };
 }
 
 async function runBuddy(day: string): Promise<void> {
@@ -250,7 +253,7 @@ async function runBuddy(day: string): Promise<void> {
     const got = await gatherCalls({ text: reply.text, calls: reply.calls, via: reply.via }, last, sealed ? local.messages : messages, (asked) =>
       // A sealed conversation is finished by the local model or by nobody.
       askAI({ ...(sealed ? { system: local.system, onlyLocal: true } : { system }), messages: asked, tools: buddyTools(false), effort: 'low', brain, lean: () => buddyLeanSystem(day), journal: useBuddy.getState().readJournal }),
-      (c) => !!parseAction(c.name, c.input, data), data.debts);
+      (c) => !!parseAction(c.name, c.input, data), data.debts, data.people);
     reply.calls = got.calls;
     reply.text = got.text;
     const actions: ActionItem[] = [];
@@ -348,6 +351,11 @@ export function runUndo(u: Undo): void {
     if (r.coll === 'focus' && rec.endedAt) continue;
     if (r.coll === 'notes') removeNote(r.id); else s.remove(r.coll, r.id);
   }
+  const who = u.person ? useStore.getState().people?.[u.person.id] : undefined;
+  if (u.person && who && !who.deleted) {
+    const back = undoPerson(who, u.person);
+    if (back === 'remove') s.remove('people', who.id); else s.patch('people', who.id, back);
+  }
   if (u.focus) void cancelFocusEnd();
   if (u.big3) s.patchJournal(u.big3.date, { big3: u.big3.items as never });
 }
@@ -435,6 +443,26 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
         s.patch('spends', sp.id, { split: settled(sp.split, debt, a.on || today()) });
       }
       return before.size ? { patch: [...before].map(([id, split]) => ({ coll: 'spends' as const, id, changes: { split } })) } : undefined;
+    }
+    case 'person': {
+      // Looked up again by name: two calls about one new person must not make two of them.
+      const old = a.personId ? s.people?.[a.personId] : matchPerson(a.name, Object.values(useStore.getState().people ?? {}))?.person;
+      const date = a.date || today();
+      const entry = a.note && a.talked ? newCatchUp(uid(), a.talked, date, a.note) : null;
+      const jot = a.note && !entry ? { id: uid(), date, text: a.note } : null;
+      if (!old || old.deleted) {
+        const id = uid();
+        // No nudge: writing something down about them isn't asking to be reminded to catch up.
+        s.upsert('people', { id, name: a.name, relation: null, job: a.job, cadenceDays: null, birthday: null, notes: '', jots: jot ? [jot] : [], log: entry ? [entry] : [], createdAt: now, updatedAt: now });
+        return { person: { id, created: true, log: entry?.id, jot: jot?.id, ...(a.job ? { job: { now: a.job, was: null } } : {}) } };
+      }
+      const changes: Partial<Person> = {};
+      const undo: PersonUndo = { id: old.id, created: false };
+      if (a.job && a.job !== old.job) { changes.job = a.job; undo.job = { now: a.job, was: old.job ?? null }; }
+      if (entry && !(old.log ?? []).some((c) => c.date === entry.date && c.note === entry.note)) { changes.log = [...(old.log ?? []), entry]; undo.log = entry.id; }
+      if (jot && !hasJot(old, jot.text)) { changes.jots = [...(old.jots ?? []), jot]; undo.jot = jot.id; }
+      s.patch('people', old.id, changes);
+      return { person: undo };
     }
     case 'log_income': {
       const id = uid();

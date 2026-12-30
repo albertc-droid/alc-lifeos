@@ -180,10 +180,24 @@ export interface Health extends Base {
 /** One catch-up with a person (People, v1.16.0). */
 export interface CatchUp { id: ID; date: string; kind: 'call' | 'message' | 'meet' | 'other'; note?: string }
 
+/** A little note about someone, dated (v1.58.0). */
+export interface Jot { id: ID; date: string; text: string }
+
 /** Someone who matters (People, v1.16.0). */
 export interface Person extends Base {
   name: string;
   relation?: string | null;
+  /** What they do (v1.58.0): "Designer at Acme" */
+  job?: string | null;
+  /** More about them (v1.58.0): how you met, where they live, family, likes, dislikes, gift ideas */
+  met?: string;
+  lives?: string;
+  family?: string;
+  likes?: string;
+  dislikes?: string;
+  gifts?: string;
+  /** Little notes, oldest first (v1.58.0); `notes` is the one free box */
+  jots?: Jot[];
   /** Keep-in-touch interval in days (7, 14, 30, 90); null = no nudge */
   cadenceDays?: number | null;
   /** "MM-DD" or "YYYY-MM-DD" */

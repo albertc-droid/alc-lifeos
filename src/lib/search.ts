@@ -5,6 +5,7 @@
 // list and its highlights, people, drift items, renewals, decisions, files and folders, journal entries, sparks, spends, bills, savings pots, the wait list and time blocks.
 // Every word typed has to appear somewhere in the thing (in any order, accents and capitals ignored); a word that
 // starts a title counts most. An amount ("140k", "85.000") also finds spends, bills and pots of exactly that amount.
+import { DETAILS } from './people.ts';
 import { addDays, dueLabel, fmtDay } from './dates.ts';
 import { repeatText } from './repeat.ts';
 import { resetName } from './reset.ts';
@@ -357,9 +358,9 @@ function candidates(d: SearchData): Cand[] {
   for (const p of d.people) {
     if (p.deleted) continue;
     const last = [...(p.log ?? [])].sort((a, b) => b.date.localeCompare(a.date))[0];
-    const sub = [p.relation, last ? `Last catch-up ${fmtDay(last.date)}` : ''].filter(Boolean).join(' · ') || 'Person';
+    const sub = [p.job?.trim(), p.relation, last ? `Last catch-up ${fmtDay(last.date)}` : ''].filter(Boolean).join(' · ') || 'Person';
     out.push({ hit: { key: `person:${p.id}`, kind: 'person', title: p.name, sub, icon: 'person-outline', href: idHref('/person', p.id), at: p.updatedAt },
-      title: p.name, more: [p.relation ?? '', p.notes ?? '', (p.log ?? []).map((c) => c.note ?? '').join(' ')], boost: 5 });
+      title: p.name, more: [p.job ?? '', p.relation ?? '', p.notes ?? '', ...DETAILS.map((d) => p[d.key] ?? ''), (p.jots ?? []).map((j) => j.text).join(' '), (p.log ?? []).map((c) => c.note ?? '').join(' ')], boost: 5 });
   }
   for (const x of d.drift ?? []) {
     if (x.deleted) continue;

@@ -207,3 +207,5 @@
 | 2026-12-29 | **Eggs are good news only and never ask an AI; secret phrases must be the whole message.** | Fun must not nag, cost money or swallow a real request. |
 | 2026-12-29 | **Each find is its own `prefs` record.** | No database change, and devices can't overwrite each other's finds. |
 | 2026-12-29 | **Gemini has its own switch, on by default, under Free services.** | User asked. Google's free tier may use photos; turning it off shouldn't cost the other free services. |
+| 2026-12-30 | **Notes about people go through `save_note` (`person`), and the app reads the message too.** | The servers take at most 12 tools and small models skip fields; no server change needed. |
+| 2026-12-30 | **The free services get the details of people named in the message, and nobody else.** | Without it "what does Sam do?" fails on the default free-first order; the rest of People stays out. |

@@ -51,7 +51,7 @@ function PersonRow({ p, d, highlight, birthday }: { p: Person; d: string; highli
   const t = useTheme();
   const nb = nextBirthday(p.birthday, d);
   const meta = highlight ?? [
-    p.relation, p.cadenceDays ? cadenceLabel(p.cadenceDays) : null,
+    p.job?.trim(), p.relation, p.cadenceDays ? cadenceLabel(p.cadenceDays) : null,
     `last talked ${fmtAgo(lastCatchUp(p), d)}`,
     nb && nb.inDays <= 30 ? `birthday in ${nb.inDays} ${nb.inDays === 1 ? 'day' : 'days'}` : null,
   ].filter(Boolean).join(' · ');

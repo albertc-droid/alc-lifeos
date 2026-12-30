@@ -14,7 +14,7 @@ import { goalProgress, rate, streak } from './stats.ts';
 import { telosSummary } from './telos.ts';
 import { equalParts, makeSplit, paidBack, splitNote, splitSaid, type Debt, type SplitSaid } from './split.ts';
 import { healthSummary } from './health.ts';
-import { peopleSummary } from './people.ts';
+import { PERSON_NOTE_MAX, cleanName, matchPerson, namedIn, peopleSummary, personSaid, tidyJob, type PersonUndo } from './people.ts';
 import { driftForSpend, driftSummary, matchDrift } from './drift.ts';
 import { asksToRemember, factSaid, factSummary, matchFact, sameFact, tidyFact, withoutFact } from './facts.ts';
 import { aboutDecision, decisionSummary, DEFAULT_LOOK_BACK, lookBackOn, matchDecision, OUTCOMES, parseDecisionLine, parseLookBack } from './decisions.ts';
@@ -24,7 +24,7 @@ import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { findRepeat, repeatFrom, repeatText, startRepeat, withoutRepeat, type RepeatHit } from './repeat.ts';
 import { cleanClock, findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Repeat, Review, Spark, SpendSplit, Task, Telos } from './types.ts';
+import type { Area, Asset, AssetKind, CatchUp, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Repeat, Review, Spark, SpendSplit, Task, Telos } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -41,7 +41,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"); "remind me every Monday at 7pm to take out the trash" is a task with repeat "every Monday" and time "19:00": it comes back each time they tick it off, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. A shared bill ("split 300k dinner with Sam and Leo", "Sam paid 300k, split with me and Leo") = one log_spend with the WHOLE bill as amount, split = the others' names (or how many ways) and paid_by when someone else paid; the app works out the shares, logs only their own share and tracks who owes whom. "Sam paid me back" or "I paid Sam back" = log_spend with that amount (income true when it came to them): the app marks the split paid. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"); "remind me every Monday at 7pm to take out the trash" is a task with repeat "every Monday" and time "19:00": it comes back each time they tick it off, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Something about another person (what they do, what\'s going on with them, what the two of them talked about) = save_note with person = their name: job when it\'s what they do, talked when text is something they talked about, else text becomes a little dated note on their page (small things count: a favourite snack, their dog\'s name). Telling you is asking: asked true, one call per person. It goes to People, not the notes inbox; answer "what does Sam do?" or "what did we talk about?" from PEOPLE. A shared bill ("split 300k dinner with Sam and Leo", "Sam paid 300k, split with me and Leo") = one log_spend with the WHOLE bill as amount, split = the others' names (or how many ways) and paid_by when someone else paid; the app works out the shares, logs only their own share and tracks who owes whom. "Sam paid me back" or "I paid Sam back" = log_spend with that amount (income true when it came to them): the app marks the split paid. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 "Can I afford X for <price>?" is answered by the app itself from MONEY. If such a question reaches you anyway, be honest and short, and if they gave no price ask for it.
 
@@ -152,7 +152,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
   },
   {
     name: 'save_note',
-    description: 'Save a note to their notes inbox. decision true = a decision for their decision journal; decision_id + outcome = how one turned out. fact = a lasting fact about them.',
+    description: 'Save a note to their notes inbox (with person: to People). decision true = a decision for their decision journal; decision_id + outcome = how one turned out. fact = a lasting fact about them.',
     input_schema: obj({
       asked,
       text: str('The note in their words (first line = title); a decision: what they decided; an outcome: what happened.'),
@@ -165,6 +165,9 @@ export const BUDDY_TOOLS: ToolDef[] = [
       outcome: { type: 'string', enum: ['better', 'as_expected', 'worse'] },
       fact: { type: 'string', enum: ['remember', 'change', 'forget'] },
       fact_id: str('m: id (change, forget).'),
+      person: str('Name, if about someone else.'),
+      job: str('Their job.'),
+      talked: { type: 'string', enum: ['call', 'message', 'meet', 'other'], description: 'If they discussed it.' },
     }, ['asked', 'text']),
   },
   {
@@ -241,7 +244,7 @@ export const buddyTools = (lookups: boolean): ToolDef[] => (lookups ? [...BUDDY_
 export const LEAN_TOOL_NAMES = ['add_task', 'update_task', 'log_spend', 'start_focus', 'set_big_three', 'save_note', 'log_done'];
 export const leanTools = (tools: ToolDef[]): ToolDef[] => tools.filter((t) => LEAN_TOOL_NAMES.includes(t.name));
 /** Added to Buddy's personality when a backup brain answers, so it doesn't promise what it can't do. */
-export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, people, health, notes or time plan, and no journal text) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend, a split bill ("split 300k with Sam") or money coming in, start a focus timer, set the big three, save a note, log a decision or how one turned out, remember a lasting fact about them (all save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask whether they can afford something, tell them to ask "can I afford <thing> for <price>?": the app answers that itself. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
+export const LEAN_NOTE = `A small backup brain is answering right now, with a shorter snapshot (no money, health, notes or time plan, no journal text, and only the people they just named) and only these tools: add a task (with a time, their phone reminds them), finish or move a task, log a spend, a split bill ("split 300k with Sam") or money coming in, start a focus timer, set the big three, save a note, keep something about a person (their job, what the two of them talked about: save_note with person), log a decision or how one turned out, remember a lasting fact about them (all save_note), mark something they do every so often as done, or set or renew a renewal or expiry date (log_done). If they ask whether they can afford something, tell them to ask "can I afford <thing> for <price>?": the app answers that itself. If they ask for something else, say plainly that it needs your usual brain and offer to do it later. Keep replies short.`;
 
 /** The query of a look_up call: one line, at most 200 characters, or null if there's none. */
 export function lookupQuery(input: unknown): string | null {
@@ -307,6 +310,11 @@ export type BuddyAction =
    */
   | { kind: 'remember'; factId: string | null; text: string; was: string | null; private?: boolean }
   | { kind: 'forget'; factId: string; text: string; private?: boolean }
+  /**
+   * About someone (v1.58.0), through save_note with `person`, kept in People. personId null = a new person. `talked`: the note
+   * is a catch-up on `date`, else it joins their notes. `unsure`: several people share the name, so it waits on a card.
+   */
+  | { kind: 'person'; personId: string | null; name: string; job: string | null; note: string | null; talked: CatchUp['kind'] | null; date: string; unsure?: boolean }
   /** How a decision turned out (v1.40.0), through save_note with decision_id + outcome */
   | { kind: 'decision_review'; decisionId: string; title: string; outcome: DecisionOutcome; note: string | null; on: string }
   | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
@@ -335,6 +343,8 @@ export interface ActionData {
   decisions?: Pick<Decision, 'id' | 'title' | 'deleted' | 'review'>[];
   /** What Buddy remembers (v1.45.0, through save_note) */
   facts?: Fact[];
+  /** People (v1.58.0, through save_note with `person`) */
+  people?: Person[];
   /** The user's last message (v1.31.1): a spend with no date, from "…for lunch on Monday", takes the day they named. */
   said?: string;
   /** Minutes after midnight (v1.44.0): "at 8" with 8:00 gone, "in 20 minutes" */
@@ -649,6 +659,9 @@ export function aboutSpending(said: string | undefined, done: { name: string; in
   if (aboutDecision(said)) return false;
   // "Remember I pay 2jt rent on the 1st" (v1.45.0) is a fact, not money that went out today.
   if (factSaid(said) && !withoutFact(said)) return false;
+  // "Talked to Sam about what I paid for the car" (v1.58.0) is a note about Sam, not money that went out today.
+  const chat = personSaid(said);
+  if (chat?.talked && !SPENT_RE.test((said ?? '').replace(chat.note ?? '', ''))) return false;
   if (SPENT_RE.test(said ?? '') || RECEIVED_RE.test(said ?? '')) return true;
   return /\[Did log_spend|\blogged\b|\bcatat|\btercatat/i.test(replied);
 }
@@ -695,6 +708,8 @@ export async function gatherCalls<C extends RawCall>(
   valid: (c: RawCall) => boolean = () => true,
   /** Splits not paid back yet (v1.49.0) */
   debts: Debt[] = [],
+  /** People (v1.58.0), so a name in the message is known whatever its capitals */
+  people: Person[] = [],
 ): Promise<{ calls: RawCall[]; text: string }> {
   const seen = new Set<string>();
   // A fact to remember that names an amount isn't money to log (v1.45.0): spends come from the rest of the message.
@@ -725,7 +740,10 @@ export async function gatherCalls<C extends RawCall>(
   calls = [...calls, ...freshCalls(leftoverSplitCalls(said, calls.filter(valid), debts), seen)];
   // With one amount and it's a shared bill or a pay-back, there's nothing else to log from it.
   if (!((splitSaid(said) || paidBack(said, debts, amountsIn(said))) && amountsIn(splitSaid(said)?.rest ?? said).length < 2)) calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
-  calls = [...calls, ...freshCalls(leftoverFactCalls(whole, calls.filter(valid)), seen)];
+  const aboutSomeone = leftoverPersonCalls(whole, calls.filter(valid), people);
+  calls = [...calls, ...freshCalls(aboutSomeone, seen)];
+  // "Remember that Sam works at Acme" is about Sam: it goes to People, not also into what Buddy knows about them.
+  if (!personSaid(whole, people)) calls = [...calls, ...freshCalls(leftoverFactCalls(whole, calls.filter(valid)), seen)];
   return { calls, text: words };
 }
 
@@ -970,8 +988,59 @@ function factAction(i: Record<string, unknown>, text: string, data: ActionData):
   return { kind: 'remember', factId: hit?.id ?? null, text: words, was: hit && hit.text !== words ? hit.text : null, ...(hit?.private ? { private: true } : {}) };
 }
 
+// ---------- notes about people (v1.58.0) ----------
+/** Words that mean they talked, so a model's `talked` isn't taken from a plain fact about someone. */
+const TALK_HINT = /\b(talk\w*|spoke|speak\w*|chat\w*|caught up|catch[- ]?up|met|meet\w*|call\w*|phoned|messag\w*|text\w*|told|said|says|mention\w*|coffee|lunch|dinner|breakfast|drinks|hung out|discuss\w*|ask\w*|ngobrol|ketemu|cerita|bilang)\b/i;
+const JOB_FILLER = new Set('a an the he she they is are was works work working as at in for job now currently'.split(' '));
+/** "Sam works at Acme" under a job of "Works at Acme": nothing more to keep as a note. */
+function onlySaysJob(text: string, name: string, job: string): boolean {
+  const bare = (x: string) => x.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').split(' ').filter((w) => w && !JOB_FILLER.has(w));
+  const have = new Set([...bare(job), ...bare(name)]);
+  return bare(text).every((w) => have.has(w));
+}
+
+/**
+ * save_note about someone else? `undefined` = no, carry on as a note or a fact. Takes the model's `person`, or reads the
+ * message itself when the model left it out (small models often do).
+ */
+function personAction(i: Record<string, unknown>, text: string, data: ActionData): BuddyAction | undefined {
+  if (i.decision === true || i.decision_id || i.outcome || i.fact === 'change' || i.fact === 'forget') return undefined;
+  const people = data.people ?? [];
+  const read = i.asked === true ? personSaid(data.said, people) : null;
+  let name = cleanName(i.person);
+  // A name they never wrote and nobody in People has is the model's own invention.
+  if (name && i.asked === true && data.said !== undefined && !matchPerson(name, people) && !namedIn({ name }, data.said)) name = null;
+  // Read from the message only when this call is about that same someone.
+  const theirs = read && (name ? namedIn({ name: read.name }, name) : !text || namedIn({ name: read.name }, text)) ? read : null;
+  name ??= theirs?.name ?? null;
+  if (!name) return undefined;
+  const hit = matchPerson(name, people);
+  const job = tidyJob(clean(i.job, 200) ?? theirs?.job ?? '') || null;
+  const picked = (['call', 'message', 'meet', 'other'] as const).find((k) => k === i.talked);
+  const madeUp = data.said !== undefined && i.asked === true && !TALK_HINT.test(data.said);
+  const talked = theirs?.talked ?? (picked && !madeUp ? picked : null);
+  let note: string | null = (text || theirs?.note || '').slice(0, PERSON_NOTE_MAX) || null;
+  if (note && job && onlySaysJob(note, hit?.person.name ?? name, job)) note = null;
+  return {
+    kind: 'person', personId: hit?.person.id ?? null, name: hit?.person.name ?? name, job, note, talked: note ? talked : null,
+    date: data.today ? spendDate(dayWordIn(data.said), data.today) : '', ...(hit?.unsure ? { unsure: true } : {}),
+  };
+}
+
+/** "Talked to Sam about the move" answered with only words ("Got it!"): the app keeps it itself. */
+export function leftoverPersonCalls(said: string | undefined, done: { name: string; input: unknown }[], people: Person[] = []): RawCall[] {
+  const p = personSaid(said, people);
+  // Covered only by a note that's about them: a reminder made from the same message doesn't keep what was said.
+  const about = (c: { name: string; input: unknown }) => {
+    const i = (c.input ?? {}) as { person?: unknown; text?: unknown };
+    return c.name === 'save_note' && actsNow(c.name, c.input) && namedIn({ name: p?.name ?? '' }, `${i.person ?? ''} ${i.text ?? ''}`);
+  };
+  if (!p || done.some(about)) return [];
+  return [{ id: '', name: 'save_note', input: { asked: true, person: p.name, text: p.note ?? '', ...(p.job ? { job: p.job } : {}), ...(p.talked ? { talked: p.talked } : {}) } }];
+}
+
 /** A fact is saved at once only when they asked for that in so many words; Buddy's own idea always waits for a tap. */
-export const mayActOn = (a: BuddyAction, said: string | undefined): boolean => a.kind !== 'remember' || asksToRemember(said);
+export const mayActOn = (a: BuddyAction, said: string | undefined): boolean => (a.kind === 'person' ? !a.unsure : a.kind !== 'remember' || asksToRemember(said));
 
 /**
  * "Remember that I'm paid on the 25th" answered with only words ("Got it!") by a small model: the app keeps the fact itself, as
@@ -1168,6 +1237,8 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     }
     case 'save_note': {
       const text = typeof i.text === 'string' ? i.text.trim().slice(0, 2000) : '';
+      const person = personAction(i, text, data);
+      if (person) return person;
       const fact = factAction(i, text, data);
       if (fact !== undefined) return fact;
       // How a decision turned out (v1.40.0): an outcome and a decision it names (c:id or words from its title).
@@ -1223,6 +1294,8 @@ export interface Undo {
   patch?: { coll: Coll; id: string; changes: Record<string, unknown> }[];
   big3?: { date: string; items: unknown[] };
   focus?: boolean;
+  /** A change to someone in People (v1.58.0) */
+  person?: PersonUndo;
 }
 export interface ActionItem {
   id: string; name: string; input: unknown; action: BuddyAction; status: ActionStatus;
@@ -1331,6 +1404,8 @@ export interface BuddyData {
   facts?: Fact[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
+  /** Their last few messages (v1.58.0): the people named there are put first */
+  said?: string;
 }
 
 const PRIORITY = { 1: 'high', 2: '', 3: 'low' } as const;
@@ -1370,8 +1445,9 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const why = lean ? [] : telosSummary(d.telos?.deleted ? undefined : d.telos, ['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs'], 300);
   if (why.length) L.push('', 'THEIR WHY (their own words; let it shape your suggestions):', ...why.map((l) => `- ${l}`));
 
-  const ps = lean ? [] : peopleSummary(d.people ?? [], today);
-  if (ps.length) L.push('', 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
+  // The short snapshot carries only the people their last messages name (v1.58.0), so any brain can answer "what does Sam do?".
+  const ps = peopleSummary(d.people ?? [], today, { said: d.said, onlyNamed: lean });
+  if (ps.length) L.push('', lean ? 'PEOPLE THEY NAMED (from their People page):' : 'PEOPLE WHO MATTER (DUE = overdue for a catch-up; suggest a small, concrete way to reach out, e.g. a task "Call Dad"):', ...ps);
 
   // Drift is in the lean snapshot too, so every brain can reset the right item from chat ("got a haircut").
   const ds = driftSummary(d.drift ?? [], today, lean ? 10 : 20);

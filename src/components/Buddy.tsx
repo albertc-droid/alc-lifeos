@@ -152,6 +152,13 @@ export function useLook(a: BuddyAction): Look {
       return { icon: 'book-outline', label: 'Journal prompt', doneLabel: 'Opened in your journal', yes: 'Write it out', title: a.prompt, editable: true, details: [] };
     case 'save_note':
       return { icon: 'bulb-outline', label: 'Save a note', doneLabel: 'Saved to your notes inbox', yes: 'Save it', title: a.text, editable: true, details: [area(a.areaId)].filter(Boolean) as string[] };
+    case 'person': {
+      const how = a.talked === 'call' ? 'Call' : a.talked === 'message' ? 'Message' : a.talked === 'meet' ? 'Met' : 'Talked';
+      return { icon: 'person-outline', label: a.personId ? 'People' : 'People · new', doneLabel: a.personId ? `Added to ${a.name}` : `${a.name} added to People`,
+        yes: a.unsure ? 'Yes, them' : 'Save it', title: a.name, editable: false,
+        details: [a.job, a.talked && a.date && a.date !== d ? pastDayLabel(a.date, d) : null].filter(Boolean) as string[],
+        list: a.note ? [a.talked ? `${how}: ${a.note}` : a.note] : undefined };
+    }
     case 'file_note': {
       const n = notes[a.noteId];
       const into = { task: 'Make it a task', goal: 'Make it a goal', journal: 'Move it to your journal', spark: 'Keep it as a spark', reading: 'Put it on your reading list', note: 'File it' }[a.as];
@@ -231,6 +238,8 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
   const look = useLook(item.action);
   const [text, setText] = useState(mainText(item.action) ?? '');
   const pending = item.status === 'pending';
+  // The person this card wrote to: the new one it made, or the one it added to.
+  const personId = item.undo?.person?.id;
   const prompt = item.action.kind === 'start_journal';
   const titleStyle: TextStyle = prompt ? { fontFamily: font.serif, fontSize: 19, lineHeight: 25 } : type.bodyMedium;
   return (
@@ -270,6 +279,9 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
           ) : null}
           {item.status === 'done' && item.action.kind === 'log_spend' && item.action.split && item.undo?.remove?.[0] ? (
             <Btn small kind="quiet" label="Open" a11y="Open this split to edit or share it" onPress={() => router.replace({ pathname: '/split', params: { id: item.undo!.remove![0].id } })} />
+          ) : null}
+          {item.status === 'done' && item.action.kind === 'person' && personId ? (
+            <Btn small kind="quiet" label="Open" a11y={`Open ${item.action.name} in People`} onPress={() => router.replace({ pathname: '/person', params: { id: personId } })} />
           ) : null}
           {item.status === 'done' && item.action.kind === 'remember' ? (
             <Btn small kind="quiet" label="See all" a11y="See what Buddy knows about me" onPress={() => router.replace('/memory')} />
