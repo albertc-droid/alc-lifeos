@@ -4,14 +4,16 @@
 // drive.ts, the platform parts (picker, sending, opening) in filePick.ts / filePick.native.ts.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { Platform, type ImageURISource } from 'react-native';
+import { AppState, Platform, type ImageURISource } from 'react-native';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { stayAwake } from './awake';
 import { DriveError, downloadUrl, MAX_DRIVE_BYTES, mediaUrl, viewUrl } from './drive';
 import { drive, driveNow, driveToken, useDrive } from './driveStore';
-import { bodyOf, dropLocal, openSigned, stage, type Picked } from './filePick';
+import { bodyOf, dropLocal, openSigned, sourceOf, stage, type Picked } from './filePick';
 import { checkSizes, cleanName, countCrash, emptyFolder, extOf, fileKey, MAX_CRASHES, MAX_FILE_BYTES, mimeFor, renamed, uniqueName, uploadCap } from './files';
 import { tap } from './haptics';
+import { sendInPieces } from './pieces';
 import { uid, useStore } from './store';
 import { supabase } from './supabase';
 import type { FileItem, ID } from './types';
@@ -25,11 +27,23 @@ interface UploadState {
   busy?: ID | null;
   /** How often that has happened, per record */
   crashes?: Record<ID, number>;
+  /** Google's addresses for uploads under way, so one carries on where it stopped even after a restart */
+  sessions?: Record<ID, UploadSession>;
+  /** Photos from the library go up untouched instead of as smaller copies */
+  originals?: boolean;
 }
+
+interface UploadSession { url: string; size: number; at: number; email: string | null }
+/** Google keeps an unfinished upload for a week; a new one is started a little before that. */
+const SESSION_MS = 6 * 24 * 60 * 60_000;
 
 export const useFileUploads = create<UploadState>()(
   persist((): UploadState => ({ pending: {} }), { name: 'lifeos-files-v1', storage: createJSONStorage(() => AsyncStorage) }),
 );
+
+/** The file going up right now, for the progress bar (memory only). `sent` is null when it goes in one go. */
+export const useSending = create<{ now: { id: ID; name: string; sent: number | null; total: number } | null }>(() => ({ now: null }));
+const progress = (item: FileItem, sent: number | null, total = item.size ?? 0) => useSending.setState({ now: { id: item.id, name: item.name, sent, total } });
 
 /** The last upload problem, to show on the Files page (memory only). */
 export const useFileError = create<{ error: string | null }>(() => ({ error: null }));
@@ -54,19 +68,68 @@ function plain(msg: string | undefined): string {
   return msg ? `Storage said: ${msg}` : 'The upload didn\'t go through.';
 }
 
-/** Send one file to Google Drive; returns its id there. Throws a DriveError in plain words. */
+function setSession(id: ID, session: UploadSession | null): void {
+  useFileUploads.setState((s) => {
+    const sessions = { ...s.sessions };
+    if (session) sessions[id] = session; else delete sessions[id];
+    return { sessions };
+  });
+}
+
+/** Send one file to Google Drive, in pieces; returns its id there. Throws a DriveError in plain words. */
 async function toDrive(item: FileItem, p: Picked | null, local: string | null): Promise<string> {
   const before = await drive.find(item.id);
   if (before) return before;
   const mime = item.mime || 'application/octet-stream';
-  const url = await drive.startUpload({ id: item.id, name: item.name, mime }, await drive.folder());
-  // An ordinary request with the whole file, as the uploads to Buddy's storage do. Not expo-file-system's
-  // File.upload: it crashed the iPhone app (v1.47.2).
-  const data = await bodyOf(p, local);
-  if (!data) throw new DriveError('other');
+  // Not expo-file-system's File.upload: it crashed the iPhone app (v1.47.2). Ordinary requests, a few MB each.
+  let source: ReturnType<typeof sourceOf> = null;
+  try { source = sourceOf(p, local); } catch { /* said below */ }
+  if (!source) throw new DriveError('unreadable');
+  const { size } = source;
+  const email = useDrive.getState().email;
+  const start = async () => drive.startUpload({ id: item.id, name: item.name, mime, size }, await drive.folder());
+  const stopped = () => !!useStore.getState().files?.[item.id]?.deleted;
+  try {
+    // An empty file has no pieces.
+    if (!size) return await inOneGo(await start(), mime, new Uint8Array(0));
+    const old = local ? useFileUploads.getState().sessions?.[item.id] : undefined;
+    let url = old && old.size === size && old.email === email && Date.now() - old.at < SESSION_MS ? old.url : null;
+    for (let fresh = 0; ; ) {
+      const resume = !!url;
+      if (!url) {
+        url = await start();
+        fresh += 1;
+        if (local) setSession(item.id, { url, size, at: Date.now(), email });
+      }
+      progress(item, 0, size);
+      try {
+        return await sendInPieces({
+          url, mime, source, resume, stopped,
+          onSent: (sent, fresh) => {
+            progress(item, sent, size);
+            // Another piece got through, so the app closing in the middle is not this file's doing.
+            if (!fresh) return;
+            useFileUploads.setState((s) => { const crashes = { ...s.crashes }; delete crashes[item.id]; return { crashes }; });
+          },
+        });
+      } catch (e) {
+        if (!(e instanceof DriveError)) throw e;
+        // A browser that hides Google's answer: one request with the whole file, as before v1.64.0.
+        if (e.code === 'blind' && p && typeof p.src !== 'string') { progress(item, null, size); return await inOneGo(await start(), mime, p.src); }
+        if (e.code !== 'expired' || fresh >= 2) throw e;
+        setSession(item.id, null);
+        url = null;
+      }
+    }
+  } finally {
+    source.close?.();
+  }
+}
+
+async function inOneGo(url: string, mime: string, body: BodyInit): Promise<string> {
   let res: { status: number; body: string };
   try {
-    const sent = await fetch(url, { method: 'PUT', headers: { 'content-type': mime }, body: data });
+    const sent = await fetch(url, { method: 'PUT', headers: { 'content-type': mime }, body });
     res = { status: sent.status, body: await sent.text() };
   } catch {
     throw new DriveError('offline');
@@ -81,7 +144,7 @@ export interface AddResult {
   added: FileItem[];
   /** Names left out for being too big */
   tooBig: string[];
-  /** The most a file could be, in MB (50; 500 from the website with Google Drive) */
+  /** The most a file could be, in MB (50; 500 with Google Drive) */
   maxMB: number;
   /** Left out for going over the 20 a pick takes */
   dropped: number;
@@ -100,11 +163,12 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
   const u = await userId();
   if (!u || !supabase) return { ...out, signedOut: true };
   const { connected } = await driveNow();
-  const max = uploadCap(connected, Platform.OS === 'web', MAX_DRIVE_BYTES);
+  const max = uploadCap(connected, MAX_DRIVE_BYTES);
   out.maxMB = max / (1024 * 1024);
   const { ok, tooBig, dropped } = checkSizes(picked, max);
   out.tooBig = tooBig.map((p) => p.name);
   out.dropped = dropped;
+  for (const p of tooBig) if (p.temp && typeof p.src === 'string') dropLocal(p.src);
   const taken = namesIn(parent, 'file');
   for (const p of ok) {
     const name = uniqueName(cleanName(p.name), taken);
@@ -120,6 +184,13 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
       useStore.getState().upsert('files', item);
       useFileUploads.setState((s) => ({ pending: { ...s.pending, [item.id]: local } }));
       out.added.push(item);
+      // On its way already, so the first isn't waiting for the last to be copied.
+      void flushFileUploads();
+      continue;
+    }
+    if (Platform.OS !== 'web') {
+      out.failed.push(name);
+      useFileError.setState({ error: 'This phone couldn\'t keep a copy to send. Check that it has free space.' });
       continue;
     }
     // Website: straight up; the record is only kept once the file is there.
@@ -132,12 +203,16 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
       } catch (e) {
         out.failed.push(name);
         useFileError.setState({ error: e instanceof Error ? e.message : String(e) });
+      } finally {
+        useSending.setState({ now: null });
       }
       continue;
     }
     const body = await bodyOf(p, null);
     if (!body) { out.failed.push(name); continue; }
+    progress(item, null);
     const { error } = await supabase.storage.from(BUCKET).upload(fileKey(u, item), body, { contentType: item.mime, upsert: true });
+    useSending.setState({ now: null });
     if (error) { out.failed.push(name); useFileError.setState({ error: plain(error.message) }); continue; }
     const done = { ...item, uploaded: true };
     useStore.getState().upsert('files', done);
@@ -149,6 +224,33 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
 }
 
 let flushing: Promise<void> | null = null;
+/** The record being sent from this phone right now. */
+let current: ID | null = null;
+let again: ReturnType<typeof setTimeout> | null = null;
+
+// Leaving Buddy in the middle of an upload is not a crash: the phone may close an app it isn't showing.
+if (Platform.OS !== 'web') {
+  AppState.addEventListener('change', (state) => {
+    if (state === 'background') useFileUploads.setState({ busy: null });
+    else if (state === 'active' && current) useFileUploads.setState({ busy: current });
+  });
+}
+
+/** No connection: look again in half a minute, while Buddy is open. */
+function tryLater(): void {
+  if (again) return;
+  again = setTimeout(() => {
+    again = null;
+    if (AppState.currentState === 'active') void flushFileUploads();
+  }, 30_000);
+}
+
+/** The user asked: also try files that were put on hold. */
+export function retryUploads(): void {
+  useFileUploads.setState({ crashes: {} });
+  useFileError.setState({ error: null });
+  void flushFileUploads();
+}
 
 /** Upload what's waiting on this phone (signed in only). Called after adding, and after every sync. */
 export function flushFileUploads(): Promise<void> {
@@ -161,18 +263,28 @@ export function flushFileUploads(): Promise<void> {
     const before = useFileUploads.getState();
     useFileUploads.setState({ crashes: countCrash(before.busy, before.crashes), busy: null });
     const { connected } = await driveNow();
-    for (const [id, local] of Object.entries(useFileUploads.getState().pending)) {
+    stayAwake(true);
+    // Files added while others are on their way join the same run.
+    const tried = new Set<ID>();
+    for (;;) {
+      const next = Object.entries(useFileUploads.getState().pending).find(([id]) => !tried.has(id));
+      if (!next) break;
+      const [id, local] = next;
+      tried.add(id);
       const rec = useStore.getState().files?.[id];
       const forget = () => {
         dropLocal(local);
+        setSession(id, null);
         useFileUploads.setState((s) => { const pending = { ...s.pending }; delete pending[id]; return { pending }; });
       };
       if (!rec || rec.deleted) { forget(); continue; }
       if ((useFileUploads.getState().crashes?.[id] ?? 0) >= MAX_CRASHES) {
-        useFileError.setState({ error: `${rec.name} is on hold: Buddy closed twice while sending it. Delete it and add it from the website instead.` });
+        useFileError.setState({ error: `${rec.name} is on hold: Buddy closed twice while sending it. Tap Try again, or delete it and add it from the website.` });
         continue;
       }
+      current = id;
       useFileUploads.setState({ busy: id });
+      progress(rec, null);
       try {
         if (connected) {
           const driveId = await toDrive(rec, null, local);
@@ -192,13 +304,21 @@ export function flushFileUploads(): Promise<void> {
         useFileError.setState({ error: null });
         forget();
       } catch (e) {
-        useFileError.setState({ error: plain(e instanceof Error ? e.message : String(e)) });
+        if (e instanceof DriveError && e.code === 'stopped') { forget(); continue; }
+        if (e instanceof DriveError && e.code === 'offline') {
+          useFileError.setState({ error: 'No connection right now. It carries on by itself from where it stopped.' });
+          tryLater();
+          break;
+        }
+        useFileError.setState({ error: e instanceof DriveError ? e.message : plain(e instanceof Error ? e.message : String(e)) });
       } finally {
         // Reached whether it worked or not; only a dead app leaves the mark behind.
+        current = null;
         useFileUploads.setState({ busy: null });
+        useSending.setState({ now: null });
       }
     }
-  })().finally(() => { flushing = null; });
+  })().finally(() => { stayAwake(false); flushing = null; });
   return flushing;
 }
 
@@ -312,6 +432,7 @@ export async function deleteFile(f: FileItem): Promise<void> {
   const local = useFileUploads.getState().pending[f.id];
   if (local) {
     dropLocal(local);
+    setSession(f.id, null);
     useFileUploads.setState((s) => { const pending = { ...s.pending }; delete pending[f.id]; return { pending }; });
   }
   if (f.drive) { await tidyDrive(); return; }

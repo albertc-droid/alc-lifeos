@@ -2,13 +2,14 @@
 // camera scans. A picked file is copied into the app's own folder until it's uploaded (so adding works offline), then
 // that copy is deleted. Opening downloads it to the cache and shows it with Quick Look (iPhone) or the app that opens
 // that type (Android). All from expo-file-system and expo-image-picker, which are already in the app: no reinstall.
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Linking } from 'react-native';
 import { DriveError } from './drive';
-import { MAX_PICK } from './files';
+import { extOf, MAX_PICK } from './files';
 import type { Picked } from './filePickTypes';
+import type { PieceSource } from './pieces';
 
 export type { Picked } from './filePickTypes';
 
@@ -32,40 +33,80 @@ const stamp = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
 };
 
-/** Photos from the library, or a scan with the camera (a receipt, a letter), saved as JPEGs of at most 2400 px. */
-export async function pickPhotos(from: 'library' | 'camera'): Promise<Picked[] | 'denied'> {
+/**
+ * Photos and videos from the library, or a scan with the camera (a receipt, a letter). Videos always come as they are.
+ * Photos come as JPEGs of at most 2400 px, or untouched with `original`.
+ */
+export async function pickPhotos(from: 'library' | 'camera', original = false): Promise<Picked[] | 'denied'> {
   if (from === 'camera') {
     const p = await ImagePicker.requestCameraPermissionsAsync();
     if (!p.granted) return 'denied';
   }
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, allowsMultipleSelection: from === 'library', selectionLimit: 10 };
+  const opts: ImagePicker.ImagePickerOptions = {
+    mediaTypes: from === 'library' ? ['images', 'videos'] : ['images'], quality: 1, allowsMultipleSelection: from === 'library', selectionLimit: 10,
+    // iPhone: hand over the file itself (not a converted copy), fetching it from iCloud when it isn't on the phone.
+    preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current, shouldDownloadFromNetwork: true,
+  };
   const res = from === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (res.canceled || !res.assets?.length) return [];
   const out: Picked[] = [];
   for (const [i, a] of res.assets.slice(0, 10).entries()) {
+    const video = a.type === 'video';
+    const nth = res.assets.length > 1 ? ` ${i + 1}` : '';
+    if (video || (original && from === 'library')) {
+      const ext = extOf(a.uri) || (video ? 'mp4' : 'jpg');
+      const base = a.fileName?.replace(/\.[^.]+$/, '') || `${video ? 'Video' : 'Photo'} ${stamp()}${nth}`;
+      out.push({ name: `${base}.${ext}`, size: new File(a.uri).size ?? a.fileSize ?? 0, mime: a.mimeType ?? '', src: a.uri, temp: true });
+      continue;
+    }
     const big = Math.max(a.width || 0, a.height || 0);
     const img = await ImageManipulator.manipulate(a.uri, big > 2400 || !big ? { maxWidth: 2400, maxHeight: 2400 } : undefined).renderAsync();
     const saved = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
     const size = new File(saved.uri).size ?? 0;
-    const base = from === 'camera' ? `Scan ${stamp()}` : a.fileName?.replace(/\.[^.]+$/, '') || `Photo ${stamp()}${res.assets.length > 1 ? ` ${i + 1}` : ''}`;
-    out.push({ name: `${base}.jpg`, size, mime: 'image/jpeg', src: saved.uri });
+    const base = from === 'camera' ? `Scan ${stamp()}` : a.fileName?.replace(/\.[^.]+$/, '') || `Photo ${stamp()}${nth}`;
+    out.push({ name: `${base}.jpg`, size, mime: 'image/jpeg', src: saved.uri, temp: true });
+    dropLocal(a.uri);
   }
   return out;
 }
 
-/** Copy a picked file into the app's folder until it's uploaded; returns where it now lives. */
+/** Put a picked file in the app's folder until it's uploaded; returns where it now lives. */
 export async function stage(p: Picked, id: string, ext: string): Promise<string | null> {
   if (typeof p.src !== 'string') return null;
   const dest = new File(folder('files-up'), `${id}${ext ? `.${ext}` : ''}`);
   if (dest.exists) dest.delete();
-  await new File(p.src).copy(dest);
-  return dest.uri;
+  const uri = dest.uri;
+  // The picker's spare copy is moved, so a long video isn't on the phone three times.
+  if (p.temp) {
+    try { await new File(p.src).move(dest); return uri; } catch { /* copy it instead */ }
+  }
+  await new File(p.src).copy(new File(uri));
+  if (p.temp) dropLocal(p.src);
+  return uri;
 }
 
 export async function bodyOf(_p: Picked | null, local: string | null): Promise<Blob | ArrayBuffer | null> {
   if (!local) return null;
   const bytes = await new File(local).bytes();
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+}
+
+/** Reads the phone's copy bit by bit while it is sent to Google Drive. Close it when done. */
+export function sourceOf(_p: Picked | null, local: string | null): PieceSource | null {
+  if (!local) return null;
+  const f = new File(local);
+  if (!f.exists) return null;
+  const h = f.open(FileMode.ReadOnly);
+  return {
+    size: h.size ?? f.size ?? 0,
+    read: async (from, to) => {
+      h.offset = from;
+      const bytes = await h.readBytes(to - from);
+      if (bytes.byteLength !== to - from) throw new Error('short read');
+      return bytes;
+    },
+    close: () => { try { h.close(); } catch { /* already closed */ } },
+  };
 }
 
 export function dropLocal(uri: string): void {

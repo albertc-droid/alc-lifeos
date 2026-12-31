@@ -216,4 +216,5 @@
 | 2026-12-31 | **History questions are answered by the app, not by an AI.** | Exact sums, no record leaves the device, same on every route, no tool slot left (12 is the servers' limit). |
 | 2026-12-31 | **Waiting-on is a task field, not a new list type.** | Today, reminders, ticking and sync already work for tasks. |
 | 2026-12-31 | **The app lock ships on its own, after the other seven.** | It needs a new native part, so one reinstall; anything shipped with it couldn't reach phones over the air. |
-
+| 2026-12-31 | **Phones send files to Google Drive in pieces and take up to 500 MB, like the website.** | User asked if photos and videos upload reliably; a whole file in memory meant 50 MB and starting over after every interruption. |
+| 2026-12-31 | **Photos stay "Smaller copies" by default, with "Originals" one tap away; videos are never compressed.** | Don't change what existing users get without asking; Drive itself keeps files as sent. |

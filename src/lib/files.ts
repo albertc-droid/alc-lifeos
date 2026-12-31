@@ -11,10 +11,10 @@ export const FREE_BYTES = 1024 * 1024 * 1024;
 /** The free plan takes files of up to 50 MB; the bucket has the same limit. */
 export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 /**
- * A phone reads a whole file into memory to send it, so phones keep the 50 MB limit even with Google Drive
- * (the website can take far more). v1.47.2: the phone's streaming upload crashed the app.
+ * The most one file may be. With Google Drive the same on phones and the website since v1.64.0, when phones began
+ * sending in pieces (pieces.ts) instead of reading the whole file into memory.
  */
-export const uploadCap = (driveOn: boolean, web: boolean, driveMax: number) => (driveOn && web ? driveMax : MAX_FILE_BYTES);
+export const uploadCap = (driveOn: boolean, driveMax: number) => (driveOn ? driveMax : MAX_FILE_BYTES);
 /** Give up on a file by itself after it was on its way this many times when the app died. */
 export const MAX_CRASHES = 2;
 /**
@@ -212,11 +212,17 @@ export function totals(all: readonly FileItem[]): { files: number; folders: numb
   return { files: files.length, folders: l.length - files.length, bytes: files.reduce((a, f) => a + (f.size ?? 0), 0) };
 }
 
-/** One grey line under a file: "PDF · 1.2 MB · Uploading…" */
-export function fileLine(f: FileItem, added?: string): string {
+/** One grey line under a file: "PDF · 1.2 MB · Uploading…" (`going` says more when this device is the one sending it) */
+export function fileLine(f: FileItem, added?: string, going?: string): string {
   const k = KIND_INFO[kindOfFile(f)];
   const word = f.ext && k.word === 'File' ? f.ext.toUpperCase() : k.word;
-  return [word, fmtSize(f.size), f.uploaded === false ? 'Uploading…' : added].filter(Boolean).join(' · ');
+  return [word, fmtSize(f.size), f.uploaded === false ? going ?? 'Uploading…' : added].filter(Boolean).join(' · ');
+}
+
+/** How far an upload is, in words: "45% · 120 MB of 270 MB". Never says 100% before it is really done. */
+export function sentText(sent: number, total: number): string {
+  const pct = total > 0 ? Math.min(99, Math.floor((sent / total) * 100)) : 0;
+  return `${pct}% · ${fmtSize(sent)} of ${fmtSize(total)}`;
 }
 
 /** The storage meter's words, from what Storage reports (bytes in files, and in photos and voice notes). */
