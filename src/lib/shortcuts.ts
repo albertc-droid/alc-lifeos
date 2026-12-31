@@ -69,6 +69,7 @@ export const PAGE_KEYS: Record<string, PageKey[]> = {
     { id: 'today', key: 'd', label: 'Today' },
     { id: 'upcoming', key: 'u', label: 'Next 14 days' },
     { id: 'inbox', key: 'i', label: 'Inbox' },
+    { id: 'waiting', key: 'w', label: 'Waiting' },
     { id: 'all', key: 'a', label: 'All open' },
     { id: 'done', key: 'x', label: 'Done' },
   ],

@@ -4,6 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.61.0 (2026-12-31)
+- **Ask your history.** “When did I last see Sam?”, “How much have I spent on coffee since November?”, “What did I write about the kitchen?”. Buddy adds it up on your device from your records, so the numbers are exact and no AI sees them.
+- **Waiting on.** Tell Buddy “Leo owes me the photos”, or type “waiting on Leo: the photos”. It comes back on the day to chase them. Tasks has a new **Waiting** list.
+- **Checklists inside tasks.** Open a task and add lines (or “eggs, milk, bread”). Buddy can make them too.
+- **Trips.** **Hub → Trips**: dates and a budget; what you spend on those days counts toward it, with a packing list and who owes who.
+- **Letters to future you.** **Hub → Letters**: write one, pick the day, and it stays sealed until then. Never sent to any AI.
+- **What makes you spend.** **Money → Actions**: your spending against mood, sleep, energy and weekends. It needs a few weeks of check-ins before it says much.
+- **Download my stuff.** **Settings** now saves real files: a page you can read, or a full backup.
+
 ## 1.60.1 (2026-12-31)
 - **How you met** is a single box again, since you fill it in once. Anything you added to it as a list is all in the box.
 

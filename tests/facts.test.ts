@@ -130,7 +130,7 @@ test('a web search never carries a private word the user didn\'t say', () => {
 
 test('facts sync: the type is in the app, the schema and the newest migration', () => {
   assert.ok(COLLECTIONS.includes('facts'));
-  for (const f of ['supabase/schema.sql', 'supabase/migrations/2026-12-25_facts.sql']) {
+  for (const f of ['supabase/schema.sql', 'supabase/migrations/2026-12-31_trips_letters.sql']) {
     const sql = readFileSync(f, 'utf8');
     for (const c of COLLECTIONS) assert.ok(sql.includes(`'${c}'`), `${f} ${c}`);
   }

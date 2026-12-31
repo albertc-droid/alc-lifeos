@@ -124,8 +124,11 @@ export function useLook(a: BuddyAction): Look {
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
   switch (a.kind) {
     case 'add_task':
-      return { icon: a.time ? 'alarm-outline' : 'checkbox-outline', label: a.time ? 'Reminder' : 'Add task', doneLabel: a.time ? 'Added to your tasks, with a reminder' : 'Added to your tasks', yes: 'Add it', title: a.title, editable: true,
-        details: [a.due ? withClock(when(a.due)!, a.time) : 'No date', a.repeat ? repeatText(a.repeat) : null, area(a.areaId), a.priority === 1 ? 'High priority' : a.priority === 3 ? 'Low priority' : null, a.goalId && goals[a.goalId] ? `↳ ${goals[a.goalId].title}` : null, a.notes].filter(Boolean) as string[] };
+      return { icon: a.waitingOn ? 'hourglass-outline' : a.time ? 'alarm-outline' : 'checkbox-outline', label: a.waitingOn ? `Waiting on ${a.waitingOn}` : a.time ? 'Reminder' : 'Add task',
+        doneLabel: a.waitingOn ? 'On your waiting list; I’ll bring it back then' : a.time ? 'Added to your tasks, with a reminder' : 'Added to your tasks', yes: 'Add it', title: a.title, editable: true, list: a.items?.map((x) => `☐ ${x}`),
+        details: [a.due ? `${a.waitingOn ? 'Chase ' : ''}${withClock(when(a.due)!, a.time)}` : 'No date', a.repeat ? repeatText(a.repeat) : null, area(a.areaId), a.priority === 1 ? 'High priority' : a.priority === 3 ? 'Low priority' : null, a.goalId && goals[a.goalId] ? `↳ ${goals[a.goalId].title}` : null, a.notes].filter(Boolean) as string[] };
+    case 'add_items':
+      return { icon: 'list-outline', label: 'Add to checklist', doneLabel: 'Added to the list', yes: 'Add them', title: tasks[a.taskId]?.title ?? 'A task', editable: false, details: [], list: a.items.map((x) => `☐ ${x}`) };
     case 'complete_task': {
       const it = tasks[a.taskId];
       const nextUp = it?.repeat ? nextDue({ ...it, doneAt: it.doneAt ?? d }) : null;

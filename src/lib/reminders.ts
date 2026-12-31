@@ -9,7 +9,7 @@ import { nextBirthday } from './people.ts';
 import { baseOf, comingDays } from './repeat.ts';
 import { flatten, warnOf, whenText } from './renewals.ts';
 import { clockMinutes } from './timeWords.ts';
-import type { Asset, Bill, Decision, Person, Task } from './types.ts';
+import type { Asset, Bill, Decision, Letter, Person, Task } from './types.ts';
 
 /** iOS keeps at most 64 waiting notifications per app; the daily check-in and the focus timer need two of them. */
 export const MAX_TASKS = 40;
@@ -38,6 +38,8 @@ export interface ReminderData {
   areas?: Record<string, { name: string } | undefined>;
   /** The next goals check-in (v1.52.0) */
   goalsOn?: string | null;
+  /** Letters to future you (v1.61.0): only that one is ready, never its words */
+  letters?: Letter[];
   /** Say on the 1st that last month's recap is ready (v1.56.0) */
   recaps?: boolean;
 }
@@ -90,6 +92,10 @@ export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: st
     if (x.deleted || x.review || !x.reviewOn || !isValidYmd(x.reviewOn)) continue;
     add(x.reviewOn, `How did it turn out? ${x.title}`, `/decision?id=${encodeURIComponent(x.id)}`);
   }
+  for (const x of d.letters ?? []) {
+    if (x.deleted || x.openedOn || !isValidYmd(x.openOn)) continue;
+    add(x.openOn, 'A letter from past you is ready to open', '/letters');
+  }
   if (d.goalsOn && isValidYmd(d.goalsOn)) add(d.goalsOn, 'Three months on: which goals still matter?', '/reset');
   if (d.recaps) {
     for (let month = monthOf(today); `${month}-01` <= last; month = addMonths(month, 1)) {
@@ -111,7 +117,7 @@ export function planReminders(d: ReminderData, o: ReminderOptions): PlannedRemin
     if (t.done || t.deleted) return [];
     const area = t.areaId ? d.areas?.[t.areaId]?.name : undefined;
     const one = (id: string, at: number, time: string | null | undefined): PlannedReminder => ({
-      id, kind: 'task', at, title: clip(t.title, 120), body: [time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}`, task: t.id,
+      id, kind: 'task', at, title: clip(t.waitingOn ? `Chase ${t.waitingOn}: ${t.title}` : t.title, 120), body: [time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}`, task: t.id,
     });
     const out = first !== null && first >= soon ? [one(`task:${t.id}`, first, t.time)] : [];
     // One that repeats buzzes every time it comes round, ticked off or not, for as long as there's room.

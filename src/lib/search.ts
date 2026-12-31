@@ -252,6 +252,10 @@ export const PAGES: Place[] = [
   { id: 'highlights', title: 'Highlights', sub: 'Quotes you kept', icon: 'bookmark-outline', href: { pathname: '/notes', params: { tab: 'highlights' } }, words: 'quotes kindle' },
   { id: 'habits', title: 'Habits', sub: 'Daily habits and streaks', icon: 'repeat-outline', href: '/habits', words: 'routine streak' },
   { id: 'review', title: 'Weekly review', sub: 'The week, the wheel and the coach', icon: 'stats-chart-outline', href: '/review', words: 'coach wheel of life scores rescore sunday' },
+  { id: 'trips', title: 'Trips', sub: 'One budget for a holiday', icon: 'airplane-outline', href: '/trips', words: 'trip travel holiday vacation budget packing list liburan perjalanan' },
+  { id: 'letters', title: 'Letters to future you', sub: 'Write now, open later', icon: 'mail-outline', href: '/letters', words: 'letter future self time capsule sealed surat' },
+  { id: 'money-why', title: 'What makes you spend', sub: 'Spending against mood, sleep and weekends', icon: 'bulb-outline', href: '/money-why', words: 'spend why pattern mood sleep impulse habit money insight' },
+  { id: 'waiting', title: 'Waiting on', sub: 'What other people owe you', icon: 'hourglass-outline', href: { pathname: '/tasks', params: { filter: 'waiting' } }, words: 'waiting on owes me chase follow up pending from others' },
   { id: 'recap', title: 'Monthly recap', sub: 'The month on one page', icon: 'calendar-number-outline', href: '/recap', words: 'recap month monthly summary wrap up report bulan rekap ringkasan' },
   { id: 'insights', title: 'Insights', sub: 'Mood, sleep and patterns', icon: 'analytics-outline', href: '/insights', words: 'stats patterns mood sleep steps health' },
   { id: 'settings', title: 'Settings', sub: 'Appearance, sync, Buddy', icon: 'settings-outline', href: '/settings', words: 'preferences appearance dark mode sync account sign in reminder areas export widgets' },
@@ -302,7 +306,7 @@ function candidates(d: SearchData): Cand[] {
   const money = (n: number) => (d.hideMoney ? maskMoney(d.currency) : fmtMoney(n, d.currency));
   const out: Cand[] = [];
   const place = (p: Place, kind: 'page' | 'action'): Cand => ({
-    hit: { key: `${kind}:${p.id}`, kind, title: p.title, sub: p.sub, icon: p.icon, href: p.href, tab: typeof p.href === 'string' && TAB_HREFS.includes(p.href) },
+    hit: { key: `${kind}:${p.id}`, kind, title: p.title, sub: p.sub, icon: p.icon, href: p.href, tab: TAB_HREFS.includes(typeof p.href === 'string' ? p.href : p.href.pathname) },
     title: p.title, more: [p.words], boost: kind === 'page' ? 8 : 4,
   });
   for (const p of PAGES) if (!p.web || d.web) out.push(place(p, 'page'));
@@ -313,9 +317,9 @@ function candidates(d: SearchData): Cand[] {
     const a = area(x.areaId);
     const dl = x.due ? dueLabel(x.due, d.today) : null;
     const due = dl ? withClock(dl.text, x.time, dl.late) : '';
-    const sub = x.done ? `Done${a ? ` · ${a.name}` : ''}` : [due, repeatText(x.repeat), a?.name].filter(Boolean).join(' · ') || 'Inbox';
+    const sub = x.done ? `Done${a ? ` · ${a.name}` : ''}` : [x.waitingOn ? `Waiting on ${x.waitingOn}` : '', due, repeatText(x.repeat), a?.name].filter(Boolean).join(' · ') || 'Inbox';
     out.push({ hit: { key: `task:${x.id}`, kind: 'task', title: x.title, sub, icon: x.done ? 'checkmark-circle-outline' : 'ellipse-outline', color: a?.color, href: idHref('/task', x.id), at: x.updatedAt },
-      title: x.title, more: [x.notes ?? '', a?.name ?? ''], boost: x.done ? -20 : 2 });
+      title: x.title, more: [x.notes ?? '', a?.name ?? '', x.waitingOn ?? '', (x.items ?? []).map((i) => i.title).join(', ')], boost: x.done ? -20 : 2 });
   }
   for (const g of d.goals) {
     if (g.deleted) continue;

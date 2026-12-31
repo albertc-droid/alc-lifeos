@@ -213,3 +213,7 @@
 | 2026-12-30 | **Notes about people go through `save_note` (`person`), and the app reads the message too.** | The servers take at most 12 tools and small models skip fields; no server change needed. |
 | 2026-12-31 | **Box entries are little notes tagged with their box; old typed text stays where it was.** | No database change and nothing to convert; older app versions still show the entries as notes. |
 | 2026-12-30 | **The free services get the details of people named in the message, and nobody else.** | Without it "what does Sam do?" fails on the default free-first order; the rest of People stays out. |
+| 2026-12-31 | **History questions are answered by the app, not by an AI.** | Exact sums, no record leaves the device, same on every route, no tool slot left (12 is the servers' limit). |
+| 2026-12-31 | **Waiting-on is a task field, not a new list type.** | Today, reminders, ticking and sync already work for tasks. |
+| 2026-12-31 | **The app lock ships on its own, after the other seven.** | It needs a new native part, so one reinstall; anything shipped with it couldn't reach phones over the air. |
+

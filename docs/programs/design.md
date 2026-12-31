@@ -100,3 +100,5 @@ In Files' **Storage** section: a one-line offer and **Connect Google Drive**; on
 - **Money weather:** the sky's icon and name in its colour (green, brown, rust), one sentence, a filled line with a dashed zero and a dot at the lowest day, then the sums.
 - **Monthly recap (v1.56.0):** serif month, glass month arrows, four soft number tiles, then **One thing to change** as the one card with an ember outline and Buddy's face. Plain sections below with thin bars (ember = over budget or a habit under 40 %), mood as a month calendar of dots (darker is better). On a computer, the card and your words sit in the side column.
 
+## v1.61.0 additions
+Trips, Letters and What makes you spend are ordinary `Screen` pages (Money pages keep `useMoneyFmt`, so the eye hides amounts). Today gets `LetterCard` (score-card style, with Buddy) and `TripCard` (a plain section with a budget bar). Checklists use `Check` + `RemoveX` rows in the task sheet; task rows show "⧗ Waiting on …" and "☑ 2/5".

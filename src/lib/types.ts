@@ -31,6 +31,9 @@ export interface Repeat {
   day?: number;
 }
 
+/** One line of a task's checklist (v1.61.0). */
+export interface TaskItem { id: ID; title: string; done: boolean }
+
 export interface Task extends Base {
   title: string;
   notes?: string;
@@ -51,6 +54,10 @@ export interface Task extends Base {
   unticked?: boolean;
   priority: Priority;
   energy?: Energy | null;
+  /** Who it's waiting on (v1.61.0, waiting.ts): `due` is then the day to chase them */
+  waitingOn?: string | null;
+  /** A checklist inside the task (v1.61.0) */
+  items?: TaskItem[];
   done: boolean;
   doneAt?: string | null;
   createdAt: number;
@@ -366,6 +373,28 @@ export interface Spend extends Base {
   via?: 'screen';
   /** A split bill (v1.49.0): `amount` is then my share only */
   split?: SpendSplit | null;
+  /** Left out of the trip whose days it falls on (Trip mode, v1.61.0) */
+  noTrip?: boolean;
+}
+
+/** A trip (Trip mode, v1.61.0): spends dated inside it count toward it, unless a bill or left out. */
+export interface Trip extends Base {
+  name: string;
+  /** YYYY-MM-DD, local */
+  from: string;
+  to: string;
+  budget?: number | null;
+  createdAt: number;
+}
+
+/** A letter to your future self (v1.61.0): sealed until `openOn`. Never sent to any AI. */
+export interface Letter extends Base {
+  text: string;
+  /** YYYY-MM-DD, local */
+  writtenOn: string;
+  openOn: string;
+  openedOn?: string | null;
+  createdAt: number;
 }
 
 /** One person's part of a split bill. */
@@ -607,7 +636,9 @@ export interface Entities {
   assets: Asset;
   decisions: Decision;
   files: FileItem;
+  trips: Trip;
+  letters: Letter;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes', 'facts'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes', 'facts', 'trips', 'letters'];

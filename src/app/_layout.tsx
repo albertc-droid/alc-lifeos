@@ -100,6 +100,10 @@ export default function RootLayout() {
           <Stack.Screen name="money-liquid" />
           <Stack.Screen name="money-asset" />
           <Stack.Screen name="money-card" />
+          <Stack.Screen name="money-why" />
+          <Stack.Screen name="trips" />
+          <Stack.Screen name="trip" />
+          <Stack.Screen name="letters" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />
           <Stack.Screen name="habits" />

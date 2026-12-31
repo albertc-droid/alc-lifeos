@@ -54,7 +54,7 @@ function planNow(): PlannedReminder[] {
   return planReminders(
     {
       tasks: Object.values(s.tasks), bills: Object.values(s.bills ?? {}), assets: Object.values(s.assets ?? {}),
-      people: Object.values(s.people ?? {}), decisions: Object.values(s.decisions ?? {}), areas: s.areas,
+      people: Object.values(s.people ?? {}), decisions: Object.values(s.decisions ?? {}), letters: Object.values(s.letters ?? {}), areas: s.areas,
       goalsOn: s.prefs?.[RESET_ID]?.deleted ? null : s.prefs?.[RESET_ID]?.reset?.next,
       recaps: true,
     },
@@ -111,7 +111,7 @@ export function startReminders() {
   void refreshReminders({ force: true });
   useStore.subscribe((s, before) => {
     if (s.tasks === before.tasks && s.bills === before.bills && s.assets === before.assets && s.people === before.people
-      && s.decisions === before.decisions && s.prefs === before.prefs && s.areas === before.areas && s.settings === before.settings) return;
+      && s.decisions === before.decisions && s.letters === before.letters && s.prefs === before.prefs && s.areas === before.areas && s.settings === before.settings) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void refreshReminders(), 600);
   });
