@@ -133,7 +133,7 @@ jobs:
           step xcrun simctl openurl "$UDID" "lifeos://task"; sleep 5
           shot 2-task-dark.png
           step xcrun simctl terminate "$UDID" "$BID"; sleep 2
-          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 15
+          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 40 # the lock cover goes after 20 s
           shot 3-buddy-cold.png
           alive || { echo "::warning::the link did not start Buddy (see 3-buddy-cold); starting him again"; step xcrun simctl launch "$UDID" "$BID"; sleep 15; }
           # What Buddy's own native part says: the 120 Hz hook installed and asked for, search's layers opened.
