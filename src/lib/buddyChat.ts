@@ -12,7 +12,7 @@ import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
-import { hasJot, matchPerson, newCatchUp, undoPerson, type PersonUndo } from './people';
+import { hasJot, latest, matchPerson, newCatchUp, undoPerson, type PersonUndo } from './people';
 import type { Person } from './types';
 import { coinResult, eggSaid, MEMENTO_LINES, niceThing, type Said } from './eggs';
 import { findEgg, wear } from './eggStore';
@@ -450,17 +450,21 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       const date = a.date || today();
       const entry = a.note && a.talked ? newCatchUp(uid(), a.talked, date, a.note) : null;
       const jot = a.note && !entry ? { id: uid(), date, text: a.note } : null;
+      // A job is filed under its box, dated, so the one before it can still be read (v1.60.0).
+      const job = a.job && (!old || old.deleted || a.job !== latest(old, 'job')) ? { id: uid(), date, text: a.job, about: 'job' as const } : null;
       if (!old || old.deleted) {
         const id = uid();
         // No nudge: writing something down about them isn't asking to be reminded to catch up.
-        s.upsert('people', { id, name: a.name, relation: null, job: a.job, cadenceDays: null, birthday: null, notes: '', jots: jot ? [jot] : [], log: entry ? [entry] : [], createdAt: now, updatedAt: now });
-        return { person: { id, created: true, log: entry?.id, jot: jot?.id, ...(a.job ? { job: { now: a.job, was: null } } : {}) } };
+        s.upsert('people', { id, name: a.name, relation: null, cadenceDays: null, birthday: null, notes: '', jots: [job, jot].filter((x) => !!x), log: entry ? [entry] : [], createdAt: now, updatedAt: now });
+        return { person: { id, created: true, log: entry?.id, jot: jot?.id, jobJot: job?.id } };
       }
       const changes: Partial<Person> = {};
       const undo: PersonUndo = { id: old.id, created: false };
-      if (a.job && a.job !== old.job) { changes.job = a.job; undo.job = { now: a.job, was: old.job ?? null }; }
       if (entry && !(old.log ?? []).some((c) => c.date === entry.date && c.note === entry.note)) { changes.log = [...(old.log ?? []), entry]; undo.log = entry.id; }
-      if (jot && !hasJot(old, jot.text)) { changes.jots = [...(old.jots ?? []), jot]; undo.jot = jot.id; }
+      const added = [job, jot && !hasJot(old, jot.text) ? jot : null].filter((x) => !!x);
+      if (added.length) changes.jots = [...(old.jots ?? []), ...added];
+      undo.jobJot = job?.id;
+      if (jot && added.some((x) => x.id === jot.id)) undo.jot = jot.id;
       s.patch('people', old.id, changes);
       return { person: undo };
     }

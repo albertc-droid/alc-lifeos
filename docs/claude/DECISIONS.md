@@ -211,4 +211,5 @@
 | 2026-12-29 | **For voice, Gemini goes last (after Groq and Cloudflare Whisper).** | User's pick after live tests: Gemini lite heard "85,000" as "5,000", and Buddy logs spoken spends straight away. |
 | 2026-12-29 | **In chat, Gemini's first model is Gemma 4 26B, with flash-lite right behind it.** Voice and receipts use lite only. | User: "make that the default model for gemini in buddy". On the free key Gemma is often "busy", so it needs a spare; it can't take audio, and never answered a receipt test. |
 | 2026-12-30 | **Notes about people go through `save_note` (`person`), and the app reads the message too.** | The servers take at most 12 tools and small models skip fields; no server change needed. |
+| 2026-12-31 | **Box entries are little notes tagged with their box; old typed text stays where it was.** | No database change and nothing to convert; older app versions still show the entries as notes. |
 | 2026-12-30 | **The free services get the details of people named in the message, and nobody else.** | Without it "what does Sam do?" fails on the default free-first order; the rest of People stays out. |

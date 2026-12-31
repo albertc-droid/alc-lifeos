@@ -1,7 +1,7 @@
 // People (roadmap step 5, v1.16.0): the people who matter, how often you want to catch up, birthdays, notes and a
 // catch-up log. Pure, so Node can test it.
 import { addDays, daysBetween, fmtDay } from './dates.ts';
-import type { CatchUp, Jot, Person } from './types.ts';
+import type { BoxKey, CatchUp, Jot, Person } from './types.ts';
 
 export const RELATIONS = ['Family', 'Partner', 'Friend', 'Work', 'Other'] as const;
 export const CADENCES: { days: number | null; label: string }[] = [
@@ -134,34 +134,74 @@ const talks = (p: Person, max: number, chars: number) => [...(p.log ?? [])]
   .slice(0, max)
   .map((c) => `${fmtDay(c.date)}: ${squash(c.note!, chars)}`);
 
-/** The boxes on a person's page, after what they do (v1.59.0). `tag`: how Buddy's snapshot names each; null = never sent to an AI. */
-export const DETAILS = [
-  { key: 'contact', label: 'Contact', hint: 'Phone, email, Instagram…', tag: null },
+/**
+ * The boxes on a person's page. Each keeps a dated list (v1.60.0). `tag`: how Buddy's snapshot names it; null = never sent to
+ * an AI. `now`: a newer entry replaces the one before (the job they have today), so only the newest is current.
+ */
+export const BOXES: { key: BoxKey; label: string; hint: string; tag: string | null; now?: boolean }[] = [
+  { key: 'job', label: 'What they do', hint: 'Job, studies, what keeps them busy', tag: 'what they do', now: true },
+  { key: 'contact', label: 'Contact', hint: 'Phone, email, Instagram…', tag: null, now: true },
   { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met' },
-  { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives' },
+  { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives', now: true },
   { key: 'family', label: 'Family and pets', hint: 'Partner, kids, parents, the dog', tag: 'family' },
   { key: 'likes', label: 'Likes', hint: 'Food, hobbies, what lights them up', tag: 'likes' },
   { key: 'dislikes', label: 'Dislikes', hint: 'What to avoid, allergies', tag: 'dislikes' },
   { key: 'gifts', label: 'Gift ideas', hint: 'Things they would love', tag: 'gift ideas' },
-] as const;
+  { key: 'notes', label: 'Anything else', hint: 'Longer notes', tag: 'notes' },
+];
 
-/** Newest first; on one day, the one added last comes first. */
-export const sortedJots = (p: Pick<Person, 'jots'>): Jot[] => [...(p.jots ?? [])].reverse().sort((a, b) => b.date.localeCompare(a.date));
+const newestFirst = (jots: Jot[]) => [...jots].reverse().sort((a, b) => b.date.localeCompare(a.date));
+/** What was typed into a box before boxes kept dates lives in the person's own field, and is shown under this id. */
+const firstId = (key: BoxKey) => `first-${key}`;
+
+/** A box's entries, newest first; one from before dates comes last. */
+export function entries(p: Pick<Person, 'jots' | BoxKey>, key: BoxKey): Jot[] {
+  const old = p[key]?.trim() ? [{ id: firstId(key), date: '', text: p[key]!, about: key }] : [];
+  return [...newestFirst((p.jots ?? []).filter((j) => j.about === key)), ...old];
+}
+/** The newest thing a box says, e.g. the job they have now. */
+export const latest = (p: Pick<Person, 'jots' | BoxKey>, key: BoxKey): string => entries(p, key).find((e) => e.text.trim())?.text.trim() ?? '';
+
+/** Change one entry. An old undated one moves in with the others, so clearing it to retype doesn't make it vanish. */
+export function editEntry(p: Person, id: string, text: string): Partial<Person> {
+  const old = BOXES.find((b) => firstId(b.key) === id && !(p.jots ?? []).some((j) => j.id === id));
+  if (old) return { [old.key]: '', jots: [{ id, date: '', text, about: old.key }, ...(p.jots ?? [])] };
+  return { jots: (p.jots ?? []).map((j) => (j.id === id ? { ...j, text } : j)) };
+}
+export function removeEntry(p: Person, id: string): Partial<Person> {
+  const old = BOXES.find((b) => firstId(b.key) === id && !(p.jots ?? []).some((j) => j.id === id));
+  return old ? { [old.key]: '' } : { jots: (p.jots ?? []).filter((j) => j.id !== id) };
+}
+
+/** The little notes (not filed under a box), newest first; on one day, the one added last comes first. */
+export const sortedJots = (p: Pick<Person, 'jots'>): Jot[] => newestFirst((p.jots ?? []).filter((j) => !j.about));
 
 /** Is this already written down about them? */
 export const hasJot = (p: Pick<Person, 'jots' | 'notes'>, text: string) =>
-  (p.jots ?? []).some((j) => fold(j.text) === fold(text)) || fold(p.notes ?? '').includes(fold(text));
+  (p.jots ?? []).some((j) => !j.about && fold(j.text) === fold(text)) || fold(p.notes ?? '').includes(fold(text));
 
 /** What one change from chat added to a person, so Undo takes back that and nothing typed since. */
-export interface PersonUndo { id: string; created: boolean; log?: string; jot?: string; job?: { now: string; was: string | null } }
+export interface PersonUndo {
+  id: string; created: boolean; log?: string; jot?: string; jobJot?: string;
+  /** Cards made by 1.59 wrote the job into the person's own field */
+  job?: { now: string; was: string | null };
+}
 
 /** 'remove' when the change made the person and nothing else has been put on them; else the fields to set. */
 export function undoPerson(p: Person, u: PersonUndo): 'remove' | Partial<Person> {
   const log = (p.log ?? []).filter((c) => c.id !== u.log);
-  const jots = (p.jots ?? []).filter((j) => j.id !== u.jot);
+  const jots = (p.jots ?? []).filter((j) => j.id !== u.jot && j.id !== u.jobJot);
   const job = u.job && p.job === u.job.now ? u.job.was : p.job ?? null;
-  const bare = !log.length && !jots.length && !job && !p.notes?.trim() && !p.birthday && !p.relation && !p.cadenceDays && DETAILS.every((d) => !p[d.key]?.trim());
+  const bare = !log.length && !jots.length && !job && !p.notes?.trim() && !p.birthday && !p.relation && !p.cadenceDays && BOXES.every((b) => b.key === 'job' || !p[b.key]?.trim());
   return u.created && bare ? 'remove' : { log, jots, job };
+}
+
+/** One box as the snapshot says it: the current value (and, up close, what it was), or everything in it. */
+function boxLine(p: Person, box: (typeof BOXES)[number], close: boolean): string {
+  const all = box.tag ? entries(p, box.key).map((e) => e.text.trim()).filter(Boolean) : [];
+  if (!all.length) return '';
+  const text = !box.now ? all.join('; ') : close && all.length > 1 ? `${all[0]} (before: ${all.slice(1, 3).join(', ')})` : all[0];
+  return `${box.tag}: ${squash(text, box.key === 'notes' ? (close ? 600 : 140) : box.key === 'job' ? 160 : close ? 200 : 60)}`;
 }
 
 /**
@@ -181,14 +221,13 @@ export function peopleSummary(people: Person[], today: string, opts: { said?: st
       const said = talks(p, close ? 8 : 2, close ? 200 : 80);
       const bits = [
         p.relation ?? '',
-        p.job?.trim() ? `what they do: ${squash(p.job, 100)}` : '',
+        boxLine(p, BOXES[0], close),
         p.cadenceDays ? `wants to catch up ${cadenceLabel(p.cadenceDays).toLowerCase()}` : '',
         `last catch-up ${fmtAgo(lastCatchUp(p), today)}`,
         dueRatio(p, today) >= 1 ? 'DUE' : '',
         nb && nb.inDays <= 30 ? `birthday in ${nb.inDays} days${nb.turns ? ` (turns ${nb.turns})` : ''}` : '',
-        ...DETAILS.map((d) => (d.tag && p[d.key]?.trim() ? `${d.tag}: ${squash(p[d.key]!, close ? 200 : 60)}` : '')),
-        p.notes?.trim() ? `notes: ${squash(p.notes, close ? 600 : 140)}` : '',
-        p.jots?.length ? `little notes: ${sortedJots(p).slice(0, close ? 10 : 2).map((j) => `${fmtDay(j.date)}: ${squash(j.text, close ? 140 : 80)}`).join(' | ')}` : '',
+        ...BOXES.slice(1).map((box) => boxLine(p, box, close)),
+        sortedJots(p).length ? `little notes: ${sortedJots(p).slice(0, close ? 10 : 2).map((j) => `${fmtDay(j.date)}: ${squash(j.text, close ? 140 : 80)}`).join(' | ')}` : '',
         said.length ? `talked about: ${said.join(' | ')}` : '',
       ].filter(Boolean);
       return `- ${p.name}: ${bits.join('; ')}`;

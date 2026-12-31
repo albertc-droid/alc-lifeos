@@ -181,7 +181,9 @@ export interface Health extends Base {
 export interface CatchUp { id: ID; date: string; kind: 'call' | 'message' | 'meet' | 'other'; note?: string }
 
 /** A little note about someone, dated (v1.59.0). */
-export interface Jot { id: ID; date: string; text: string }
+/** `about` (v1.60.0): the box on their page it belongs to; none = a little note. date "" = written before boxes kept dates. */
+export interface Jot { id: ID; date: string; text: string; about?: BoxKey }
+export type BoxKey = 'job' | 'contact' | 'met' | 'lives' | 'family' | 'likes' | 'dislikes' | 'gifts' | 'notes';
 
 /** Someone who matters (People, v1.16.0). */
 export interface Person extends Base {

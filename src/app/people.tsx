@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Avatar } from '@/components/People';
 import { Btn, Empty, Field, Row, Screen, Section, T } from '@/components/ui';
-import { cadenceLabel, dueRatio, fmtAgo, lastCatchUp, nextBirthday, reachOut } from '@/lib/people';
+import { cadenceLabel, dueRatio, fmtAgo, lastCatchUp, latest, nextBirthday, reachOut } from '@/lib/people';
 import { selectPeople, today, uid, useStore } from '@/lib/store';
 import type { Person } from '@/lib/types';
 import { useTheme } from '@/theme';
@@ -51,7 +51,7 @@ function PersonRow({ p, d, highlight, birthday }: { p: Person; d: string; highli
   const t = useTheme();
   const nb = nextBirthday(p.birthday, d);
   const meta = highlight ?? [
-    p.job?.trim(), p.relation, p.cadenceDays ? cadenceLabel(p.cadenceDays) : null,
+    latest(p, 'job'), p.relation, p.cadenceDays ? cadenceLabel(p.cadenceDays) : null,
     `last talked ${fmtAgo(lastCatchUp(p), d)}`,
     nb && nb.inDays <= 30 ? `birthday in ${nb.inDays} ${nb.inDays === 1 ? 'day' : 'days'}` : null,
   ].filter(Boolean).join(' · ');
