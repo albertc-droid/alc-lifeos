@@ -52,6 +52,10 @@ export interface Settings {
   shortcutsOn?: boolean;
   /** Keep a receipt's photo in Files after reading it (v1.46.0, this device). Missing = off. */
   keepReceipts?: boolean;
+  /** App lock (v1.62.0, this phone): ask for Face ID, fingerprint or passcode. Missing = off. */
+  lockOn?: boolean;
+  /** Minutes away before it asks again (0 = straight away) */
+  lockAfter?: number;
   /** Money amounts hidden behind dots on this device (the eye on Money, v1.41.0) */
   hideMoney?: boolean;
   /** Last focus length picked, in minutes */

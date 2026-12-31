@@ -42,6 +42,12 @@
       ],
       "expo-font",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Buddy uses Face ID to unlock the app when you switch on the app lock."
+        }
+      ],
+      [
         "expo-calendar",
         {
           "calendarPermission": "Buddy shows your calendar events next to your day plan, so you can plan around them. It only reads them, and they stay on this phone."
