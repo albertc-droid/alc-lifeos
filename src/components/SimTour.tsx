@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { useBuddy } from '@/lib/buddyStore';
 
 /**
  * Only in the iPhone simulator check's build (EXPO_PUBLIC_SIM_CHECK, .github/workflows/ios-sim-check.yml): once the
@@ -9,6 +10,14 @@ import { useEffect } from 'react';
  * "Open in Buddy?" with nobody to tap Open, and it passed without having opened anything.
  */
 export const SIM_KEY = 'sim-tour';
+
+/** A made-up chat, long enough to scroll: the sheet should open at its end, under the header. */
+const chat = () => useBuddy.setState({
+  chat: Array.from({ length: 12 }, (_, i) => ({
+    id: `sim${i}`, role: i % 2 ? 'buddy' as const : 'user' as const, at: Date.now(),
+    text: i % 2 ? `Answer ${(i + 1) / 2}. You did two of three tasks today, and the week looks calm. Want me to plan tomorrow morning?` : `Question ${i / 2 + 1}: how is my week going?`,
+  })),
+});
 
 const STEPS: [string, () => void][] = [
   ['start', () => {}],
@@ -23,6 +32,8 @@ const STEPS: [string, () => void][] = [
   ['buddy sheet', () => router.push('/buddy')],
   ['buddy sheet to memory page', () => router.replace('/memory' as Href)],
   ['back to today', () => router.back()],
+  ['buddy sheet with a chat', () => { chat(); router.push('/buddy'); }],
+  ['buddy sheet closed', () => router.back()],
   ['filled task sheet', () => router.push({ pathname: '/task', params: { title: 'Call the bank fri 3pm' } })],
   ['filled task sheet closed', () => router.back()],
   ['done', () => {}],

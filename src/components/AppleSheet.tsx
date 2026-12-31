@@ -1,4 +1,4 @@
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRoute } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dimensions, Keyboard, Platform, View, type KeyboardEvent } from 'react-native';
@@ -28,8 +28,9 @@ export const appleSheet = (t: Theme) => ({
 /**
  * Fills the sheet and keeps its bottom row above the keyboard and the home bar.
  *
- * - One plain View around everything, never flattened, with the scrolling part NOT first in it: react-native-screens
- *   stretches a scroll view it finds there over the whole sheet, on top of the header and footer.
+ * - One plain View around everything, never flattened, starting with an empty one. react-native-screens looks down the
+ *   first views for a scroll view and stretches it over the whole sheet, under the header and footer; the empty view is
+ *   where its search ends. (The header can't be: a zIndex moves it behind the scroll view in iOS's order.)
  * - The keyboard's height is the room needed, because the sheet always reaches the bottom of the screen.
  *   (KeyboardAvoidingView can't tell how far down the screen a sheet starts, so it leaves too little.)
  * - `hold`: something typed isn't saved yet, so a pull down springs back instead of throwing it away.
@@ -38,7 +39,9 @@ export function AppleSheetFrame({ children, hold = false }: { children: ReactNod
   const insets = useSafeAreaInsets();
   const nav = useNavigation();
   // Opened by a link with nothing under it (a widget, a reminder on a closed app): iOS shows it as a full page instead.
-  const [page] = useState(() => nav.getState()?.index === 0);
+  // Asked by route, not by position: while a screen is just being pushed, the navigator still answers with the page before.
+  const route = useRoute();
+  const [page] = useState(() => nav.getState()?.routes[0]?.key === route.key);
   const [room, setRoom] = useState(0);
 
   useEffect(() => {
@@ -57,6 +60,7 @@ export function AppleSheetFrame({ children, hold = false }: { children: ReactNod
 
   return (
     <View collapsable={false} style={{ flex: 1, paddingTop: page ? insets.top : 0, paddingBottom: room || Math.max(insets.bottom - 8, 0) }}>
+      <View collapsable={false} style={{ height: 0 }} />
       {page ? null : <StatusBar style="light" />}
       {children}
     </View>
