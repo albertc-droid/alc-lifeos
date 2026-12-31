@@ -24,7 +24,7 @@ export default function FilePage() {
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
   useEffect(() => { if (f) setName(baseName(f.name) === f.name ? f.name : baseName(f.name)); }, [f?.name]);
-  const image = !!f && f.kind === 'file' && kindOfFile(f) === 'image' && !['heic', 'heif'].includes(f.ext ?? '');
+  const image = !!f && f.kind === 'file' && kindOfFile(f) === 'image' && (Platform.OS === 'ios' || !['heic', 'heif'].includes(f.ext ?? ''));
   const remote = usePreview(f, image && !local);
   const preview = image ? (local ? { uri: local } : remote) : null;
 

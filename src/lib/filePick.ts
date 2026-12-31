@@ -1,6 +1,7 @@
 // Files on the website (v1.42.0): the browser's own file chooser (and drag and drop, see src/app/files.tsx);
 // a picked file goes straight up to Storage from the browser, nothing is kept in the browser.
 import type { Picked } from './filePickTypes';
+import type { PieceSource } from './pieces';
 
 export type { Picked } from './filePickTypes';
 
@@ -29,7 +30,7 @@ export function fromList(list: FileList | null | undefined): Picked[] {
 
 /** Photos and camera scans are phone-only (the website's chooser already takes pictures). */
 export const canScan = false;
-export async function pickPhotos(_from: 'library' | 'camera'): Promise<Picked[] | 'denied'> { return []; }
+export async function pickPhotos(_from: 'library' | 'camera', _original = false): Promise<Picked[] | 'denied'> { return []; }
 
 /** Nothing is kept on the website: the browser's own file goes up as it is. */
 export async function stage(p: Picked, _id: string, _ext: string): Promise<string | null> { return null; }
@@ -37,6 +38,13 @@ export async function stage(p: Picked, _id: string, _ext: string): Promise<strin
 /** What to send to Storage. */
 export async function bodyOf(p: Picked | null, _local: string | null): Promise<Blob | ArrayBuffer | null> {
   return p && typeof p.src !== 'string' ? p.src : null;
+}
+
+/** Reads the file bit by bit while it is sent to Google Drive. */
+export function sourceOf(p: Picked | null, _local: string | null): PieceSource | null {
+  if (!p || typeof p.src === 'string') return null;
+  const file = p.src;
+  return { size: file.size, read: async (from, to) => file.slice(from, to) };
 }
 
 export function dropLocal(_uri: string): void {}

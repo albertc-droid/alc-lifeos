@@ -2,13 +2,13 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
-import { FileRow, uploadInto, useUploadNote } from '@/components/Files';
+import { FileRow, UploadBar, uploadInto, useUploadNote } from '@/components/Files';
 import { Btn, Callout, Chip, ConfirmBtn, Empty, Field, Muted, Progress, Row, Screen, Section, T } from '@/components/ui';
 import { DriveStorage } from '@/components/DriveStorage';
 import { DRIVE_RETURN } from '@/lib/drive';
 import { refreshDrive, useDrive } from '@/lib/driveStore';
 import { canScan, fromList } from '@/lib/filePick';
-import { deleteFolder, flushFileUploads, newFolder, renameItem, tidyDrive, useFileError, usePendingCount, useStorageUse } from '@/lib/fileStore';
+import { deleteFolder, flushFileUploads, newFolder, renameItem, retryUploads, tidyDrive, useFileError, useFileUploads, usePendingCount, useSending, useStorageUse } from '@/lib/fileStore';
 import { childrenOf, folderPath, totals, usageText } from '@/lib/files';
 import { selectFiles, useStore } from '@/lib/store';
 import { useSyncStatus } from '@/lib/sync';
@@ -34,6 +34,8 @@ export default function FilesPage() {
   const { busy, note } = useUploadNote();
   const upErr = useFileError((s) => s.error);
   const pending = usePendingCount();
+  const sending = useSending((s) => !!s.now);
+  const originals = useFileUploads((s) => !!s.originals);
   const signedOut = useSyncStatus((s) => s.status === 'signed-out' || s.status === 'off');
   const [again, setAgain] = useState(0);
   const use = useStorageUse(again + tot.files);
@@ -106,9 +108,16 @@ export default function FilesPage() {
         <Row wrap style={{ gap: 8 }}>
           <Btn icon="cloud-upload-outline" label={web ? 'Upload files' : 'Add a file'} onPress={() => void uploadInto(here, 'file')} disabled={busy || signedOut} />
           {canScan ? <Btn kind="ghost" icon="scan-outline" label="Scan" a11y="Scan a document with the camera" onPress={() => void uploadInto(here, 'camera')} disabled={busy || signedOut} /> : null}
-          {canScan ? <Btn kind="ghost" icon="images-outline" label="Photo" a11y="Add photos from your library" onPress={() => void uploadInto(here, 'library')} disabled={busy || signedOut} /> : null}
+          {canScan ? <Btn kind="ghost" icon="images-outline" label="Photos and videos" a11y="Add photos and videos from your library" onPress={() => void uploadInto(here, 'library')} disabled={busy || signedOut} /> : null}
           <Btn kind="ghost" icon="folder-open-outline" label="New folder" onPress={() => setNaming((x) => !x)} />
         </Row>
+        {canScan ? (
+          <Row wrap style={{ gap: 6, alignItems: 'center' }}>
+            <T v="small" c="mute">Send photos as</T>
+            <Chip label="Smaller copies" active={!originals} onPress={() => useFileUploads.setState({ originals: false })} />
+            <Chip label="Originals" active={originals} onPress={() => useFileUploads.setState({ originals: true })} />
+          </Row>
+        ) : null}
         {naming ? (
           <Row>
             <View style={{ flex: 1 }}>
@@ -119,8 +128,10 @@ export default function FilesPage() {
           </Row>
         ) : null}
         {busy || note ? <Muted>{note}</Muted> : null}
-        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : ' It finishes by itself, also later when you\'re back online.'}`}</Muted>
-          : upErr && !note ? <Muted>{upErr}</Muted> : null}
+        <UploadBar />
+        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : ' Keep Buddy open for big ones. If it\'s interrupted, it carries on by itself later.'}`}</Muted>
+          : upErr && !note ? <Muted>{upErr}</Muted> : web && sending ? <Muted>Keep this tab open until it's done.</Muted> : null}
+        {pending && upErr && !sending ? <Row><Btn small kind="ghost" icon="refresh" label="Try again" a11y="Try the upload again" onPress={retryUploads} /></Row> : null}
         {web && !signedOut ? (
           <View style={{ borderWidth: 1.5, borderStyle: 'dashed', borderColor: dragging ? t.ember : t.field, borderRadius: 14, paddingVertical: dragging ? 26 : 12, alignItems: 'center',
             backgroundColor: dragging ? `${t.ember}14` : 'transparent' }}>
@@ -178,7 +189,7 @@ export default function FilesPage() {
             </Row>
           ) : use === 'signed-out' ? <Muted>Sign in to see how much storage is used.</Muted> : <Muted>Checking how much storage is used…</Muted>}
           <Muted>{driveOn
-            ? `New files go to your own Google Drive, up to ${web ? '500 MB each' : '50 MB each from a phone (500 MB from the website)'}. Buddy can only see the files it put there, not the rest of your Drive.`
+            ? `New files go to your own Google Drive, up to 500 MB each. Buddy can only see the files it put there, not the rest of your Drive.`
             : 'Only your account can open these files: they\'re kept in your own private storage, with no public link. Each file can be up to 50 MB; your free storage is 1 GB in all, shared with photos and voice notes.'}</Muted>
         </Section>
       )}
