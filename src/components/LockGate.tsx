@@ -24,7 +24,14 @@ export async function checkOwner(why: string): Promise<Unlock> {
  */
 export function LockGate() {
   const on = useStore((s) => lockSupported && (SIM || !!s.settings.lockOn));
-  return on ? <Cover /> : null;
+  // The simulator's Face ID never answers, so there the cover goes after 20 s and the pictures show the screens behind it.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!SIM) return;
+    const id = setTimeout(() => setSeen(true), 20_000);
+    return () => clearTimeout(id);
+  }, []);
+  return on && !seen ? <Cover /> : null;
 }
 
 /** Mounted only while the lock is switched on. */
@@ -60,7 +67,14 @@ function Cover() {
     return () => { sub.remove(); useLock.setState({ locked: false }); };
   }, []);
 
-  useEffect(() => { if (shown.locked) Keyboard.dismiss(); }, [shown.locked]);
+  // No keyboard over the lock screen. A screen that opens behind it (a tapped reminder's task) can ask for one, and its
+  // word suggestions would give away what's written there (seen in the simulator check, v1.65.0).
+  useEffect(() => {
+    if (!shown.locked) return;
+    Keyboard.dismiss();
+    const subs = (['keyboardWillShow', 'keyboardDidShow'] as const).map((e) => Keyboard.addListener(e, () => Keyboard.dismiss()));
+    return () => subs.forEach((s) => s.remove());
+  }, [shown.locked]);
 
   if (!shown.locked && !shown.away) return null;
   const body = (

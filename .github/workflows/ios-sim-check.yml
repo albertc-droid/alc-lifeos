@@ -2,10 +2,12 @@
 # the air (no reinstall) is seen running on iOS first. Nothing is signed or installed anywhere.
 #
 # - Pull requests that touch the app, and the "Run workflow" button: build for the simulator, launch on the newest
-#   iPhone simulator, open Goals and Today in light and dark (deep links), and FAIL IF THE APP CRASHED.
+#   iPhone simulator, let Buddy walk through his own screens, and FAIL IF HE CRASHED OR DIDN'T FINISH THE WALK.
 #   Each step reports in the run's annotations (readable with the GitHub API, unlike the full log).
-# - Screenshots are best effort: on GitHub's runners `simctl io screenshot` fails (error 22, no display) and the
-#   Simulator app can't open, so usually there are none. Any that work are kept on the run for 7 days.
+# - Screenshots are best effort (some runners have no display). They are kept on the run for 7 days, and small copies
+#   are printed in the "Print small copies" step as text (base64 JPEG), because Claude can read a job's log but not
+#   download its files.
+# - The walk is src/components/SimTour.tsx. Links alone proved nothing: iOS asked "Open in Buddy?" every time.
 # - EXPO_PUBLIC_SIM_CHECK=1 skips the daily check-in pop-up so the screenshots show the screens.
 name: iPhone simulator check
 
@@ -68,6 +70,8 @@ jobs:
             console.error("Using", list[0].name, list[0].r);
             console.log(list[0].udid);')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          # The on-screen keyboard, not the Mac's, so sheets are seen with it up.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
           xcrun simctl boot "$UDID" || true
           # macOS has no `timeout` command, so perl stands in (10 minutes at most).
           perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$UDID" -b || echo "::warning::bootstatus did not finish"
@@ -89,19 +93,49 @@ jobs:
           BID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
           echo "::notice::Bundle id $BID, iOS $(xcrun simctl list runtimes | grep -o 'iOS 2[0-9.]*' | tail -1)"
           step xcrun simctl install "$UDID" "$APP"
+          # iOS asks "Open in Buddy?" for links from the command line, with nobody here to tap Open: say yes beforehand.
+          xcrun simctl spawn "$UDID" defaults write com.apple.launchservices.schemeapproval \
+            "com.apple.CoreSimulator.CoreSimulatorBridge-->lifeos" -string "$BID" || echo "::warning::could not pre-approve links"
+          # Follow what Buddy says from the first moment (JavaScript's console goes to the phone's log).
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'eventMessage CONTAINS "sim-tour" OR eventMessage CONTAINS "BuddyMotion"' > buddy.log 2>/dev/null &
+          LOGGER=$!; sleep 3
           step xcrun simctl launch "$UDID" "$BID"
-          sleep 25
-          shot 1-today-light.png
-          step xcrun simctl openurl "$UDID" "lifeos://goals"; sleep 4
-          shot 2-goals-light.png
-          step xcrun simctl ui "$UDID" appearance dark; sleep 4
-          shot 3-goals-dark.png
-          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
-          shot 4-today-dark.png
-          # Search (v1.37.0: its layers move on Core Animation through modules/buddy-motion), then back to Today.
-          step xcrun simctl openurl "$UDID" "lifeos://search"; sleep 5
-          shot 5-search-dark.png
-          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
+          # Buddy walks himself through his screens (src/components/SimTour.tsx) and writes each step to his storage.
+          tour() {
+            local a; a=$(grep -oE 'sim-tour: [a-z ]+\([0-9]+ of [0-9]+\)' buddy.log 2>/dev/null | tail -1)
+            [ -n "$a" ] && { echo "$a"; return 0; }
+            grep -rhoE 'sim-tour[^,}]{0,80}' "$DATA/Library/Application Support" 2>/dev/null | head -1
+          }
+          ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
+          mkdir -p shots/tour
+          T0=$(ms); LAST=""
+          while :; do
+            AT=$(($(ms) - T0)); [ "$AT" -gt 330000 ] && break
+            F="shots/tour/$(printf %06d "$AT").jpg"
+            xcrun simctl io "$UDID" screenshot --type=jpeg "$F" >/dev/null 2>&1 || true
+            NOW=$(tour); [ -n "$NOW" ] || rm -f "$F" # nothing to see before the walk starts
+            if [ "$NOW" != "$LAST" ]; then echo "TOUR $AT $NOW"; LAST="$NOW"; fi
+            case "$NOW" in *done*) break;; esac
+          done
+          echo "::notice::tour: $(ls shots/tour | wc -l | tr -d ' ') pictures, last step: ${LAST:-none}"
+          case "$LAST" in *done*) ;; *) echo "::error::Buddy did not finish the walk through his screens (last step: ${LAST:-none})"; touch shots/STEP_FAILED;; esac
+          kill "$LOGGER" 2>/dev/null || true
+          grep -oE 'BuddyMotion-js\] [^"]{0,160}' buddy.log | cut -c1-200 | head -30 | sed 's/^/::notice::said: /' || true
+          if grep -q "DATA NEVER LOADED" buddy.log; then echo "::error::Buddy's saved data never loaded"; touch shots/STEP_FAILED; fi
+          alive() { xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; }
+          alive && echo "::notice::Buddy is running after the walk." || { echo "::error::Buddy stopped during the walk"; touch shots/CRASHED; }
+          # Dark, by link (the reminders' and widgets' way in), then with the app closed first.
+          step xcrun simctl ui "$UDID" appearance dark; sleep 2
+          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 5
+          shot 1-buddy-dark.png
+          step xcrun simctl openurl "$UDID" "lifeos://task"; sleep 5
+          shot 2-task-dark.png
+          step xcrun simctl terminate "$UDID" "$BID"; sleep 2
+          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 40 # the lock cover goes after 20 s
+          shot 3-buddy-cold.png
+          alive || { echo "::warning::the link did not start Buddy (see 3-buddy-cold); starting him again"; step xcrun simctl launch "$UDID" "$BID"; sleep 15; }
           # What Buddy's own native part says: the 120 Hz hook installed and asked for, search's layers opened.
           MOTION=$(xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
             | grep -o '\[BuddyMotion\][^"]*' | sort | uniq -c | head -12)
@@ -112,7 +146,7 @@ jobs:
             | grep -o 'BuddyMotion[^"]*' | cut -c1-200 | sort | uniq -c | head -20 | sed 's/^/::notice::any: /' || true
           # Still running? (a crash would end the process)
           if xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; then
-            echo "::notice::Buddy is still running after opening Goals, Today, dark mode and search: no crash."
+            echo "::notice::Buddy is still running at the end: no crash."
           else
             echo "::error::Buddy is not running in the simulator any more (crashed?)"
             for f in $(ls -t ~/Library/Logs/DiagnosticReports/*Buddy* 2>/dev/null | head -1); do
@@ -132,6 +166,18 @@ jobs:
             touch shots/CRASHED
           fi
           ls -la shots
+
+      - name: Print small copies of the screenshots
+        if: always()
+        run: |
+          mkdir -p small
+          for f in shots/*.png shots/tour/*.jpg; do
+            [ -f "$f" ] || continue
+            n=$(echo "$f" | tr '/' '_'); n="${n%.*}.jpg"
+            case "$f" in shots/tour/*) W=300;; *) W=420;; esac
+            sips -s format jpeg -s formatOptions 55 --resampleWidth $W "$f" --out "small/$n" >/dev/null 2>&1 || continue
+            echo "PIC-BEGIN $n"; base64 -i "small/$n" | fold -w 2000; echo; echo "PIC-END $n"
+          done
 
       - name: Keep the screenshots on this run (7 days)
         if: always()

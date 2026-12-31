@@ -1,0 +1,59 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router, type Href } from 'expo-router';
+import { useEffect } from 'react';
+import { useBuddy } from '@/lib/buddyStore';
+
+/**
+ * Only in the iPhone simulator check's build (EXPO_PUBLIC_SIM_CHECK, .github/workflows/ios-sim-check.yml): once the
+ * screens are up, Buddy walks through his own pages, sheets and swaps while the check takes pictures. Each step is
+ * written to the phone's log and to storage, and the check fails unless it finds "done": until 1.62 it opened pages by link, iOS asked
+ * "Open in Buddy?" with nobody to tap Open, and it passed without having opened anything.
+ */
+export const SIM_KEY = 'sim-tour';
+
+/** A made-up chat, long enough to scroll: the sheet should open at its end, under the header. */
+const chat = () => useBuddy.setState({
+  chat: Array.from({ length: 12 }, (_, i) => ({
+    id: `sim${i}`, role: i % 2 ? 'buddy' as const : 'user' as const, at: Date.now(),
+    text: i % 2 ? `Answer ${(i + 1) / 2}. You did two of three tasks today, and the week looks calm. Want me to plan tomorrow morning?` : `Question ${i / 2 + 1}: how is my week going?`,
+  })),
+});
+
+const STEPS: [string, () => void][] = [
+  ['start', () => {}],
+  ['goals', () => router.navigate('/goals')],
+  ['hub', () => router.navigate('/hub')],
+  ['today', () => router.navigate('/')],
+  ['search', () => router.push('/search')],
+  ['search closed', () => router.back()],
+  ['add menu', () => router.push('/add')],
+  ['menu to task sheet', () => router.replace('/task')],
+  ['task sheet closed', () => router.back()],
+  ['buddy sheet', () => router.push('/buddy')],
+  ['buddy sheet to memory page', () => router.replace('/memory' as Href)],
+  ['back to today', () => router.back()],
+  ['buddy sheet with a chat', () => { chat(); router.push('/buddy'); }],
+  ['buddy sheet closed', () => router.back()],
+  ['filled task sheet', () => router.push({ pathname: '/task', params: { title: 'Call the bank fri 3pm' } })],
+  ['filled task sheet closed', () => router.back()],
+  ['done', () => {}],
+];
+const SETTLE = 60_000; // GitHub's Macs are busy just after the simulator starts: a picture then takes 10 to 25 s, later 1 s
+const EVERY = 6000; // time for each move to finish and be photographed
+
+export function SimTour() {
+  useEffect(() => {
+    let i = 0;
+    const step = () => {
+      const [name, run] = STEPS[i++];
+      run();
+      const line = `${name} (${i} of ${STEPS.length})`;
+      console.log(`${SIM_KEY}: ${line}`); // the check follows the phone's log
+      void AsyncStorage.setItem(SIM_KEY, line).catch(() => {}); // and looks here too
+      if (i < STEPS.length) id = setTimeout(step, EVERY);
+    };
+    let id = setTimeout(step, SETTLE);
+    return () => clearTimeout(id);
+  }, []);
+  return null;
+}

@@ -10,14 +10,16 @@ import { useFonts } from 'expo-font';
 import { EBGaramond_600SemiBold } from '@expo-google-fonts/eb-garamond/600SemiBold';
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
+import { appleSheet, appleSheets } from '@/components/AppleSheet';
 import { CoinRain, EggNote, EggWatcher } from '@/components/Eggs';
 import { motionNote } from '@/components/Motion';
+import { SimTour } from '@/components/SimTour';
 import { Shortcuts } from '@/components/Shortcuts';
 import { ReminderNote } from '@/components/ReminderNote';
 import { UpdatedNote } from '@/components/UpdatedNote';
@@ -34,6 +36,9 @@ startClock();
 registerServiceWorker();
 startOta();
 
+/** The longest Buddy waits for his fonts before opening without them. */
+const FONT_WAIT_MS = 4000;
+
 export default function RootLayout() {
   const t = useTheme();
   const hydrated = useStore((s) => s.hydrated);
@@ -42,11 +47,25 @@ export default function RootLayout() {
     Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
     EBGaramond_600SemiBold,
   });
-  const ready = hydrated && (fontsLoaded || !!fontError);
+  // Fonts normally take a blink. If they never answer, Buddy opens in the phone's own font instead of spinning for ever
+  // (v1.65.0, after the simulator check was found stuck on the spinner).
+  const [enough, setEnough] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setEnough(true), FONT_WAIT_MS);
+    return () => clearTimeout(id);
+  }, []);
+  // Simulator check only: open anyway if the saved data never loads, so there are pictures; the check fails on this line.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_SIM_CHECK !== '1' || hydrated) return;
+    const id = setTimeout(() => { motionNote('DATA NEVER LOADED, opened without it'); useStore.setState({ hydrated: true }); }, 20_000);
+    return () => clearTimeout(id);
+  }, [hydrated]);
+  const ready = hydrated && (fontsLoaded || !!fontError || enough);
   const path = usePathname();
 
   // iPhone only: a line in the phone's log for each page, so the simulator check can see where Buddy is.
-  useEffect(() => motionNote(`${ready ? 'ready' : 'loading'} at ${path}`), [ready, path]);
+  useEffect(() => motionNote(`${ready ? 'ready' : 'loading'} at ${path} (data ${hydrated ? 'in' : 'waiting'}, fonts ${fontsLoaded ? 'in' : fontError ? 'failed' : 'waiting'})`),
+    [ready, path, hydrated, fontsLoaded, fontError]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -113,10 +132,10 @@ export default function RootLayout() {
           <Stack.Screen name="read" />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="task" options={sheet} />
+          <Stack.Screen name="task" options={appleSheets ? appleSheet(t) : sheet} />
           <Stack.Screen name="capture" options={sheet} />
           <Stack.Screen name="add" options={sheet} />
-          <Stack.Screen name="buddy" options={sheet} />
+          <Stack.Screen name="buddy" options={appleSheets ? appleSheet(t) : sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="spend" options={sheet} />
           <Stack.Screen name="split" options={sheet} />
@@ -135,6 +154,7 @@ export default function RootLayout() {
       {ready ? <CoinRain /> : null}
       {ready ? <Shortcuts /> : null}
       {ready ? <LockGate /> : null}
+      {ready && process.env.EXPO_PUBLIC_SIM_CHECK === '1' ? <SimTour /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>
           <ActivityIndicator color={t.mute} />

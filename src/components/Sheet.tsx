@@ -3,6 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type, useTheme, useWide } from '@/theme';
+import { appleSheets, AppleSheetFrame } from './AppleSheet';
 import { Glass } from './Glass';
 import { RemoveX, T } from './ui';
 
@@ -11,9 +12,11 @@ export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.
 /**
  * Glass sheet over a dimmed page (route presented as a transparent modal).
  * Phones: bottom sheet. Wide screens: centred dialog.
+ * `apple` (v1.65.0): on the iPhone it's Apple's own sheet instead; the route needs `appleSheet(t)` in the root layout.
+ * `unsaved`: with `apple`, a pull down springs back rather than losing what was typed.
  */
-export function Sheet({ title, children, footer, onClose = () => closeSheet() }: {
-  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void;
+export function Sheet({ title, children, footer, apple, unsaved, onClose = () => closeSheet() }: {
+  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void; apple?: boolean; unsaved?: boolean;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -26,6 +29,21 @@ export function Sheet({ title, children, footer, onClose = () => closeSheet() }:
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
+
+  if (apple && appleSheets) {
+    return (
+      <AppleSheetFrame hold={unsaved}>
+        <View collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 10, paddingTop: 18, paddingBottom: 4 }}>
+          <T v="title" style={[type.title, { flex: 1 }]} accessibilityRole="header">{title}</T>
+          <RemoveX label="Close" onPress={onClose} />
+        </View>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 22, paddingTop: 12, gap: 18 }} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+        {footer ? <View style={{ paddingHorizontal: 22, paddingTop: 12, paddingBottom: 12, borderTopWidth: 1, borderTopColor: t.line }}>{footer}</View> : null}
+      </AppleSheetFrame>
+    );
+  }
 
   return (
     // 'padding' on Android too: with edge-to-edge (RN 0.8x) the window no longer resizes for the keyboard,
