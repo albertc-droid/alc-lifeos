@@ -153,7 +153,7 @@ export default function Insights() {
 
       {!wide ? patterns : null}
 
-      <Row><Btn small kind="ghost" icon="calendar-number-outline" label="Monthly recap" onPress={() => router.push('/recap')} /></Row>
+      <Row><Btn small kind="ghost" icon="calendar-number-outline" label="Monthly recap" onPress={() => router.push('/recap')} /><Btn small kind="ghost" icon="wallet-outline" label="What makes you spend" onPress={() => router.push('/money-why')} /></Row>
     </Screen>
   );
 }

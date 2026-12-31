@@ -99,7 +99,7 @@ export const quickAddOptions = (s: Pick<Settings, 'headsUpHour'>, due?: string |
   return { now: n.getHours() * 60 + n.getMinutes(), due: due ?? null, remindAt: morningTime(s) };
 };
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {}, facts: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {}, facts: {}, trips: {}, letters: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -163,6 +163,7 @@ export const useStore = create<State>()(
           due: p.due ?? extra?.due ?? null,
           ...(p.time ? { time: p.time } : {}),
           ...(p.repeat ? { repeat: p.repeat } : {}),
+          ...(p.waitingOn ? { waitingOn: p.waitingOn } : {}),
           priority: p.priority !== 2 ? p.priority : (extra?.priority ?? 2),
         };
         get().upsert('tasks', t);
@@ -249,8 +250,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -305,6 +306,8 @@ export const selectAssets = (s: State) => live(s.assets ?? {}).sort((a, b) => a.
 export const selectDecisions = (s: State) => live(s.decisions ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
 /** What Buddy knows about them (v1.45.0), newest first. */
 export const selectFacts = (s: State) => live(s.facts ?? {}).sort((a, b) => b.createdAt - a.createdAt);
+export const selectTrips = (s: State) => live(s.trips ?? {}).sort((a, b) => b.from.localeCompare(a.from));
+export const selectLetters = (s: State) => live(s.letters ?? {}).sort((a, b) => a.openOn.localeCompare(b.openOn));
 export const selectFiles = (s: State) => live(s.files ?? {});
 export const selectDrift = (s: State) => live(s.drift ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectIncomes = (s: State) => live(s.incomes ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
@@ -327,13 +330,14 @@ export function sortTasks(list: Task[]): Task[] {
   );
 }
 
-export type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'all' | 'done';
+export type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'waiting' | 'all' | 'done';
 
 export function filterTasks(list: Task[], f: TaskFilter, d = today()): Task[] {
   switch (f) {
     case 'today': return sortTasks(list.filter((t) => !t.done && t.due && t.due <= d));
     case 'upcoming': return sortTasks(list.filter((t) => !t.done && t.due && t.due > d && t.due <= addDays(d, 14)));
     case 'inbox': return sortTasks(list.filter((t) => !t.done && !t.due));
+    case 'waiting': return sortTasks(list.filter((t) => !t.done && !!t.waitingOn));
     case 'all': return sortTasks(list.filter((t) => !t.done));
     case 'done': return [...list.filter((t) => t.done)].sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? '') || b.updatedAt - a.updatedAt);
   }

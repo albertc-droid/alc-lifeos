@@ -3,7 +3,10 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { closeSheet, Sheet } from '@/components/Sheet';
-import { Btn, Chip, ConfirmBtn, Field, Muted, Row, T } from '@/components/ui';
+import { Btn, Check, Chip, ConfirmBtn, Field, Muted, RemoveX, Row, T } from '@/components/ui';
+import { addItems, progressText, splitItems } from '@/lib/checklist';
+import { chaseDay } from '@/lib/waiting';
+import { tap, tick } from '@/lib/haptics';
 import { addDays, dueLabel, isValidYmd } from '@/lib/dates';
 import { remindersSupported } from '@/lib/notifications';
 import { parseQuickAdd } from '@/lib/quickAdd';
@@ -12,7 +15,7 @@ import { openPhoneSettings, useReminders } from '@/lib/reminderSync';
 import { quickAddOptions, selectAreas, selectGoals, today, uid, useStore } from '@/lib/store';
 import { anchored, comingDays, firstDue, repeatFrom, repeatText } from '@/lib/repeat';
 import { cleanClock, clockMinutes, withClock } from '@/lib/timeWords';
-import type { Energy, Priority, Repeat, Task } from '@/lib/types';
+import type { Energy, Priority, Repeat, Task, TaskItem } from '@/lib/types';
 
 const REPEATS: { label: string; r: Repeat }[] = [
   { label: 'Every day', r: { unit: 'day', n: 1 } }, { label: 'Weekdays', r: { unit: 'week', n: 1, days: [1, 2, 3, 4, 5] } },
@@ -58,6 +61,26 @@ export default function TaskEditor() {
     useStore.getState().patch('tasks', existing.id, { due: upcoming, time: existing.usual ? existing.usual.time : existing.time ?? null, usual: null });
     close();
   };
+  // Waiting on someone (v1.61.0): the day is then when to chase them, so one is filled in.
+  const [waitingOn, setWaitingOn] = useState(existing?.waitingOn ?? typed?.waitingOn ?? '');
+  const typeWaiting = (v: string) => {
+    setWaitingOn(v);
+    if (v.trim() && !due) { setDue(chaseDay(d)); setDayFromTime(false); }
+  };
+
+  // The checklist (v1.61.0). On a task that already exists, ticks and new lines are kept at once, so Cancel can't lose a shop.
+  const [items, setItems] = useState<TaskItem[]>(existing?.items ?? []);
+  const [line, setLine] = useState('');
+  const keep = (next: TaskItem[]) => {
+    setItems(next);
+    if (existing) useStore.getState().patch('tasks', existing.id, { items: next });
+  };
+  const addLine = () => {
+    if (!line.trim()) return;
+    keep(addItems(items, splitItems(line), uid));
+    setLine('');
+  };
+
   const dueOk = !due || isValidYmd(due);
   // The box takes "3pm" or "15.30"; what's saved is always "15:00". A time with no day means today, or tomorrow once it's gone.
   const clock = time.trim() ? cleanClock(time) : null;
@@ -84,6 +107,8 @@ export default function TaskEditor() {
       ...(existing ?? { id: uid(), done: false, createdAt: Date.now(), updatedAt: Date.now() }),
       title: title.trim(), notes: notes.trim() || undefined, areaId, goalId, due: due || null, time: due ? clock : null, priority, energy,
       repeat: due ? rhythm : null,
+      waitingOn: waitingOn.trim() || null,
+      items: line.trim() ? addItems(items, splitItems(line), uid) : items,
       // Snoozed or moved for this round, and only the title or notes changed now: its usual day and time stay remembered.
       usual: existing?.usual && existing.due === due && (existing.time ?? null) === clock && repeatText(rhythm) === repeatText(existing.repeat) ? existing.usual : null,
     };
@@ -113,7 +138,27 @@ export default function TaskEditor() {
     >
       <Field big label="Task" value={title} onChangeText={setTitle} placeholder="What needs doing?" autoFocus={!existing} onSubmitEditing={save} />
 
-      <Prop label="Due">
+      <Prop label={items.length ? `Checklist · ${progressText(items)}` : 'Checklist'}>
+        {items.map((x) => (
+          <Row key={x.id} style={{ gap: 4 }}>
+            <Check done={x.done} label={`Tick ${x.title}`} onPress={() => { (x.done ? tick : tap)(); keep(items.map((y) => (y.id === x.id ? { ...y, done: !y.done } : y))); }} />
+            <T v="body" c={x.done ? 'faint' : 'ink'} style={{ flex: 1, textDecorationLine: x.done ? 'line-through' : 'none' }}>{x.title}</T>
+            <RemoveX label={`Remove ${x.title}`} onPress={() => keep(items.filter((y) => y.id !== x.id))} />
+          </Row>
+        ))}
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Field value={line} onChangeText={setLine} onSubmitEditing={addLine} submitBehavior="submit" returnKeyType="done" placeholder="Add a line, or “eggs, milk, bread”" accessibilityLabel="Add to the checklist" />
+          </View>
+          <Btn small kind="ghost" label="Add" onPress={addLine} disabled={!line.trim()} />
+        </Row>
+      </Prop>
+
+      <Prop label={waitingOn.trim() ? 'Waiting on · the date is when to chase' : 'Waiting on'}>
+        <Field value={waitingOn} onChangeText={typeWaiting} placeholder="Nobody. Or type a name" accessibilityLabel="Waiting on" />
+      </Prop>
+
+      <Prop label={waitingOn.trim() ? 'Chase on' : 'Due'}>
         <Row wrap>
           <Chip label="None" active={!due} onPress={() => { pickDue(''); setTime(''); setRepeat(null); setOften(''); }} />
           <Chip label="Today" active={due === d} onPress={() => pickDue(d)} />

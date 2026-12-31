@@ -1,0 +1,112 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { useShallow } from 'zustand/react/shallow';
+import { HideAmounts, useMoney, useMoneyFmt } from '@/components/Money';
+import { Btn, ConfirmBtn, Empty, Field, Muted, Progress, Row, Screen, Section, T, TaskRow } from '@/components/ui';
+import { addDays, fmtDay } from '@/lib/dates';
+import { tick } from '@/lib/haptics';
+import { parseAmount } from '@/lib/money';
+import { selectAreas, selectSpends, selectTasks, today, uid, useStore } from '@/lib/store';
+import { PACKING_STARTERS, tripPhase, tripSpends, tripSummary } from '@/lib/trips';
+import { useState } from 'react';
+import { useTheme } from '@/theme';
+
+/** One trip: the budget, what's gone, who owes whom, and the packing list. */
+export default function TripPage() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const trip = useStore((s) => s.trips?.[id ?? '']);
+  const spends = useStore(useShallow(selectSpends));
+  const tasks = useStore(useShallow(selectTasks));
+  const areas = useStore(useShallow(selectAreas));
+  const money = useMoney();
+  const { f } = useMoneyFmt();
+  const t = useTheme();
+  const d = today();
+  const [budget, setBudget] = useState<string | null>(null);
+
+  if (!trip || trip.deleted) {
+    return <Screen title="Trip" back><Empty text="That trip is gone." /></Screen>;
+  }
+  const s = tripSummary(trip, spends, d);
+  const rows = tripSpends(trip, spends);
+  const cat = (x: string) => money.categories.find((c) => c.id === x)?.name ?? 'Other';
+  // The packing list is an ordinary task with a checklist, found by its name.
+  const packName = `Pack for ${trip.name}`;
+  const pack = tasks.find((x) => x.title === packName);
+  const phase = tripPhase(trip, d);
+
+  const makePack = () => {
+    const before = addDays(trip.from, -1);
+    const now = Date.now();
+    useStore.getState().upsert('tasks', {
+      id: uid(), title: packName, due: before < d ? d : before, priority: 2, done: false, createdAt: now, updatedAt: now,
+      items: PACKING_STARTERS.map((title) => ({ id: uid(), title, done: false })),
+    });
+    tick();
+  };
+  const saveBudget = () => {
+    if (budget === null) return;
+    const n = budget.trim() ? parseAmount(budget.trim()) : null;
+    if (budget.trim() && n === null) return;
+    useStore.getState().patch('trips', trip.id, { budget: n });
+    setBudget(null);
+  };
+
+  return (
+    <Screen eyebrow={`${fmtDay(trip.from)} to ${fmtDay(trip.to)}`} title={trip.name} back right={<HideAmounts />}
+      sub={phase === 'on' ? `Day ${s.day} of ${s.days}` : phase === 'ahead' ? `${s.days} days, not started` : `${s.days} days, done`}>
+      <Section label="Budget" gap={8}>
+        <T v="title">{trip.budget ? `${f(s.spent)} of ${f(trip.budget)}` : `${f(s.spent)} spent`}</T>
+        {trip.budget ? <Progress value={Math.min(1, s.spent / trip.budget)} /> : null}
+        {s.left !== null ? <T v="small" c={s.left < 0 ? 'ember' : 'ink2'}>{s.left < 0 ? `${f(-s.left)} over budget.` : phase === 'over' ? `${f(s.left)} under budget. Show-off.` : `${f(s.left)} left, about ${f(s.perDay ?? 0)} a day.`}</T> : null}
+        {budget === null ? <Row><Btn small kind="quiet" label={trip.budget ? 'Change budget' : 'Set a budget'} icon="pencil-outline" onPress={() => setBudget(trip.budget ? String(trip.budget) : '')} /></Row> : (
+          <Row>
+            <View style={{ flex: 1 }}><Field value={budget} onChangeText={setBudget} onSubmitEditing={saveBudget} autoFocus placeholder="5jt, 800" keyboardType="numbers-and-punctuation" accessibilityLabel="Budget" /></View>
+            <Btn small label="Save" onPress={saveBudget} />
+          </Row>
+        )}
+      </Section>
+
+      <Section label="Packing list" gap={6}>
+        {pack ? <TaskRow task={pack} area={areas.find((a) => a.id === pack.areaId)} today={d} last onToggle={() => useStore.getState().toggleTask(pack.id)} />
+          : <Row><Btn small kind="ghost" label="Make a packing list" icon="checkbox-outline" onPress={makePack} /></Row>}
+      </Section>
+
+      {s.owed.length || s.owe.length ? (
+        <Section label="Who owes who" gap={4}>
+          {s.owed.map((x) => <T key={`in:${x.name}`} v="body">{`${x.name} owes you ${f(x.amount)}`}</T>)}
+          {s.owe.map((x) => <T key={`out:${x.name}`} v="body">{`You owe ${x.name} ${f(x.amount)}`}</T>)}
+        </Section>
+      ) : null}
+
+      {s.byCategory.length ? (
+        <Section label="Where it went" gap={4}>
+          {s.byCategory.map((c) => (
+            <Row key={c.categoryId} style={{ justifyContent: 'space-between' }}><T v="body">{cat(c.categoryId)}</T><T v="body" c="ink2">{f(c.amount)}</T></Row>
+          ))}
+        </Section>
+      ) : null}
+
+      <Section label="Spends" gap={0} hint="Everything logged on these days, bills aside. Leave out what wasn’t part of the trip.">
+        <Row wrap style={{ marginBottom: 8 }}>
+          <Btn small label="Log a spend" icon="add" onPress={() => router.push('/spend')} />
+          <Btn small kind="ghost" label="Split a bill" icon="people-outline" onPress={() => router.push('/split')} />
+        </Row>
+        {rows.map((x) => (
+          <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.lineSoft, opacity: x.noTrip ? 0.5 : 1 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="body" numberOfLines={1}>{x.note || cat(x.categoryId)}</T>
+              <T v="meta" c="mute">{`${fmtDay(x.date)} · ${f(x.amount)}${x.noTrip ? ' · left out' : ''}`}</T>
+            </View>
+            <Btn small kind="quiet" label={x.noTrip ? 'Count it' : 'Leave out'} a11y={`${x.noTrip ? 'Count' : 'Leave out'} ${x.note || cat(x.categoryId)}`}
+              onPress={() => { tick(); useStore.getState().patch('spends', x.id, { noTrip: !x.noTrip }); }} />
+          </View>
+        ))}
+        {!rows.length ? <Empty text="Nothing spent on these days yet." /> : null}
+      </Section>
+
+      <Muted>Amounts are in your own currency. For spends abroad, type what it cost you at home.</Muted>
+      <Row><ConfirmBtn label="Delete trip" confirmLabel="Tap again: your spends stay" onConfirm={() => { useStore.getState().remove('trips', trip.id); router.canGoBack() ? router.back() : router.replace('/trips'); }} /></Row>
+    </Screen>
+  );
+}

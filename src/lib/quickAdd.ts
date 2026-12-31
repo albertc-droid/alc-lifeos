@@ -6,6 +6,7 @@
 //   at 3pm, 15:30, in 20 minutes -> a time: the phone buzzes then (v1.44.0)
 import { addDays, isValidYmd, toDate } from './dates.ts';
 import { findRepeat, startRepeat, withoutRepeat } from './repeat.ts';
+import { chaseDay, waitingSaid } from './waiting.ts';
 import { findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import type { Area, Priority, Repeat } from './types.ts';
 
@@ -18,6 +19,8 @@ export interface Parsed {
   priority: Priority;
   /** Only there when it repeats; `due` is then always set */
   repeat?: Repeat;
+  /** "Waiting on Leo: the photos" (v1.61.0): who; `due` is then the day to chase */
+  waitingOn?: string;
 }
 
 export interface QuickAddOptions {
@@ -44,6 +47,17 @@ export function matchArea(tag: string, areas: Pick<Area, 'id' | 'name'>[]): stri
 }
 
 export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[], today: string, opts: QuickAddOptions = {}): Parsed {
+  const waiting = waitingSaid(input);
+  if (waiting) {
+    // The rest of the line is read as usual ("the photos friday #work"); with no day, Buddy brings it back in a few.
+    const rest = parseLine(waiting.rest, areas, today, { ...opts, due: null });
+    const due = rest.due ?? chaseDay(today);
+    return { ...rest, title: rest.title.charAt(0).toUpperCase() + rest.title.slice(1), due, time: rest.time ?? opts.remindAt ?? null, waitingOn: waiting.who };
+  }
+  return parseLine(input, areas, today, opts);
+}
+
+function parseLine(input: string, areas: Pick<Area, 'id' | 'name'>[], today: string, opts: QuickAddOptions): Parsed {
   let text = ` ${input} `;
   let areaId: string | null = null;
   let priority: Priority = 2;

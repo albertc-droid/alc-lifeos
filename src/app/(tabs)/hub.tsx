@@ -21,7 +21,9 @@ import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMonth } from '@/lib/money';
 import { defaultMonth } from '@/lib/recap';
 import { reachOut } from '@/lib/people';
-import { selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { currentTrip, tripPhase } from '@/lib/trips';
+import { letterState, readyLetters } from '@/lib/letters';
+import { selectLetters, selectTrips, selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
 import { fmtSize, totals } from '@/lib/files';
@@ -184,6 +186,10 @@ function useTiles(d: string): Tile[] {
   const assets = useStore(useShallow(selectAssets));
   const decisions = useStore(useShallow(selectDecisions));
   const files = useStore(useShallow(selectFiles));
+  const trip = currentTrip(useStore(useShallow(selectTrips)), d, 30);
+  const letters = useStore(useShallow(selectLetters));
+  const ready = readyLetters(letters, d).length;
+  const sealed = letters.filter((l) => letterState(l, d) === 'sealed').length;
   const filesUp = usePendingCount();
   const m = useMoney();
   const entries = useStore((s) => s.entries);
@@ -321,6 +327,16 @@ function useTiles(d: string): Tile[] {
       id: 'people', title: 'People', icon: 'people-outline', color: '#F43F5E', alert: !!ro,
       glance: ro ? ro.text : people.length ? 'Everyone\'s up to date' : 'Add the people who matter',
       open: () => router.push(ro ? { pathname: '/person', params: { id: ro.person.id } } : '/people'),
+    }),
+    tile({
+      id: 'trips', title: 'Trips', icon: 'airplane-outline', color: '#0EA5E9',
+      glance: trip ? `${trip.name} · ${tripPhase(trip, d) === 'on' ? 'on now' : 'soon'}` : 'One budget for a holiday',
+      open: () => router.push(trip ? { pathname: '/trip', params: { id: trip.id } } : '/trips'),
+    }),
+    tile({
+      id: 'letters', title: 'Letters', icon: 'mail-outline', color: '#A855F7', alert: !!ready,
+      glance: ready ? 'One is ready to open' : sealed ? `${sealed} sealed` : 'Write to future you',
+      open: () => router.push('/letters'),
     }),
     tile({
       id: 'review', title: due ? 'Plan your week' : 'Weekly review', icon: due ? 'calendar-outline' : 'stats-chart-outline', color: '#3B82F6', alert: !!due,

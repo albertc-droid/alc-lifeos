@@ -13,6 +13,8 @@ import { ReachOutCard } from '@/components/People';
 import { ResetCard } from '@/components/ResetCard';
 import { RecapCard } from '@/components/RecapCard';
 import { TimeCard } from '@/components/Time';
+import { TripCard } from '@/components/Trips';
+import { LetterCard } from '@/components/Letters';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -103,12 +105,14 @@ function Morning({ d }: { d: string }) {
       <SparkCallout date={d} />
       <BigThree d={d} />
       <SpareLink />
+      <TripCard d={d} />
       <TimeCard d={d} />
       <Divider />
       <OnDeck d={d} />
       <DriftCard d={d} />
       <RenewalsCard d={d} />
       <LookBackCard d={d} />
+      <LetterCard d={d} />
       <ReachOutCard d={d} />
       <MoneyCard d={d} />
       <BrainCard d={d} />
@@ -149,6 +153,8 @@ function Evening({ d, late }: { d: string; late: boolean }) {
         <FrictionCapture date={d} bare />
       </Section>
 
+      <LetterCard d={d} />
+      <TripCard d={d} />
       <MoneyCard d={d} compact />
       <TimeCard d={d} compact />
       <BrainCard d={d} compact />

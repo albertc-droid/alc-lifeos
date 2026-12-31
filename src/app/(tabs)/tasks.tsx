@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -12,6 +12,7 @@ const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'upcoming', label: 'Next 14 days' },
   { key: 'inbox', label: 'Inbox' },
+  { key: 'waiting', label: 'Waiting' },
   { key: 'all', label: 'All open' },
   { key: 'done', label: 'Done' },
 ];
@@ -29,6 +30,13 @@ export default function Tasks() {
   const toggleTask = useStore((s) => s.toggleTask);
   const [filter, setFilter] = useState<TaskFilter>('today');
   const [area, setArea] = useState<string | null>(null);
+  // From search ("Waiting on"): open on that list, then forget, so the same link works again.
+  const asked = useLocalSearchParams<{ filter?: string }>().filter;
+  useEffect(() => {
+    if (!asked || !FILTERS.some((f) => f.key === asked)) return;
+    setFilter(asked as TaskFilter);
+    router.setParams({ filter: undefined });
+  }, [asked]);
   const [q, setQ] = useState('');
   // Website: D, U, I, A, X switch the filter tabs (v1.32.0); holding Ctrl shows them on the chips.
   usePageKey('/tasks', (id) => { if (FILTERS.some((f) => f.key === id)) setFilter(id as TaskFilter); });
@@ -85,6 +93,7 @@ export default function Tasks() {
             query ? 'No tasks match that search.'
               : filter === 'today' ? 'Clear for today. Check your inbox or upcoming list.'
               : filter === 'inbox' ? 'Inbox zero. Anything without a date lands here.'
+              : filter === 'waiting' ? 'Nobody owes you anything. Type “Waiting on Leo: the photos” above and it lands here.'
               : filter === 'done' ? 'Nothing finished yet — the first tick is the best one.'
               : 'Nothing here.'
           } />

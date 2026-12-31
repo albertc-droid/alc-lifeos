@@ -182,6 +182,16 @@ Collection `facts` (`Fact`: text, private?, createdAt). Pure logic in **`src/lib
 - **Ways in:** Today card (`prefs` record `recap`, `recapSeen`, so it goes once opened or put away, on every device), heads-up on the 1st (under the heads-up switch), Hub tile `recap`, search, Insights.
 - Worked out on the device: nothing goes to any AI. Buddy's chat doesn't know about it.
 
+## Seven ideas (v1.61.0)
+Tests: `tests/eight.test.ts`. New collections `trips`, `letters` (migration `supabase/migrations/2026-12-31_trips_letters.sql`).
+- **Ask your history** (`src/lib/history.ts`, `answerHistory` in `buddyChat.ts`): "when did I last…", "how much have I spent on X <period>", "how many times did I…", "what did I write about X". The app answers from every record, **before** any AI is asked, so it's the same on every route, works offline and sends nothing. The reply carries `brief`, so later AI turns don't get its words. "When/how often" returns nothing found → the AI answers. Money switched off for Buddy → says so.
+- **Waiting on** (`src/lib/waiting.ts`): `Task.waitingOn`, with `due` as the day to chase (default +3 days, 09:00 buzz "Chase Leo: …"). Typed anywhere ("waiting on Leo: photos", "Leo owes me the photos"; money amounts are left alone), `add_task` `waiting_on`, and `leftoverWaitingCalls` when a model only answers with words. Tasks has a **Waiting** filter (key W).
+- **Checklists** (`src/lib/checklist.ts`): `Task.items`. Ticks on an existing task save at once. A repeating task's next round comes unticked. Buddy: `add_task.items`, `update_task.add_items` (action `add_items`).
+- **Trips** (`/trips`, `/trip`, `src/lib/trips.ts`, `TripCard` on Today, Hub tile): spends dated inside the trip count, except bills and `Spend.noTrip`. Packing list = an ordinary task "Pack for <name>" with a checklist. Splits from trip spends show who owes who. No currency conversion.
+- **Letters** (`/letters`, `src/lib/letters.ts`, `LetterCard`, Hub tile): sealed until `openOn`; not in search, snapshot or any AI. The morning heads-up says only that one is ready. Sealed text is left out of the readable export, **kept in the full backup**.
+- **What makes you spend** (`/money-why`, `src/lib/spendWhy.ts`): average day-to-day spend (bills and today left out, up to 180 days) for rough/good mood, short/good sleep (Apple Health, else the morning tap), low/high energy, weekends/weekdays. Needs 4 days a side; under 20 % of the usual day reads "no real difference".
+- **Download my stuff** (Settings, `src/lib/exportData.ts`, `saveFile[.native].ts`): readable HTML page or full JSON backup. Website downloads; iPhone share sheet; Android folder picker. Uploaded files and photos aren't inside. No import yet.
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

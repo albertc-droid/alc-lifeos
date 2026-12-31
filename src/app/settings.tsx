@@ -16,6 +16,8 @@ import { fmtMoney } from '@/lib/money';
 import { getMoney } from '@/lib/moneyActions';
 import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
+import { backupJson, readableHtml, type Tables } from '@/lib/exportData';
+import { saveFile } from '@/lib/saveFile';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
 import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/lib/ota';
@@ -774,14 +776,27 @@ function ClaudeModel() {
 }
 
 function Backup() {
-  const exportAll = () => {
-    const s = useStore.getState();
-    const data = Object.fromEntries(COLLECTIONS.map((c) => [c, Object.values(s[c]).filter((x) => !x.deleted)]));
-    Share.share({ message: JSON.stringify({ exportedAt: new Date().toISOString(), ...data }, null, 2) }).catch(() => {});
+  const [msg, setMsg] = useState<string | null>(null);
+  const save = async (kind: 'page' | 'backup') => {
+    setMsg(null);
+    const tables = useStore.getState() as unknown as Tables;
+    const d = today();
+    try {
+      const done = kind === 'page'
+        ? await saveFile(`buddy-${d}.html`, 'text/html', readableHtml(tables, d))
+        : await saveFile(`buddy-backup-${d}.json`, 'application/json', backupJson(tables, COLLECTIONS, new Date().toISOString()));
+      if (done === 'saved') setMsg(Platform.OS === 'web' ? 'Saved to your downloads.' : 'Saved.');
+    } catch (e) {
+      setMsg(`That didn’t save: ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
   return (
-    <Section label="Backup" gap={10} hint="Your data, your exit. Export everything as JSON any time.">
-      <Row><Btn kind="ghost" label="Export all data" icon="download-outline" onPress={exportAll} /></Row>
+    <Section label="Download my stuff" gap={10} hint="Your data, your exit. A page you can open and read, or a full backup file. Neither is locked, so keep them somewhere private. Uploaded files and photos stay in Buddy (their names are listed).">
+      <Row wrap>
+        <Btn label="Readable copy" icon="document-text-outline" onPress={() => void save('page')} />
+        <Btn kind="ghost" label="Full backup" icon="download-outline" onPress={() => void save('backup')} />
+      </Row>
+      {msg ? <Muted>{msg}</Muted> : null}
     </Section>
   );
 }

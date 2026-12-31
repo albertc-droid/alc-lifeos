@@ -10,6 +10,8 @@ import { getMoney } from './moneyActions';
 import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
+import { addItems } from './checklist';
+import { historyAnswer, historyAsk, type HistoryAsk } from './history';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
 import { hasJot, latest, matchPerson, newCatchUp, undoPerson, type PersonUndo } from './people';
@@ -49,6 +51,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       brain: { notes: Object.values(s.notes ?? {}), reads: Object.values(s.reads ?? {}) },
       drift: Object.values(s.drift ?? {}),
       assets: Object.values(s.assets ?? {}),
+      trips: Object.values(s.trips ?? {}),
       decisions: Object.values(s.decisions ?? {}),
       facts: Object.values(s.facts ?? {}),
       said: useBuddy.getState().chat.filter((m) => m.role === 'user').slice(-3).map((m) => m.text).join('\n'),
@@ -88,6 +91,8 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   if (weatherAsk(msg)) { answerWeather(); return; }
   const free = spareAsk(msg);
   if (free !== null) { answerSpare(free); return; }
+  const past = historyAsk(msg, today());
+  if (past && answerHistory(past)) return;
   await runBuddy(day);
 }
 
@@ -115,6 +120,23 @@ function answerAfford({ item, price }: AffordAsk): void {
   }, item, price, today(), Object.values(s.facts ?? {}).filter((x) => !x.deleted).map((x) => x.text));
   tap();
   push(affordReply(a, today(), money.currency), { brief: affordBrief(a, money.currency), note: 'Worked out by the app from your Money records, not by an AI.' });
+}
+
+/** A question about their own past (v1.61.0): added up and looked up on the device. False = leave it to the AI. */
+function answerHistory(ask: HistoryAsk): boolean {
+  const s = useStore.getState();
+  const money = getMoney();
+  const text = historyAnswer(ask, {
+    tasks: Object.values(s.tasks), habits: Object.values(s.habits), drift: Object.values(s.drift ?? {}), spends: Object.values(s.spends ?? {}),
+    people: Object.values(s.people ?? {}), notes: Object.values(s.notes ?? {}), entries: Object.values(s.entries), journal: Object.values(s.journal),
+    friction: Object.values(s.friction), decisions: Object.values(s.decisions ?? {}), reads: Object.values(s.reads ?? {}),
+    categories: money.categories, currency: money.currency, moneyOff: s.money?.main?.buddy === false,
+  }, today());
+  if (text === null) return false;
+  tap();
+  // The answer can hold journal words and amounts, so no AI gets it in the chat history either.
+  useBuddy.getState().push({ id: uid(), role: 'buddy', text, at: Date.now(), brief: '[Note from the app: it answered a question about their own records on their device.]', note: 'Looked up on your device, not by an AI.' });
+  return true;
 }
 
 /** The secret phrases (v1.57.0): the app plays these by itself, no AI asked. */
@@ -399,8 +421,18 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       s.upsert('tasks', {
         id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due, ...(a.time ? { time: a.time } : {}), ...(a.repeat ? { repeat: a.repeat } : {}),
         priority: a.priority, done: false, createdAt: now, updatedAt: now,
+        ...(a.waitingOn ? { waitingOn: a.waitingOn } : {}),
+        ...(a.items?.length ? { items: addItems(undefined, a.items, uid) } : {}),
       });
       return { remove: [{ coll: 'tasks', id }] };
+    }
+    case 'add_items': {
+      const t = s.tasks[a.taskId];
+      if (!t) return undefined;
+      const items = addItems(t.items, a.items, uid);
+      if (items.length === (t.items?.length ?? 0)) return undefined;
+      s.patch('tasks', a.taskId, { items });
+      return { patch: [{ coll: 'tasks', id: a.taskId, changes: { items: t.items ?? [] } }] };
     }
     case 'complete_task':
       if (!s.tasks[a.taskId] || s.tasks[a.taskId].done) return undefined;
