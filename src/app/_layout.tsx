@@ -21,6 +21,7 @@ import { motionNote } from '@/components/Motion';
 import { Shortcuts } from '@/components/Shortcuts';
 import { ReminderNote } from '@/components/ReminderNote';
 import { UpdatedNote } from '@/components/UpdatedNote';
+import { LockGate } from '@/components/LockGate';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
 import { fixTelosEscapes, keepRepeats, startRepeats, useStore } from '@/lib/store';
 import { startReminders, startReminderTaps } from '@/lib/reminderSync';
@@ -133,6 +134,7 @@ export default function RootLayout() {
       {ready ? <EggNote /> : null}
       {ready ? <CoinRain /> : null}
       {ready ? <Shortcuts /> : null}
+      {ready ? <LockGate /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>
           <ActivityIndicator color={t.mute} />

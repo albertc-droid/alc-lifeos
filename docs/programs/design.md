@@ -102,3 +102,6 @@ In Files' **Storage** section: a one-line offer and **Connect Google Drive**; on
 
 ## v1.61.0 additions
 Trips, Letters and What makes you spend are ordinary `Screen` pages (Money pages keep `useMoneyFmt`, so the eye hides amounts). Today gets `LetterCard` (score-card style, with Buddy) and `TripCard` (a plain section with a budget bar). Checklists use `Check` + `RemoveX` rows in the task sheet; task rows show "⧗ Waiting on …" and "☑ 2/5".
+
+## v1.62.0: the lock screen
+Plain ground, Buddy's face, "Buddy is locked." and one **Unlock** button. In the app switcher: the face only.

@@ -14,6 +14,7 @@ import { starters, type ChatMsg } from '@/lib/buddy';
 import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/buddyChat';
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
+import { useLock } from '@/lib/lock';
 import { useSyncStatus } from '@/lib/sync';
 import { MOOD_LINES } from '@/lib/mood';
 import { useMood } from '@/lib/useMood';
@@ -85,6 +86,8 @@ export default function BuddyChat() {
   // waits for them (up to TALK_LINK_WAIT_MS) instead of being checked once. A talk link that arrives while Buddy is
   // already open starts it again. Only the screen in front starts the mic.
   const nav = useNavigation();
+  // Never start the mic behind the lock screen (v1.62.0); unlocking within the wait starts it.
+  const locked = useLock((x) => x.locked);
   const wantVoice = useRef(listenNow === '1' ? Date.now() : 0);
   const [voiceAsk, setVoiceAsk] = useState(0);
   useEffect(() => {
@@ -94,7 +97,7 @@ export default function BuddyChat() {
     return () => sub.remove();
   }, []);
   useEffect(() => {
-    if (!canTalk || !wantVoice.current) return;
+    if (!canTalk || locked || !wantVoice.current) return;
     const id = setTimeout(() => {
       const at = wantVoice.current;
       if (!at || Date.now() - at > TALK_LINK_WAIT_MS) { wantVoice.current = 0; return; }
@@ -105,7 +108,7 @@ export default function BuddyChat() {
       voice.start();
     }, 300);
     return () => clearTimeout(id);
-  }, [canTalk, voiceAsk]);
+  }, [canTalk, voiceAsk, locked]);
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>

@@ -192,6 +192,14 @@ Tests: `tests/eight.test.ts`. New collections `trips`, `letters` (migration `sup
 - **What makes you spend** (`/money-why`, `src/lib/spendWhy.ts`): average day-to-day spend (bills and today left out, up to 180 days) for rough/good mood, short/good sleep (Apple Health, else the morning tap), low/high energy, weekends/weekdays. Needs 4 days a side; under 20 % of the usual day reads "no real difference".
 - **Download my stuff** (Settings, `src/lib/exportData.ts`, `saveFile[.native].ts`): readable HTML page or full JSON backup. Website downloads; iPhone share sheet; Android folder picker. Uploaded files and photos aren't inside. No import yet.
 
+## App lock (v1.62.0)
+Phones only; the website has none. **Settings → App lock** (`lockOn`, `lockAfter` 0 / 1 / 5 min, this device, never synced). Native part `expo-local-authentication` (iOS `NSFaceIDUsageDescription`), so **new runtimes: one reinstall**.
+- `src/lib/lock.ts` (pure, `tests/lock.test.ts`): the lock screen's states (`appMoved`, `asked`, `answered`) and the "system sheet is up" guard, so Face ID's own inactive/active never re-locks or re-asks. Face ID comes up by itself once per arrival; after Cancel only the **Unlock** button.
+- `src/components/LockGate.tsx`: overlay above everything (`FullWindowOverlay` on iPhone, `Modal` on Android), also covering the app switcher. **All checks go through `checkOwner`.**
+- `src/lib/deviceLock.native.ts`: passcode always allowed. A phone with nothing enrolled opens (never a lock-out).
+- `useLock.locked` stops the talk link starting the mic behind the lock. Widgets and notifications are not covered.
+- The simulator check (`EXPO_PUBLIC_SIM_CHECK`) runs with the lock on and notes `lock check: …` in the phone log.
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

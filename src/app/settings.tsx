@@ -16,6 +16,9 @@ import { fmtMoney } from '@/lib/money';
 import { getMoney } from '@/lib/moneyActions';
 import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
+import { checkOwner, noteTurnedOn } from '@/components/LockGate';
+import { canLock, lockSupported } from '@/lib/deviceLock';
+import { LOCK_AFTER } from '@/lib/lock';
 import { backupJson, readableHtml, type Tables } from '@/lib/exportData';
 import { saveFile } from '@/lib/saveFile';
 import { pad } from '@/lib/dates';
@@ -37,6 +40,7 @@ export default function Settings() {
   return (
     <Screen eyebrow="Buddy: a LifeOS" title="Settings" back>
       <Appearance />
+      <AppLock />
       <KeyboardShortcuts />
       <Areas />
       <CheckinPopup />
@@ -59,6 +63,35 @@ export default function Settings() {
 }
 
 const EVENING_HOURS = [17, 18, 19, 20, 21];
+
+/** The app lock (v1.62.0): phones only. Turning it on or off takes a face, finger or passcode. */
+function AppLock() {
+  const on = useStore((s) => !!s.settings.lockOn);
+  const after = useStore((s) => s.settings.lockAfter ?? 0);
+  const setSettings = useStore((s) => s.setSettings);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!lockSupported) return null;
+  const flip = async (next: boolean) => {
+    setMsg(null);
+    if (next && !(await canLock())) { setMsg('This phone has no passcode, face or fingerprint set up. Add one in the phone’s settings first.'); return; }
+    const r = await checkOwner(next ? 'Turn on the lock' : 'Turn off the lock');
+    if (r === 'no') return;
+    if (next && r !== 'ok') { setMsg('The phone couldn’t check it was you, so the lock stays off.'); return; }
+    if (next) noteTurnedOn();
+    setSettings({ lockOn: next });
+  };
+  return (
+    <Section label="App lock" gap={10} hint="Ask for Face ID, fingerprint or your passcode before Buddy opens, on this phone. Widgets and reminders still show on the lock screen.">
+      <Segmented label="App lock" value={on ? 'on' : 'off'} onChange={(v) => void flip(v === 'on')} options={[{ value: 'off', label: 'Off' }, { value: 'on', label: 'On' }]} />
+      {on ? (
+        <Row wrap>
+          {LOCK_AFTER.map((x) => <Chip key={x.mins} label={x.label} active={after === x.mins} onPress={() => setSettings({ lockAfter: x.mins })} />)}
+        </Row>
+      ) : null}
+      {msg ? <Muted>{msg}</Muted> : null}
+    </Section>
+  );
+}
 
 function Appearance() {
   const appearance = useStore((s) => s.settings.appearance ?? 'system');
