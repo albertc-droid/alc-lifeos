@@ -1,7 +1,7 @@
 // People (roadmap step 5, v1.16.0): the people who matter, how often you want to catch up, birthdays, notes and a
 // catch-up log. Pure, so Node can test it.
 import { addDays, daysBetween, fmtDay } from './dates.ts';
-import type { CatchUp, Person } from './types.ts';
+import type { CatchUp, Jot, Person } from './types.ts';
 
 export const RELATIONS = ['Family', 'Partner', 'Friend', 'Work', 'Other'] as const;
 export const CADENCES: { days: number | null; label: string }[] = [
@@ -116,25 +116,191 @@ export function reachOut(people: Person[], today: string, max = 3): ReachOut[] {
   return out.sort((a, b) => a.order - b.order).slice(0, max);
 }
 
-/** For Buddy's snapshot: who matters, when they last talked, who's due, birthdays soon; notes shortened. */
-export function peopleSummary(people: Person[], today: string, noteChars = 140): string[] {
+const squash = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max);
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ').trim();
+
+/** Is this person named in the words? Their whole name, or their first name, as a word of its own. */
+export function namedIn(p: Pick<Person, 'name'>, said: string): boolean {
+  const hay = ` ${fold(said).replace(/'s\b/g, '').replace(/[^\p{L}\d]+/gu, ' ')} `;
+  const full = fold(p.name).replace(/[^\p{L}\d]+/gu, ' ').trim();
+  const first = full.split(' ')[0] ?? '';
+  return !!full && (hay.includes(` ${full} `) || (first.length >= 2 && hay.includes(` ${first} `)));
+}
+
+/** What was talked about lately, newest first: "12 Dec: moving house". */
+const talks = (p: Person, max: number, chars: number) => [...(p.log ?? [])]
+  .filter((c) => c.note?.trim())
+  .sort((a, b) => b.date.localeCompare(a.date))
+  .slice(0, max)
+  .map((c) => `${fmtDay(c.date)}: ${squash(c.note!, chars)}`);
+
+/** The boxes on a person's page, after what they do (v1.59.0). `tag`: how Buddy's snapshot names each. */
+export const DETAILS = [
+  { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met' },
+  { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives' },
+  { key: 'family', label: 'Family and pets', hint: 'Partner, kids, parents, the dog', tag: 'family' },
+  { key: 'likes', label: 'Likes', hint: 'Food, hobbies, what lights them up', tag: 'likes' },
+  { key: 'dislikes', label: 'Dislikes', hint: 'What to avoid, allergies', tag: 'dislikes' },
+  { key: 'gifts', label: 'Gift ideas', hint: 'Things they would love', tag: 'gift ideas' },
+] as const;
+
+/** Newest first; on one day, the one added last comes first. */
+export const sortedJots = (p: Pick<Person, 'jots'>): Jot[] => [...(p.jots ?? [])].reverse().sort((a, b) => b.date.localeCompare(a.date));
+
+/** Is this already written down about them? */
+export const hasJot = (p: Pick<Person, 'jots' | 'notes'>, text: string) =>
+  (p.jots ?? []).some((j) => fold(j.text) === fold(text)) || fold(p.notes ?? '').includes(fold(text));
+
+/** What one change from chat added to a person, so Undo takes back that and nothing typed since. */
+export interface PersonUndo { id: string; created: boolean; log?: string; jot?: string; job?: { now: string; was: string | null } }
+
+/** 'remove' when the change made the person and nothing else has been put on them; else the fields to set. */
+export function undoPerson(p: Person, u: PersonUndo): 'remove' | Partial<Person> {
+  const log = (p.log ?? []).filter((c) => c.id !== u.log);
+  const jots = (p.jots ?? []).filter((j) => j.id !== u.jot);
+  const job = u.job && p.job === u.job.now ? u.job.was : p.job ?? null;
+  const bare = !log.length && !jots.length && !job && !p.notes?.trim() && !p.birthday && !p.relation && !p.cadenceDays && DETAILS.every((d) => !p[d.key]?.trim());
+  return u.created && bare ? 'remove' : { log, jots, job };
+}
+
+/**
+ * For Buddy's snapshot: who matters, what they do, what was talked about, when they last talked, who's due, birthdays soon.
+ * People named in `said` come first and in more detail. `onlyNamed` (v1.59.0, the short snapshot): nobody else.
+ */
+export function peopleSummary(people: Person[], today: string, opts: { said?: string; onlyNamed?: boolean } = {}): string[] {
   const live = people.filter((p) => !p.deleted);
-  if (!live.length) return [];
+  const named = new Set(opts.said ? live.filter((p) => namedIn(p, opts.said!)).map((p) => p.id) : []);
   return live
-    .sort((a, b) => dueRatio(b, today) - dueRatio(a, today))
-    .slice(0, 25)
+    .filter((p) => !opts.onlyNamed || named.has(p.id))
+    .sort((a, b) => Number(named.has(b.id)) - Number(named.has(a.id)) || dueRatio(b, today) - dueRatio(a, today))
+    .slice(0, opts.onlyNamed ? 4 : 25)
     .map((p) => {
       const nb = nextBirthday(p.birthday, today);
+      const close = named.has(p.id);
+      const said = talks(p, close ? 8 : 2, close ? 200 : 80);
       const bits = [
         p.relation ?? '',
+        p.job?.trim() ? `what they do: ${squash(p.job, 100)}` : '',
         p.cadenceDays ? `wants to catch up ${cadenceLabel(p.cadenceDays).toLowerCase()}` : '',
         `last catch-up ${fmtAgo(lastCatchUp(p), today)}`,
         dueRatio(p, today) >= 1 ? 'DUE' : '',
         nb && nb.inDays <= 30 ? `birthday in ${nb.inDays} days${nb.turns ? ` (turns ${nb.turns})` : ''}` : '',
-        p.notes?.trim() ? `notes: ${p.notes.replace(/\s+/g, ' ').trim().slice(0, noteChars)}` : '',
+        ...DETAILS.map((d) => (p[d.key]?.trim() ? `${d.tag}: ${squash(p[d.key]!, close ? 200 : 60)}` : '')),
+        p.notes?.trim() ? `notes: ${squash(p.notes, close ? 600 : 140)}` : '',
+        p.jots?.length ? `little notes: ${sortedJots(p).slice(0, close ? 10 : 2).map((j) => `${fmtDay(j.date)}: ${squash(j.text, close ? 140 : 80)}`).join(' | ')}` : '',
+        said.length ? `talked about: ${said.join(' | ')}` : '',
       ].filter(Boolean);
       return `- ${p.name}: ${bits.join('; ')}`;
     });
+}
+
+// ---------- notes about people, from chat (v1.59.0) ----------
+export const JOB_MAX = 100;
+export const PERSON_NOTE_MAX = 500;
+
+/** Words that start a sentence like a name would, but aren't one. */
+const NOT_A_NAME = new Set(('i he she they we it you me him her them us my our your his their the a an this that these those there here what who when where why how ' +
+  'someone somebody anyone nobody everyone everybody nothing something anything buddy today tonight tomorrow yesterday monday tuesday wednesday ' +
+  'thursday friday saturday sunday january february march april may june july august september october november december ' +
+  'also and but so then now just please remember note log work team client boss none null unknown person people').split(' '));
+
+/** A name a model or the user gave, tidied; null for "he", "none", a whole sentence and the like. */
+export function cleanName(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/\s+/g, ' ').trim().replace(/^p:/, '').replace(/['’]s$/i, '').replace(/[.,:;!]+$/, '').trim();
+  if (!s || s.length > 60 || s.split(' ').length > 4 || /\d/.test(s) || NOT_A_NAME.has(fold(s))) return null;
+  return s[0].toUpperCase() + s.slice(1);
+}
+
+/**
+ * Who a name means: their whole name, else the only one with that first name. `unsure`: several people fit, so the most
+ * recently touched is offered on a card to confirm rather than written to.
+ */
+export function matchPerson(name: string, people: Person[]): { person: Person; unsure: boolean } | null {
+  const want = fold(name);
+  const live = people.filter((p) => !p.deleted);
+  let hits = live.filter((p) => fold(p.name) === want);
+  if (!hits.length) {
+    const first = want.split(' ')[0];
+    // "Sam" finds "Sam Lee"; "Sam Lee" finds a plain "Sam", but never "Sam Tan".
+    hits = live.filter((p) => { const n = fold(p.name); return want === first ? n.split(' ')[0] === first : n === first; });
+  }
+  if (!hits.length) return null;
+  const best = hits.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a));
+  return { person: best, unsure: hits.length > 1 };
+}
+
+export interface PersonSaid { name: string; job?: string; note?: string; talked?: CatchUp['kind'] }
+
+/** "as a designer at Acme" → "Designer at Acme"; "at Acme" → "Works at Acme". */
+export function tidyJob(text: string): string {
+  let s = squash(text, 200).replace(/^["“”']+|["“”']+$/g, '').replace(/[.!\s]+$/, '').replace(/\s+(?:now|these days|currently)$/i, '');
+  const placeFirst = /^(at|for|in) (.+?) as (?:an? |the )?(.+)$/i.exec(s);
+  if (placeFirst) s = `${placeFirst[3]} ${placeFirst[1] === 'for' ? 'for' : placeFirst[1].toLowerCase()} ${placeFirst[2]}`;
+  else if (/^as /i.test(s)) s = s.replace(/^as (?:an? |the )?/i, '');
+  else if (/^(?:at|for|in) /i.test(s)) s = `Works ${s}`;
+  else s = s.replace(/^(?:an? |the )/i, '');
+  s = s.slice(0, JOB_MAX).trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : '';
+}
+
+// Matched without minding capitals; whether the name really is one is checked afterwards (`asName`).
+const LEAD = /^\s*(?:(?:hey|ok|okay|hi|oh|and|also|please|pls|buddy|so|btw|fyi)\b[\s,]*)*(?:(?:remember|note|log|save)(?: that)?\b[\s,:]+(?!(?:about|on|for|to)\b))?/i;
+/** "my boss Sam": the words in between are left out of the name. */
+const MY = String.raw`(?:my (?:new )?(?:friend|boss|manager|coworker|co-worker|colleague|cousin|uncle|aunt|neighbou?r|mentor|client|classmate|flatmate|roommate) )?`;
+const NAME = String.raw`(?<name>[\p{L}'-]+(?: [\p{L}'-]+){0,3}?)`;
+const WHEN = String.raw`(?: (?:today|tonight|yesterday|earlier|this (?:morning|afternoon|evening|week)|last (?:night|week)|on (?:mon|tues|wednes|thurs|fri|satur|sun)day))*`;
+const I = String.raw`(?:(?:i|i've|i have)(?: (?:just|also))? |just )?`;
+const DID = String.raw`(?<did>talked|spoke|chatted|caught up|met up|met|hung out|had (?:coffee|lunch|dinner|breakfast|drinks|a chat|a call|a meeting)|called|phoned|messaged|texted|ngobrol|ketemu)`;
+const WITH = String.raw`(?: (?:to|with|sama|dengan))?`;
+const ABOUT = String.raw`(?:,? (?:and )?(?:we )?(?:talked|spoke|chatted) about| about| soal| tentang|,? (?:she|he|they) (?:said|mentioned|told me)(?: that)?)`;
+/** Words that start a plain detail about someone: "likes matcha", "has a dog". */
+const DETAIL = String.raw`(?:'s [\p{L} ]{2,30}? is| (?:really |also )?(?:likes|loves|hates|enjoys|dislikes|prefers|lives in|drinks|eats|is allergic to|is into|is from|is moving to|is learning|has (?:a|an|two|three|four|\d+)))`;
+const re = (body: string) => new RegExp(body, 'iu');
+/** In the order they're tried. */
+const FORMS: { kind: 'talk' | 'job' | 'note' | 'detail'; form: RegExp }[] = [
+  { kind: 'talk', form: re(`^${I}${DID}${WITH} ${MY}${NAME}${WHEN}${ABOUT} (?<rest>.+)$`) },
+  { kind: 'talk', form: re(`^${MY}${NAME} (?:and|&) I ${DID}${WHEN}${ABOUT} (?<rest>.+)$`) },
+  { kind: 'talk', form: re(`^${I}(?<did>talked|spoke|chatted) about (?<rest>.+?) with ${MY}${NAME}${WHEN}[.!]?$`) },
+  { kind: 'job', form: re(`^${MY}${NAME} (?:now |currently )?(?:works|is working) (?<job>(?:as|at|in|for) (?!(?:me|us|you|him|her|them|now)\\b)[^.!;]+)`) },
+  { kind: 'job', form: re(`^${MY}${NAME}'s job is (?<job>[^.!;]+)`) },
+  { kind: 'note', form: re(`^(?:add )?(?:a )?(?:little )?(?:note )?(?:about|on|for|to) ${MY}${NAME} ?[:,-] (?<rest>.+)$`) },
+  // Only for someone already in People: these words start too many other sentences.
+  { kind: 'detail', form: re(`^(?<rest>${MY}${NAME}${DETAIL} .+)$`) },
+];
+
+const kindOf = (did: string): CatchUp['kind'] => (/call|phone/i.test(did) ? 'call' : /messag|text/i.test(did) ? 'message' : /met|coffee|lunch|dinner|breakfast|drinks|hung|meeting|ketemu/i.test(did) ? 'meet' : 'other');
+
+/** The rest of the message, up to where it turns to something else to do. */
+function upToNextAsk(text: string): string {
+  const cut = text.search(/(?:[.!?;]\s+|,\s+(?:and |also )?|\s+(?:and also|also)\s+)(?=(?:remind me|add (?:a )?task|log |spent |i spent |i paid |start )\b)/i);
+  return squash(cut < 0 ? text : text.slice(0, cut), PERSON_NOTE_MAX).replace(/[.\s]+$/, '');
+}
+
+/**
+ * What a message says about someone, read by the app so it works whichever AI answers (and when one only says "Got it!"):
+ * "Talked to Sam about moving house", "Sam works at Acme as a designer", "note about Sam: allergic to peanuts",
+ * "Sam likes matcha". A name must be capitalised or already in People. Questions and anything else give null.
+ */
+export function personSaid(said: string | undefined, people: Pick<Person, 'name' | 'deleted'>[] = []): PersonSaid | null {
+  const text = (said ?? '').replace(/[’‘]/g, "'").trim();
+  if (!text || /\?\s*$/.test(text)) return null;
+  const body = text.replace(LEAD, '');
+  const known = new Set(people.filter((p) => !p.deleted).flatMap((p) => [fold(p.name), fold(p.name).split(' ')[0]]));
+  const asName = (raw: string) => (known.has(fold(raw)) || raw.split(' ').every((w) => /^\p{Lu}/u.test(w)) ? cleanName(raw) : null);
+  for (const { kind, form } of FORMS) {
+    const g = form.exec(body)?.groups;
+    const name = g ? asName(g.name) : null;
+    if (!g || !name || (kind === 'detail' && !known.has(fold(name)))) continue;
+    if (kind === 'job') {
+      const job = tidyJob(g.job);
+      if (job) return { name, job };
+      continue;
+    }
+    const note = upToNextAsk(g.rest);
+    if (note) return kind === 'talk' ? { name, note, talked: kindOf(g.did) } : { name, note };
+  }
+  return null;
 }
 
 /** A new catch-up entry. */

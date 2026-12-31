@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.59.0 (2026-12-30)
+- **Tell Buddy about people.** “Priya works at Acme as a designer”, “Talked to Sam about moving house”, “Note about Leo: allergic to peanuts”, “Sam likes matcha”. Buddy saves it to **People** straight away, with an **Undo**, and adds anyone new.
+- **Little notes.** At the top of each person’s page: type a line, tap **Add**, and it’s kept with its date. Edit or remove any of them.
+- **The details** on each person: what they do, how you met, where they live, family and pets, likes, dislikes, gift ideas, and a box for anything longer. Search finds all of it.
+- **Ask it back.** “What does Priya do?” or “What did I talk about with Sam?”, using their name.
+
 ## 1.58.0 (2026-12-29)
 - **Gemini is now a full member of the team.** Buddy chats with Google right after Groq, using its **Gemma 4 26B** model first and Gemini's quick model whenever Gemma is busy (often, on the free plan). Either way it adds tasks, logs spending and the rest, like the other free services. It reads receipts second too.
 - **Voice:** Gemini's quick model can hear you as well (Gemma can't take sound), but it goes last (after Groq and Cloudflare), because in tests it misheard money amounts.
