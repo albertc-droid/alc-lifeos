@@ -136,12 +136,13 @@ const talks = (p: Person, max: number, chars: number) => [...(p.log ?? [])]
 
 /**
  * The boxes on a person's page. Each keeps a dated list (v1.60.0). `tag`: how Buddy's snapshot names it; null = never sent to
- * an AI. `now`: a newer entry replaces the one before (the job they have today), so only the newest is current.
+ * an AI. `now`: a newer entry replaces the one before (the job they have today), so only the newest is current. `once` (v1.60.1):
+ * filled in one time, so it's a single box in the person's own field, with no dated list.
  */
-export const BOXES: { key: BoxKey; label: string; hint: string; tag: string | null; now?: boolean }[] = [
+export const BOXES: { key: BoxKey; label: string; hint: string; tag: string | null; now?: boolean; once?: boolean }[] = [
   { key: 'job', label: 'What they do', hint: 'Job, studies, what keeps them busy', tag: 'what they do', now: true },
   { key: 'contact', label: 'Contact', hint: 'Phone, email, Instagram…', tag: null, now: true },
-  { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met' },
+  { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met', once: true },
   { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives', now: true },
   { key: 'family', label: 'Family and pets', hint: 'Partner, kids, parents, the dog', tag: 'family' },
   { key: 'likes', label: 'Likes', hint: 'Food, hobbies, what lights them up', tag: 'likes' },
@@ -161,6 +162,14 @@ export function entries(p: Pick<Person, 'jots' | BoxKey>, key: BoxKey): Jot[] {
 }
 /** The newest thing a box says, e.g. the job they have now. */
 export const latest = (p: Pick<Person, 'jots' | BoxKey>, key: BoxKey): string => entries(p, key).find((e) => e.text.trim())?.text.trim() ?? '';
+
+/** A fill-once box's words. Lines added while it kept a list (v1.60.0) are shown with it, oldest first. */
+export function onceText(p: Pick<Person, 'jots' | BoxKey>, key: BoxKey): string {
+  if (!(p.jots ?? []).some((j) => j.about === key)) return p[key] ?? '';
+  return entries(p, key).reverse().map((e) => e.text).filter((t) => t.trim()).join('\n');
+}
+/** Typing in it writes the person's own field, and takes in any such lines. */
+export const setOnce = (p: Person, key: BoxKey, text: string): Partial<Person> => ({ [key]: text, jots: (p.jots ?? []).filter((j) => j.about !== key) });
 
 /** Change one entry. An old undated one moves in with the others, so clearing it to retype doesn't make it vanish. */
 export function editEntry(p: Person, id: string, text: string): Partial<Person> {

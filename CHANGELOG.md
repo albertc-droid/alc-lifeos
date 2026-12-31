@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.60.1 (2026-12-31)
+- **How you met** is a single box again, since you fill it in once. Anything you added to it as a list is all in the box.
+
 ## 1.60.0 (2026-12-31)
 - **Every box on a person keeps its history**, like Little notes. Type a line, press Return or tap **Add**, and it’s saved with the date. What was there before stays underneath. What you had already typed shows as **Earlier**.
 - **Catch-ups** (what you talked about and when) now sit right under Little notes.

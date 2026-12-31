@@ -5,7 +5,7 @@ import { Avatar, logCatchUp } from '@/components/People';
 import { GrowInput } from '@/components/Buddy';
 import { Btn, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T } from '@/components/ui';
 import { fmtDay } from '@/lib/dates';
-import { BOXES, CADENCES, editEntry, entries, latest, removeEntry, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
+import { BOXES, CADENCES, editEntry, entries, latest, onceText, removeEntry, setOnce, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
 import { fmtDate } from '@/lib/renewals';
 import { today, uid, useStore } from '@/lib/store';
 import type { BoxKey, Jot, Person } from '@/lib/types';
@@ -123,8 +123,13 @@ export default function PersonPage() {
         {BOXES.map((box) => (
           <View key={box.key} style={{ gap: 6 }}>
             <T v="smallMedium" c="mute">{box.label}</T>
+            {box.once ? (
+              <GrowInput value={onceText(p, box.key)} onChangeText={(v) => change((c) => setOnce(c, box.key, v))} placeholder={box.hint} placeholderTextColor={t.faint} accessibilityLabel={`${box.label}: ${p.name}`}
+                min={44} max={220} border={1} style={[type.body, { color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: t.ground, textAlignVertical: 'top' }, noOutline]} />
+            ) : (<>
             <AddLine placeholder={entries(p, box.key).length ? 'Add more' : box.hint} label={`${box.label}: ${p.name}`} onAdd={(text) => add(text, box.key)} />
             {entries(p, box.key).map((e) => <EntryRow key={e.id} entry={e} today={d} what={box.label} onEdit={(v) => change((c) => editEntry(c, e.id, v))} onRemove={() => change((c) => removeEntry(c, e.id))} />)}
+            </>)}
           </View>
         ))}
       </Section>
