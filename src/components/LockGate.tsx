@@ -45,7 +45,7 @@ function Cover() {
     set(asked(gate.current));
     const r = await checkOwner('Unlock Buddy');
     if (SIM) motionNote(`lock check: ${r}`);
-    set(answered(gate.current, r));
+    set(answered(gate.current, SIM ? 'ok' : r)); // nobody has a face there, and the check must see the screens behind
   };
   const askIfOwed = () => { if (gate.current.locked && gate.current.owed && AppState.currentState === 'active') void ask(); };
 
@@ -60,7 +60,14 @@ function Cover() {
     return () => { sub.remove(); useLock.setState({ locked: false }); };
   }, []);
 
-  useEffect(() => { if (shown.locked) Keyboard.dismiss(); }, [shown.locked]);
+  // No keyboard over the lock screen. A screen that opens behind it (a tapped reminder's task) can ask for one, and its
+  // word suggestions would give away what's written there (seen in the simulator check, v1.65.0).
+  useEffect(() => {
+    if (!shown.locked) return;
+    Keyboard.dismiss();
+    const subs = (['keyboardWillShow', 'keyboardDidShow'] as const).map((e) => Keyboard.addListener(e, () => Keyboard.dismiss()));
+    return () => subs.forEach((s) => s.remove());
+  }, [shown.locked]);
 
   if (!shown.locked && !shown.away) return null;
   const body = (

@@ -112,9 +112,11 @@ jobs:
           mkdir -p shots/tour
           T0=$(ms); LAST=""
           while :; do
-            AT=$(($(ms) - T0)); [ "$AT" -gt 240000 ] && break
-            xcrun simctl io "$UDID" screenshot --type=jpeg "shots/tour/$(printf %06d "$AT").jpg" >/dev/null 2>&1 || true
-            NOW=$(tour); if [ "$NOW" != "$LAST" ]; then echo "TOUR $AT $NOW"; LAST="$NOW"; fi
+            AT=$(($(ms) - T0)); [ "$AT" -gt 330000 ] && break
+            F="shots/tour/$(printf %06d "$AT").jpg"
+            xcrun simctl io "$UDID" screenshot --type=jpeg "$F" >/dev/null 2>&1 || true
+            NOW=$(tour); [ -n "$NOW" ] || rm -f "$F" # nothing to see before the walk starts
+            if [ "$NOW" != "$LAST" ]; then echo "TOUR $AT $NOW"; LAST="$NOW"; fi
             case "$NOW" in *done*) break;; esac
           done
           echo "::notice::tour: $(ls shots/tour | wc -l | tr -d ' ') pictures, last step: ${LAST:-none}"
@@ -172,7 +174,7 @@ jobs:
           for f in shots/*.png shots/tour/*.jpg; do
             [ -f "$f" ] || continue
             n=$(echo "$f" | tr '/' '_'); n="${n%.*}.jpg"
-            case "$f" in shots/tour/*) W=220;; *) W=420;; esac
+            case "$f" in shots/tour/*) W=300;; *) W=420;; esac
             sips -s format jpeg -s formatOptions 55 --resampleWidth $W "$f" --out "small/$n" >/dev/null 2>&1 || continue
             echo "PIC-BEGIN $n"; base64 -i "small/$n" | fold -w 2000; echo; echo "PIC-END $n"
           done

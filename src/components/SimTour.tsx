@@ -27,7 +27,8 @@ const STEPS: [string, () => void][] = [
   ['filled task sheet closed', () => router.back()],
   ['done', () => {}],
 ];
-const EVERY = 4000; // slow machines: time for each move to finish and be photographed
+const SETTLE = 60_000; // GitHub's Macs are busy just after the simulator starts: a picture then takes 10 to 25 s, later 1 s
+const EVERY = 6000; // time for each move to finish and be photographed
 
 export function SimTour() {
   useEffect(() => {
@@ -38,10 +39,10 @@ export function SimTour() {
       const line = `${name} (${i} of ${STEPS.length})`;
       console.log(`${SIM_KEY}: ${line}`); // the check follows the phone's log
       void AsyncStorage.setItem(SIM_KEY, line).catch(() => {}); // and looks here too
-      if (i >= STEPS.length) clearInterval(id);
+      if (i < STEPS.length) id = setTimeout(step, EVERY);
     };
-    const id = setInterval(step, EVERY);
-    return () => clearInterval(id);
+    let id = setTimeout(step, SETTLE);
+    return () => clearTimeout(id);
   }, []);
   return null;
 }

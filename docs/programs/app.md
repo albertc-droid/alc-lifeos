@@ -200,7 +200,7 @@ Phones only; the website has none. **Settings → App lock** (`lockOn`, `lockAft
 - `src/components/LockGate.tsx`: overlay above everything (`FullWindowOverlay` on iPhone, `Modal` on Android), also covering the app switcher. **All checks go through `checkOwner`.**
 - `src/lib/deviceLock.native.ts`: passcode always allowed. A phone with nothing enrolled opens (never a lock-out).
 - `useLock.locked` stops the talk link starting the mic behind the lock. Widgets and notifications are not covered.
-- The simulator check (`EXPO_PUBLIC_SIM_CHECK`) runs with the lock on and notes `lock check: …` in the phone log.
+- The simulator check (`EXPO_PUBLIC_SIM_CHECK`) runs with the lock on and notes `lock check: …` in the phone log. Since v1.65.0 any answer opens it there, so the pictures show the screens; and while locked, any keyboard that tries to open is dismissed (its suggestions showed hidden text).
 
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
