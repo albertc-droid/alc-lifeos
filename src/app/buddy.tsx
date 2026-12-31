@@ -50,6 +50,8 @@ export default function BuddyChat() {
   const close = () => closeSheet();
   // Opens already at the newest message; only what arrives later glides in (it used to race down the whole chat).
   const [openedAt] = useState(() => Date.now());
+  const room = useRef(0);
+  const toEnd = () => scroll.current?.scrollToEnd({ animated: Date.now() - openedAt > 600 });
 
   // Escape closes on the web.
   useEffect(() => {
@@ -138,7 +140,9 @@ export default function BuddyChat() {
       {/* Messages */}
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 18, gap: 18, flexGrow: 1 }}
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: Date.now() - openedAt > 600 })}>
+        onContentSizeChange={toEnd}
+        // The iPhone's sheet settles a little shorter than it starts, and the keyboard takes room: the newest message stays in view.
+        onLayout={(e) => { const h = e.nativeEvent.layout.height; if (appleSheets && h < room.current) toEnd(); room.current = h; }}>
         {chat.length === 0 ? (
           <Welcome hour={hour} needsSignIn={needsSignIn} onPick={send} />
         ) : (
