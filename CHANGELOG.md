@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.60.0 (2026-12-31)
+- **Every box on a person keeps its history**, like Little notes. Type a line, press Return or tap **Add**, and it’s saved with the date. What was there before stays underneath. What you had already typed shows as **Earlier**.
+- **Catch-ups** (what you talked about and when) now sit right under Little notes.
+
 ## 1.59.1 (2026-12-31)
 - **A Contact box** on each person’s page, for their phone, email or handles. Search finds it. It is never sent to any AI, so Buddy can’t tell you a number; look on their page or search.
 

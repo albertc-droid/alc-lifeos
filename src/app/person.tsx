@@ -1,17 +1,69 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { Avatar, logCatchUp } from '@/components/People';
 import { GrowInput } from '@/components/Buddy';
 import { Btn, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T } from '@/components/ui';
 import { fmtDay } from '@/lib/dates';
-import { CADENCES, DETAILS, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
+import { BOXES, CADENCES, editEntry, entries, latest, removeEntry, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
+import { fmtDate } from '@/lib/renewals';
 import { today, uid, useStore } from '@/lib/store';
+import type { BoxKey, Jot, Person } from '@/lib/types';
 import { radius, type, useTheme } from '@/theme';
 
 const noOutline = { outlineStyle: 'none' } as unknown as object;
 
-/** One person (v1.16.0): log a catch-up, keep-in-touch rhythm, birthday, notes, relation, history. Saves as you go. */
+/**
+ * The line at the top of a box: what's typed is added with today's date on Return, Add, or on leaving the box or the page, so
+ * nothing typed is lost.
+ */
+function AddLine({ placeholder, label, onAdd }: { placeholder: string; label: string; onAdd: (text: string) => void }) {
+  const t = useTheme();
+  const [text, setText] = useState('');
+  const draft = useRef('');
+  const save = useRef(onAdd);
+  save.current = onAdd;
+  const commit = () => {
+    const v = draft.current.trim();
+    if (!v) return;
+    draft.current = '';
+    setText('');
+    save.current(v);
+  };
+  useEffect(() => () => { const v = draft.current.trim(); draft.current = ''; if (v) save.current(v); }, []);
+  // A growing box on the website would take Return as a new line; Shift+Return still does that.
+  const webReturn = Platform.OS !== 'web' ? undefined : (e: { nativeEvent: { key: string }; preventDefault(): void }) => {
+    const k = e.nativeEvent as { key: string; shiftKey?: boolean };
+    if (k.key === 'Enter' && !k.shiftKey) { e.preventDefault(); commit(); }
+  };
+  return (
+    <Row style={{ gap: 8, alignItems: 'flex-end' }}>
+      <View style={{ flex: 1 }}>
+        <GrowInput value={text} onChangeText={(v) => { draft.current = v; setText(v); }} onSubmitEditing={commit} onBlur={commit} submitBehavior="submit" returnKeyType="done" onKeyPress={webReturn}
+          placeholder={placeholder} placeholderTextColor={t.faint} accessibilityLabel={label} min={44} max={220} border={1}
+          style={[type.body, { color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: t.ground, textAlignVertical: 'top' }, noOutline]} />
+      </View>
+      {text.trim() ? <Btn label="Add" icon="add" onPress={commit} /> : null}
+    </Row>
+  );
+}
+
+/** One saved entry: its date, the words (edit them in place) and a cross. */
+function EntryRow({ entry, today: d, what, onEdit, onRemove }: { entry: Jot; today: string; what: string; onEdit: (text: string) => void; onRemove: () => void }) {
+  const t = useTheme();
+  const when = entry.date ? fmtDate(entry.date, d) : 'Earlier';
+  return (
+    <Row style={{ alignItems: 'flex-start', borderBottomWidth: 1, borderColor: t.lineSoft }}>
+      <View style={{ flex: 1, gap: 2, paddingVertical: 6 }}>
+        <T v="meta" c="mute">{when}</T>
+        <GrowInput value={entry.text} onChangeText={onEdit} min={22} max={220} accessibilityLabel={`Edit ${what} from ${when}`} style={[type.body, { color: t.ink, padding: 0 }, noOutline]} />
+      </View>
+      <RemoveX label={`Remove ${what} from ${when}`} onPress={onRemove} />
+    </Row>
+  );
+}
+
+/** One person (v1.16.0): little notes, catch-ups, the details (each a dated list since v1.60.0), rhythm, birthday, relation. */
 export default function PersonPage() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,7 +71,7 @@ export default function PersonPage() {
   const patch = useStore((s) => s.patch);
   const d = today();
   const [note, setNote] = useState('');
-  const [jot, setJot] = useState('');
+  const [allLog, setAllLog] = useState(false);
   const [bday, setBday] = useState(fmtBirthday(p?.birthday));
   const [bdayErr, setBdayErr] = useState(false);
   useEffect(() => { setBday(fmtBirthday(p?.birthday)); }, [p?.birthday]);
@@ -34,53 +86,47 @@ export default function PersonPage() {
     setBdayErr(!b);
     if (b && b !== p.birthday) patch('people', p.id, { birthday: b });
   };
-  const addJot = () => {
-    const text = jot.trim();
-    if (!text) return;
-    patch('people', p.id, { jots: [...(p.jots ?? []), { id: uid(), date: d, text }] });
-    setJot('');
+  // Read the person afresh each time: a box can be saved as you leave the page, after this render.
+  const change = (fn: (cur: Person) => Partial<Person>) => {
+    const cur = useStore.getState().people?.[p.id];
+    if (cur && !cur.deleted) patch('people', p.id, fn(cur));
   };
+  const add = (text: string, about?: BoxKey) => change((c) => ({ jots: [...(c.jots ?? []), { id: uid(), date: d, text, ...(about ? { about } : {}) }] }));
   const log = [...(p.log ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <Screen eyebrow={[p.relation ?? 'Person', p.job?.trim()].filter(Boolean).join(' · ')} title={p.name} back sub={`Last catch-up ${fmtAgo(lastCatchUp(p), d)}`}
+    <Screen eyebrow={[p.relation ?? 'Person', latest(p, 'job')].filter(Boolean).join(' · ')} title={p.name} back sub={`Last catch-up ${fmtAgo(lastCatchUp(p), d)}`}
       right={<Avatar person={p} size={44} />}>
       <Section label="Little notes" gap={8} hint="Anything small: their coffee order, the dog's name, what they're worried about.">
-        <Row style={{ gap: 8 }}>
-          <View style={{ flex: 1 }}>
-            <Field value={jot} onChangeText={setJot} onSubmitEditing={addJot} submitBehavior="submit" returnKeyType="done" placeholder="Add a little note" accessibilityLabel={`Add a note about ${p.name}`} />
-          </View>
-          <Btn label="Add" icon="add" onPress={addJot} disabled={!jot.trim()} />
-        </Row>
-        {sortedJots(p).map((j) => (
-          <Row key={j.id} style={{ alignItems: 'flex-start', borderBottomWidth: 1, borderColor: t.lineSoft }}>
-            <View style={{ flex: 1, gap: 2, paddingVertical: 6 }}>
-              <T v="meta" c="mute">{fmtDay(j.date)}</T>
-              <GrowInput value={j.text} onChangeText={(v) => patch('people', p.id, { jots: (p.jots ?? []).map((x) => (x.id === j.id ? { ...x, text: v } : x)) })}
-                min={22} max={220} accessibilityLabel={`Note from ${fmtDay(j.date)}`} style={[type.body, { color: t.ink, padding: 0 }, noOutline]} />
-            </View>
-            <RemoveX label={`Remove note from ${fmtDay(j.date)}`} onPress={() => patch('people', p.id, { jots: (p.jots ?? []).filter((x) => x.id !== j.id) })} />
-          </Row>
-        ))}
+        <AddLine placeholder="Add a little note" label={`Add a note about ${p.name}`} onAdd={(text) => add(text)} />
+        {sortedJots(p).map((j) => <EntryRow key={j.id} entry={j} today={d} what="note" onEdit={(v) => change((c) => editEntry(c, j.id, v))} onRemove={() => change((c) => removeEntry(c, j.id))} />)}
       </Section>
 
-      <Section label="Log a catch-up" gap={10}>
+      <Section label="Catch-ups" gap={8}>
         <Row wrap style={{ gap: 8 }}>
           {KINDS.map((k) => <Chip key={k.kind} label={k.label} onPress={() => { logCatchUp(p, k.kind, d, note); setNote(''); }} />)}
         </Row>
         <Field value={note} onChangeText={setNote} placeholder="What did you talk about? (optional, before you tap)" accessibilityLabel="Catch-up note" />
+        {log.length ? (allLog ? log : log.slice(0, 5)).map((c) => (
+          <Row key={c.id} style={{ minHeight: 44, borderBottomWidth: 1, borderColor: t.lineSoft }}>
+            <View style={{ flex: 1, gap: 2, paddingVertical: 6 }}>
+              <T v="meta" c="mute">{KINDS.find((k) => k.kind === c.kind)?.label ?? 'Talked'} · {fmtDate(c.date, d)}</T>
+              {c.note ? <T v="body">{c.note}</T> : null}
+            </View>
+            <RemoveX label={`Remove catch-up on ${fmtDay(c.date)}`} onPress={() => patch('people', p.id, { log: (p.log ?? []).filter((x) => x.id !== c.id) })} />
+          </Row>
+        )) : <Empty text="No catch-ups logged yet." />}
+        {log.length > 5 ? <Btn small kind="quiet" label={allLog ? 'Show fewer' : `Show all ${log.length}`} onPress={() => setAllLog(!allLog)} /> : null}
       </Section>
 
-      <Section label="The details" gap={12}>
-        <Field label="What they do" value={p.job ?? ''} onChangeText={(v) => patch('people', p.id, { job: v })} placeholder="Job, studies, what keeps them busy" accessibilityLabel={`What ${p.name} does`} />
-        {DETAILS.map((x) => (
-          <View key={x.key} style={{ gap: 6 }}>
-            <T v="smallMedium" c="mute">{x.label}</T>
-            <GrowInput value={p[x.key] ?? ''} onChangeText={(v) => patch('people', p.id, { [x.key]: v })} placeholder={x.hint} placeholderTextColor={t.faint} accessibilityLabel={`${x.label}: ${p.name}`}
-              min={44} max={220} border={1} style={[type.body, { color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: radius.m, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: t.ground, textAlignVertical: 'top' }, noOutline]} />
+      <Section label="The details" gap={18}>
+        {BOXES.map((box) => (
+          <View key={box.key} style={{ gap: 6 }}>
+            <T v="smallMedium" c="mute">{box.label}</T>
+            <AddLine placeholder={entries(p, box.key).length ? 'Add more' : box.hint} label={`${box.label}: ${p.name}`} onAdd={(text) => add(text, box.key)} />
+            {entries(p, box.key).map((e) => <EntryRow key={e.id} entry={e} today={d} what={box.label} onEdit={(v) => change((c) => editEntry(c, e.id, v))} onRemove={() => change((c) => removeEntry(c, e.id))} />)}
           </View>
         ))}
-        <Field label="Anything else" multiline value={p.notes ?? ''} onChangeText={(v) => patch('people', p.id, { notes: v })} placeholder="Longer notes" accessibilityLabel={`Notes about ${p.name}`} />
       </Section>
 
       <Section label="Keep in touch" gap={8}>
@@ -100,18 +146,6 @@ export default function PersonPage() {
           {RELATIONS.map((r) => <Chip key={r} label={r} active={p.relation === r} onPress={() => patch('people', p.id, { relation: p.relation === r ? null : r })} />)}
         </Row>
         <Field value={p.name} onChangeText={(v) => v.trim() && patch('people', p.id, { name: v })} accessibilityLabel="Name" placeholder="Name" />
-      </Section>
-
-      <Section label="History" gap={2}>
-        {log.length ? log.map((c) => (
-          <Row key={c.id} style={{ minHeight: 44, borderBottomWidth: 1, borderColor: t.lineSoft }}>
-            <View style={{ flex: 1, gap: 2, paddingVertical: 6 }}>
-              <T v="smallMedium">{KINDS.find((k) => k.kind === c.kind)?.label ?? 'Talked'} · {fmtDay(c.date)}</T>
-              {c.note ? <T v="small" c="ink2">{c.note}</T> : null}
-            </View>
-            <RemoveX label={`Remove catch-up on ${fmtDay(c.date)}`} onPress={() => patch('people', p.id, { log: (p.log ?? []).filter((x) => x.id !== c.id) })} />
-          </Row>
-        )) : <Empty text="No catch-ups logged yet." />}
       </Section>
 
       <View style={{ alignItems: 'flex-start' }}>

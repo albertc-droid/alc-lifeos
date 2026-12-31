@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dueRatio, hasJot, sortedJots, undoPerson, fmtAgo, fmtBirthday, matchPerson, nextBirthday, parseBirthday, peopleSummary, personSaid, reachOut, tidyJob } from '../src/lib/people.ts';
+import { dueRatio, editEntry, entries, latest, removeEntry, hasJot, sortedJots, undoPerson, fmtAgo, fmtBirthday, matchPerson, nextBirthday, parseBirthday, peopleSummary, personSaid, reachOut, tidyJob } from '../src/lib/people.ts';
 import { aboutSpending, gatherCalls, mayActOn, parseAction, type ActionData } from '../src/lib/buddy.ts';
 import type { Person } from '../src/lib/types.ts';
 
@@ -134,4 +134,27 @@ test('people: little notes from plain details, search by them, and Undo takes ba
   assert.match(peopleSummary([{ ...sam, likes: 'climbing' }], TODAY, { said: 'Sam?' })[0], /likes: climbing; little notes: .*matcha/);
   // Contact details never reach an AI (v1.59.1), named or not.
   assert.doesNotMatch(peopleSummary([{ ...sam, contact: '0800 123' }], TODAY, { said: 'Sam?', onlyNamed: true }).join(), /0800/);
+});
+
+test('people: every box keeps a dated list, and what was typed before stays', () => {
+  const sam = p({ name: 'Sam', job: 'Student', likes: 'tea', contact: 'old@example.com', jots: [
+    { id: 'a', date: '2026-12-31', text: 'Chef', about: 'job' }, { id: 'b', date: '2026-12-31', text: 'new@example.com', about: 'contact' }, { id: 'c', date: '2026-12-31', text: 'a little note' },
+  ] });
+  assert.deepEqual(entries(sam, 'job').map((e) => [e.date, e.text]), [['2026-12-31', 'Chef'], ['', 'Student']]);
+  assert.equal(latest(sam, 'job'), 'Chef');
+  assert.deepEqual(sortedJots(sam).map((j) => j.id), ['c']); // box entries aren't little notes
+  // Editing what was there before keeps it, even while it's cleared to retype; removing it really removes it.
+  const cleared = { ...sam, ...editEntry(sam, 'first-likes', '') };
+  assert.equal(entries(cleared, 'likes').length, 1);
+  assert.equal({ ...cleared, ...editEntry(cleared, 'first-likes', 'coffee') }.jots!.find((j) => j.id === 'first-likes')!.text, 'coffee');
+  assert.equal(entries({ ...sam, ...removeEntry(sam, 'first-likes') }, 'likes').length, 0);
+  assert.equal(entries({ ...sam, ...removeEntry(sam, 'a') }, 'job').length, 1);
+  // The AI hears the current job and what it was, never a contact, old or new.
+  const line = peopleSummary([sam], TODAY, { said: 'Sam?', onlyNamed: true })[0];
+  assert.match(line, /what they do: Chef \(before: Student\)/);
+  assert.match(line, /likes: tea/);
+  assert.doesNotMatch(line, /example\.com/);
+  // Undo of a job from chat takes back that entry only.
+  const back = undoPerson(sam, { id: sam.id, created: false, jobJot: 'a' });
+  assert.deepEqual(back !== 'remove' && back.jots!.map((j) => j.id), ['b', 'c']);
 });
