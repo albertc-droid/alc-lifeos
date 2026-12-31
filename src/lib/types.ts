@@ -189,6 +189,8 @@ export interface Person extends Base {
   relation?: string | null;
   /** What they do (v1.59.0): "Designer at Acme" */
   job?: string | null;
+  /** Phone, email, handles (v1.59.1). Kept out of every AI's snapshot. */
+  contact?: string;
   /** More about them (v1.59.0): how you met, where they live, family, likes, dislikes, gift ideas */
   met?: string;
   lives?: string;
