@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 /**
  * Only in the iPhone simulator check's build (EXPO_PUBLIC_SIM_CHECK, .github/workflows/ios-sim-check.yml): once the
  * screens are up, Buddy walks through his own pages, sheets and swaps while the check takes pictures. Each step is
- * written to storage, and the check fails unless it finds "done" there: until 1.62 it opened pages by link, iOS asked
+ * written to the phone's log and to storage, and the check fails unless it finds "done": until 1.62 it opened pages by link, iOS asked
  * "Open in Buddy?" with nobody to tap Open, and it passed without having opened anything.
  */
 export const SIM_KEY = 'sim-tour';
@@ -35,7 +35,9 @@ export function SimTour() {
     const step = () => {
       const [name, run] = STEPS[i++];
       run();
-      void AsyncStorage.setItem(SIM_KEY, `${name} (${i} of ${STEPS.length})`);
+      const line = `${name} (${i} of ${STEPS.length})`;
+      console.log(`${SIM_KEY}: ${line}`); // the check follows the phone's log
+      void AsyncStorage.setItem(SIM_KEY, line).catch(() => {}); // and looks here too
       if (i >= STEPS.length) clearInterval(id);
     };
     const id = setInterval(step, EVERY);

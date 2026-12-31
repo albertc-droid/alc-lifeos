@@ -96,21 +96,32 @@ jobs:
           # iOS asks "Open in Buddy?" for links from the command line, with nobody here to tap Open: say yes beforehand.
           xcrun simctl spawn "$UDID" defaults write com.apple.launchservices.schemeapproval \
             "com.apple.CoreSimulator.CoreSimulatorBridge-->lifeos" -string "$BID" || echo "::warning::could not pre-approve links"
+          # Follow what Buddy says from the first moment (JavaScript's console goes to the phone's log).
+          xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'eventMessage CONTAINS "sim-tour" OR eventMessage CONTAINS "BuddyMotion"' > buddy.log 2>/dev/null &
+          LOGGER=$!; sleep 3
           step xcrun simctl launch "$UDID" "$BID"
           DATA=$(xcrun simctl get_app_container "$UDID" "$BID" data)
           # Buddy walks himself through his screens (src/components/SimTour.tsx) and writes each step to his storage.
-          tour() { grep -rhoE 'sim-tour[^,}]{0,80}' "$DATA/Library/Application Support" 2>/dev/null | head -1; }
+          tour() {
+            local a; a=$(grep -oE 'sim-tour: [a-z ]+\([0-9]+ of [0-9]+\)' buddy.log 2>/dev/null | tail -1)
+            [ -n "$a" ] && { echo "$a"; return 0; }
+            grep -rhoE 'sim-tour[^,}]{0,80}' "$DATA/Library/Application Support" 2>/dev/null | head -1
+          }
           ms() { perl -MTime::HiRes=time -e 'printf "%d", time*1000'; }
           mkdir -p shots/tour
           T0=$(ms); LAST=""
           while :; do
-            AT=$(($(ms) - T0)); [ "$AT" -gt 300000 ] && break
+            AT=$(($(ms) - T0)); [ "$AT" -gt 240000 ] && break
             xcrun simctl io "$UDID" screenshot --type=jpeg "shots/tour/$(printf %06d "$AT").jpg" >/dev/null 2>&1 || true
             NOW=$(tour); if [ "$NOW" != "$LAST" ]; then echo "TOUR $AT $NOW"; LAST="$NOW"; fi
             case "$NOW" in *done*) break;; esac
           done
           echo "::notice::tour: $(ls shots/tour | wc -l | tr -d ' ') pictures, last step: ${LAST:-none}"
           case "$LAST" in *done*) ;; *) echo "::error::Buddy did not finish the walk through his screens (last step: ${LAST:-none})"; touch shots/STEP_FAILED;; esac
+          kill "$LOGGER" 2>/dev/null || true
+          grep -oE 'BuddyMotion-js\] [^"]{0,160}' buddy.log | cut -c1-200 | head -30 | sed 's/^/::notice::said: /' || true
+          if grep -q "DATA NEVER LOADED" buddy.log; then echo "::error::Buddy's saved data never loaded"; touch shots/STEP_FAILED; fi
           alive() { xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -q "$BID"; }
           alive && echo "::notice::Buddy is running after the walk." || { echo "::error::Buddy stopped during the walk"; touch shots/CRASHED; }
           # Dark, by link (the reminders' and widgets' way in), then with the app closed first.
