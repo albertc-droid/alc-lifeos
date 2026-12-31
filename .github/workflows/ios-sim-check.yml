@@ -4,8 +4,10 @@
 # - Pull requests that touch the app, and the "Run workflow" button: build for the simulator, launch on the newest
 #   iPhone simulator, open Goals and Today in light and dark (deep links), and FAIL IF THE APP CRASHED.
 #   Each step reports in the run's annotations (readable with the GitHub API, unlike the full log).
-# - Screenshots are best effort: on GitHub's runners `simctl io screenshot` fails (error 22, no display) and the
-#   Simulator app can't open, so usually there are none. Any that work are kept on the run for 7 days.
+# - Screenshots are best effort (some runners have no display). They are kept on the run for 7 days, and small copies
+#   are printed in the "Print small copies" step as text (base64 JPEG), because Claude can read a job's log but not
+#   download its files.
+# - A tour (src/components/SimTour.tsx) swaps menus, sheets and pages while pictures are taken.
 # - EXPO_PUBLIC_SIM_CHECK=1 skips the daily check-in pop-up so the screenshots show the screens.
 name: iPhone simulator check
 
@@ -68,6 +70,8 @@ jobs:
             console.error("Using", list[0].name, list[0].r);
             console.log(list[0].udid);')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          # The on-screen keyboard, not the Mac's, so sheets are seen with it up.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false || true
           xcrun simctl boot "$UDID" || true
           # macOS has no `timeout` command, so perl stands in (10 minutes at most).
           perl -e 'alarm 600; exec @ARGV' xcrun simctl bootstatus "$UDID" -b || echo "::warning::bootstatus did not finish"
@@ -102,6 +106,24 @@ jobs:
           step xcrun simctl openurl "$UDID" "lifeos://search"; sleep 5
           shot 5-search-dark.png
           step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          # Sheets (v1.63.0): each opened by a link, then the tour, photographed as fast as the simulator allows.
+          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 5
+          shot 6-buddy-dark.png
+          step xcrun simctl openurl "$UDID" "lifeos://"; sleep 4
+          step xcrun simctl ui "$UDID" appearance light; sleep 3
+          step xcrun simctl openurl "$UDID" "lifeos://?tour=1"
+          mkdir -p shots/tour
+          T0=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000')
+          while :; do
+            NOW=$(perl -MTime::HiRes=time -e 'printf "%d", time*1000'); AT=$((NOW - T0))
+            [ "$AT" -gt 27000 ] && break
+            xcrun simctl io "$UDID" screenshot --type=jpeg "shots/tour/$(printf %05d "$AT").jpg" >/dev/null 2>&1 || true
+          done
+          echo "::notice::tour: $(ls shots/tour | wc -l | tr -d ' ') pictures"
+          # Buddy opened by a link while the app is closed (the talk widget): a full page, not a sheet.
+          step xcrun simctl terminate "$UDID" "$BID"; sleep 2
+          step xcrun simctl openurl "$UDID" "lifeos://buddy"; sleep 12
+          shot 7-buddy-cold.png
           # What Buddy's own native part says: the 120 Hz hook installed and asked for, search's layers opened.
           MOTION=$(xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'process == "Buddy"' 2>/dev/null \
             | grep -o '\[BuddyMotion\][^"]*' | sort | uniq -c | head -12)
@@ -132,6 +154,18 @@ jobs:
             touch shots/CRASHED
           fi
           ls -la shots
+
+      - name: Print small copies of the screenshots
+        if: always()
+        run: |
+          mkdir -p small
+          for f in shots/*.png shots/tour/*.jpg; do
+            [ -f "$f" ] || continue
+            n=$(echo "$f" | tr '/' '_'); n="${n%.*}.jpg"
+            case "$f" in shots/tour/*) W=220;; *) W=420;; esac
+            sips -s format jpeg -s formatOptions 55 --resampleWidth $W "$f" --out "small/$n" >/dev/null 2>&1 || continue
+            echo "PIC-BEGIN $n"; base64 -i "small/$n" | fold -w 2000; echo; echo "PIC-END $n"
+          done
 
       - name: Keep the screenshots on this run (7 days)
         if: always()

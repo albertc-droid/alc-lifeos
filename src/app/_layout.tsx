@@ -16,8 +16,10 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
 import { startOta } from '@/lib/ota';
+import { appleSheet, appleSheets } from '@/components/AppleSheet';
 import { CoinRain, EggNote, EggWatcher } from '@/components/Eggs';
 import { motionNote } from '@/components/Motion';
+import { SimTour } from '@/components/SimTour';
 import { Shortcuts } from '@/components/Shortcuts';
 import { ReminderNote } from '@/components/ReminderNote';
 import { UpdatedNote } from '@/components/UpdatedNote';
@@ -113,10 +115,10 @@ export default function RootLayout() {
           <Stack.Screen name="read" />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="task" options={sheet} />
+          <Stack.Screen name="task" options={appleSheets ? appleSheet(t) : sheet} />
           <Stack.Screen name="capture" options={sheet} />
           <Stack.Screen name="add" options={sheet} />
-          <Stack.Screen name="buddy" options={sheet} />
+          <Stack.Screen name="buddy" options={appleSheets ? appleSheet(t) : sheet} />
           <Stack.Screen name="block" options={sheet} />
           <Stack.Screen name="spend" options={sheet} />
           <Stack.Screen name="split" options={sheet} />
@@ -135,6 +137,7 @@ export default function RootLayout() {
       {ready ? <CoinRain /> : null}
       {ready ? <Shortcuts /> : null}
       {ready ? <LockGate /> : null}
+      {ready && process.env.EXPO_PUBLIC_SIM_CHECK === '1' ? <SimTour /> : null}
       {ready ? null : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ground }}>
           <ActivityIndicator color={t.mute} />

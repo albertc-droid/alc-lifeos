@@ -4,6 +4,7 @@ import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { appleSheets, AppleSheetFrame } from '@/components/AppleSheet';
 import { ActionCard, BuddyFace, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
 import { CoinFlip, CoinRain, EggNote, PokeFace } from '@/components/Eggs';
 import { Glass } from '@/components/Glass';
@@ -47,6 +48,8 @@ export default function BuddyChat() {
   const [text, setText] = useState(typeof q === 'string' ? q : '');
   const scroll = useRef<ScrollViewInstance>(null);
   const close = () => closeSheet();
+  // Opens already at the newest message; only what arrives later glides in (it used to race down the whole chat).
+  const [openedAt] = useState(() => Date.now());
 
   // Escape closes on the web.
   useEffect(() => {
@@ -110,6 +113,112 @@ export default function BuddyChat() {
     return () => clearTimeout(id);
   }, [canTalk, voiceAsk, locked]);
 
+  const inside = (
+    <>
+      {/* Header */}
+      <Row style={{ paddingLeft: 18, paddingRight: 8, paddingTop: appleSheets ? 18 : 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: t.line, zIndex: 2 }}>
+        <PokeFace size={36} />
+        <View style={{ flex: 1 }}>
+          <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
+          {route || lastFailed ? <RouteLine route={route} failed={lastFailed} /> : <T v="meta" c="mute">{sub}</T>}
+        </View>
+        <Pressable onPress={() => router.replace('/memory')} accessibilityRole="button" accessibilityLabel="What Buddy knows about me" hitSlop={6}
+          style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="bookmark-outline" size={19} color={t.ink2} />
+        </Pressable>
+        {chat.length ? (
+          <Pressable onPress={() => useBuddy.getState().newChat()} accessibilityRole="button" accessibilityLabel="New chat" hitSlop={6}
+            style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="create-outline" size={19} color={t.ink2} />
+          </Pressable>
+        ) : null}
+        <RemoveX label="Close Buddy" onPress={close} />
+      </Row>
+
+      {/* Messages */}
+      <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: 18, gap: 18, flexGrow: 1 }}
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: Date.now() - openedAt > 600 })}>
+        {chat.length === 0 ? (
+          <Welcome hour={hour} needsSignIn={needsSignIn} onPick={send} />
+        ) : (
+          chat.map((m) => <Message key={m.id} m={m} day={day} />)
+        )}
+        {busy ? <Thinking looking={looking} /> : null}
+      </ScrollView>
+
+      {/* Composer */}
+      <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, gap: 6 }}>
+        <Row style={{ justifyContent: 'space-between', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <T v="small" c="ink2">Let Buddy read my journal</T>
+            <T v="meta" c="mute">
+              {readJournal
+                ? provider === 'local' ? 'Your last 14 days of entries go to your local model.'
+                  : provider === 'auto' ? 'Your last 14 days of entries go to your local model, or to Claude if that’s off. Never to the free services.'
+                  : 'Your last 14 days of entries go to Claude with each message.'
+                : 'Off: Buddy sees moods and patterns, not your words.'}
+            </T>
+          </View>
+          <Switch value={readJournal} onValueChange={(v) => useBuddy.getState().set({ readJournal: v })}
+            accessibilityLabel="Let Buddy read my journal" trackColor={{ true: t.ink, false: t.field }} thumbColor={t.ground}
+            {...(Platform.OS === 'web' ? { activeThumbColor: t.ground } : {})} />
+        </Row>
+        {listening ? (
+          <Row style={{ alignItems: 'flex-end', gap: 8 }}><VoiceBar v={voice} /></Row>
+        ) : (
+        <Row style={{ alignItems: 'flex-end', gap: 8 }}>
+          <GrowInput
+            min={44}
+            max={130}
+            border={1}
+            value={text}
+            onChangeText={setText}
+            placeholder={needsSignIn ? 'Sign in first (Settings)' : canTalk ? 'Ask Buddy, or tap the mic…' : 'Ask Buddy anything…'}
+            placeholderTextColor={t.faint}
+            accessibilityLabel="Message Buddy"
+            autoFocus={!!q}
+            editable={!needsSignIn}
+            onKeyPress={(e) => {
+              // Web: Enter sends, Shift+Enter makes a new line.
+              const ne = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
+              if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey && !ne.isComposing) {
+                (e as unknown as { preventDefault: () => void }).preventDefault();
+                send();
+              }
+            }}
+            style={[type.body, {
+              flex: 1, color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: 22,
+              paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, backgroundColor: t.ground,
+            }, webNoOutline]}
+          />
+          {/* An empty box shows the mic in the send button's place, like a messaging app. */}
+          {canTalk && !text.trim() && !needsSignIn ? (
+            <MicButton onPress={voice.start} disabled={busy} label="Talk to Buddy" />
+          ) : (
+          <Pressable onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
+            aria-disabled={!text.trim() || busy || needsSignIn}
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+              backgroundColor: t.ink, opacity: !text.trim() || busy || needsSignIn ? 0.3 : pressed ? 0.8 : 1 })}>
+            <Ionicons name="arrow-up" size={20} color={t.onInk} />
+          </Pressable>
+          )}
+        </Row>
+        )}
+      </View>
+    </>
+  );
+
+  // iPhone (v1.63.0): Apple's own sheet, so it slides up, follows the finger and closes with a flick.
+  if (appleSheets) {
+    return (
+      <AppleSheetFrame>
+        {inside}
+        <CoinRain /><EggNote inSheet />
+      </AppleSheetFrame>
+    );
+  }
+
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
       <View style={{
@@ -120,101 +229,11 @@ export default function BuddyChat() {
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.backdrop }} />
         <Glass strong radius={28} style={{ flex: 1, width: wide ? 440 : '100%', maxWidth: wide ? 440 : 640, alignSelf: wide ? 'flex-end' : 'center', overflow: 'hidden' }}>
           <View accessibilityViewIsModal role="dialog" aria-modal aria-label="Buddy chat" style={{ flex: 1 }}>
-            {/* Header */}
-            <Row style={{ paddingLeft: 18, paddingRight: 8, paddingTop: 12, paddingBottom: 10, gap: 10, borderBottomWidth: 1, borderBottomColor: t.line, zIndex: 2 }}>
-              <PokeFace size={36} />
-              <View style={{ flex: 1 }}>
-                <T v="title" style={{ fontSize: 22, lineHeight: 26 }} accessibilityRole="header">Buddy</T>
-                {route || lastFailed ? <RouteLine route={route} failed={lastFailed} /> : <T v="meta" c="mute">{sub}</T>}
-              </View>
-              <Pressable onPress={() => router.replace('/memory')} accessibilityRole="button" accessibilityLabel="What Buddy knows about me" hitSlop={6}
-                style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="bookmark-outline" size={19} color={t.ink2} />
-              </Pressable>
-              {chat.length ? (
-                <Pressable onPress={() => useBuddy.getState().newChat()} accessibilityRole="button" accessibilityLabel="New chat" hitSlop={6}
-                  style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name="create-outline" size={19} color={t.ink2} />
-                </Pressable>
-              ) : null}
-              <RemoveX label="Close Buddy" onPress={close} />
-            </Row>
-
-            {/* Messages */}
-            <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ padding: 18, gap: 18, flexGrow: 1 }}
-              onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}>
-              {chat.length === 0 ? (
-                <Welcome hour={hour} needsSignIn={needsSignIn} onPick={send} />
-              ) : (
-                chat.map((m) => <Message key={m.id} m={m} day={day} />)
-              )}
-              {busy ? <Thinking looking={looking} /> : null}
-            </ScrollView>
-
-            {/* Composer */}
-            <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingHorizontal: 14, paddingTop: 8, paddingBottom: 12, gap: 6 }}>
-              <Row style={{ justifyContent: 'space-between', gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <T v="small" c="ink2">Let Buddy read my journal</T>
-                  <T v="meta" c="mute">
-                    {readJournal
-                      ? provider === 'local' ? 'Your last 14 days of entries go to your local model.'
-                        : provider === 'auto' ? 'Your last 14 days of entries go to your local model, or to Claude if that’s off. Never to the free services.'
-                        : 'Your last 14 days of entries go to Claude with each message.'
-                      : 'Off: Buddy sees moods and patterns, not your words.'}
-                  </T>
-                </View>
-                <Switch value={readJournal} onValueChange={(v) => useBuddy.getState().set({ readJournal: v })}
-                  accessibilityLabel="Let Buddy read my journal" trackColor={{ true: t.ink, false: t.field }} thumbColor={t.ground}
-                  {...(Platform.OS === 'web' ? { activeThumbColor: t.ground } : {})} />
-              </Row>
-              {listening ? (
-                <Row style={{ alignItems: 'flex-end', gap: 8 }}><VoiceBar v={voice} /></Row>
-              ) : (
-              <Row style={{ alignItems: 'flex-end', gap: 8 }}>
-                <GrowInput
-                  min={44}
-                  max={130}
-                  border={1}
-                  value={text}
-                  onChangeText={setText}
-                  placeholder={needsSignIn ? 'Sign in first (Settings)' : canTalk ? 'Ask Buddy, or tap the mic…' : 'Ask Buddy anything…'}
-                  placeholderTextColor={t.faint}
-                  accessibilityLabel="Message Buddy"
-                  autoFocus={!!q}
-                  editable={!needsSignIn}
-                  onKeyPress={(e) => {
-                    // Web: Enter sends, Shift+Enter makes a new line.
-                    const ne = e.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean };
-                    if (Platform.OS === 'web' && ne.key === 'Enter' && !ne.shiftKey && !ne.isComposing) {
-                      (e as unknown as { preventDefault: () => void }).preventDefault();
-                      send();
-                    }
-                  }}
-                  style={[type.body, {
-                    flex: 1, color: t.ink, borderWidth: 1, borderColor: t.field, borderRadius: 22,
-                    paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, backgroundColor: t.ground,
-                  }, webNoOutline]}
-                />
-                {/* An empty box shows the mic in the send button's place, like a messaging app. */}
-                {canTalk && !text.trim() && !needsSignIn ? (
-                  <MicButton onPress={voice.start} disabled={busy} label="Talk to Buddy" />
-                ) : (
-                <Pressable onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
-                  aria-disabled={!text.trim() || busy || needsSignIn}
-                  style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: t.ink, opacity: !text.trim() || busy || needsSignIn ? 0.3 : pressed ? 0.8 : 1 })}>
-                  <Ionicons name="arrow-up" size={20} color={t.onInk} />
-                </Pressable>
-                )}
-              </Row>
-              )}
-            </View>
+            {inside}
           </View>
         </Glass>
       </View>
-      {/* On an iPhone this sheet is its own window, so what's drawn over the app has to be drawn here too. */}
+      {/* On an iPad this sheet is its own window, so what's drawn over the app has to be drawn here too. */}
       {Platform.OS === 'ios' ? <><CoinRain /><EggNote inSheet /></> : null}
     </KeyboardAvoidingView>
   );

@@ -100,6 +100,9 @@ export default function TaskEditor() {
   const access = useReminders((s) => s.access);
   const buzzOn = useStore((s) => s.settings.taskReminders !== false);
   const close = () => closeSheet('/tasks');
+  // Anything typed or picked that Save hasn't kept yet (checklist lines on an existing task are kept at once).
+  const draft = JSON.stringify([title, notes, areaId, goalId, due, time, priority, energy, repeat, often, waitingOn, line, existing ? 0 : items]);
+  const [opened] = useState(draft);
 
   const save = () => {
     if (!title.trim() || !dueOk || !timeOk || !oftenOk) return;
@@ -126,6 +129,8 @@ export default function TaskEditor() {
     <Sheet
       title={existing ? 'Edit task' : 'New task'}
       onClose={close}
+      apple
+      unsaved={draft !== opened || (!existing && !!params.title)}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
           {existing ? <ConfirmBtn label="Delete" confirmLabel={existing.repeat && !existing.done ? 'Tap again: stops it for good' : undefined} onConfirm={() => { remove('tasks', existing.id); close(); }} /> : <View />}

@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.63.0 (2026-12-31)
+- **Smoother pop-ups on iPhone.** The task editor and Buddy’s chat are now Apple’s own sheets: they slide up, follow your finger, and close with a flick down. The rest follow once these two feel right.
+- **A flick can’t lose your typing.** If a task has changes you haven’t saved, the sheet springs back. **Cancel** or the × still close it.
+- Buddy’s chat opens at the newest message instead of scrolling down to it.
+- Android and the website look the same as before.
+
 ## 1.62.0 (2026-12-31)
 - **App lock.** **Settings → App lock**: Face ID, your fingerprint or your phone’s passcode before Buddy opens. Pick how soon it locks again. It’s off until you turn it on, and each phone has its own switch. Widgets and reminders still show on the lock screen.
 - **This one needs a reinstall** on each phone. Your data stays.
