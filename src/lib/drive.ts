@@ -15,7 +15,7 @@ const API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 
-export type DriveCode = 'reconnect' | 'not_connected' | 'full' | 'gone' | 'offline' | 'other';
+export type DriveCode = 'reconnect' | 'not_connected' | 'full' | 'gone' | 'offline' | 'other' | 'expired' | 'blind' | 'stopped' | 'unreadable';
 
 export const DRIVE_ERRORS: Record<DriveCode, string> = {
   reconnect: 'Google ended the connection. Connect Google Drive again on the Files page.',
@@ -24,6 +24,10 @@ export const DRIVE_ERRORS: Record<DriveCode, string> = {
   gone: 'That file isn\'t in your Google Drive any more.',
   offline: 'No connection to Google Drive right now.',
   other: 'Google Drive didn\'t answer properly. Try again.',
+  expired: 'Google stopped waiting for the rest of that file. Try again.',
+  blind: 'This browser can\'t follow the upload. Try again.',
+  stopped: 'The upload was stopped.',
+  unreadable: 'Buddy couldn\'t read that file. Add it again.',
 };
 
 export class DriveError extends Error {
@@ -76,10 +80,11 @@ export function driveClient(token: () => Promise<string>, fetcher: typeof fetch 
     /** A file already sent for this record (an upload whose answer got lost), so it isn't sent twice. */
     find: (buddyId: string) => find(`appProperties has { key='buddyId' and value='${buddyId.replace(/['\\]/g, '')}' } and trashed = false`),
     /** Announce a file; returns the address to send its bytes to. */
-    async startUpload(f: { id: string; name: string; mime: string }, folderId: string): Promise<string> {
+    async startUpload(f: { id: string; name: string; mime: string; size?: number }, folderId: string): Promise<string> {
       const res = await call(`${UPLOAD}?uploadType=resumable&fields=id`, {
         method: 'POST',
-        headers: { ...json, 'X-Upload-Content-Type': f.mime },
+        // With the size, Google says straight away when the Drive is too full for it.
+        headers: { ...json, 'X-Upload-Content-Type': f.mime, ...(f.size ? { 'X-Upload-Content-Length': String(f.size) } : {}) },
         body: JSON.stringify({ name: f.name, mimeType: f.mime, parents: [folderId], appProperties: { buddyId: f.id } }),
       });
       const to = res.headers.get('location');

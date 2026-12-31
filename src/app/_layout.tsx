@@ -48,7 +48,7 @@ export default function RootLayout() {
     EBGaramond_600SemiBold,
   });
   // Fonts normally take a blink. If they never answer, Buddy opens in the phone's own font instead of spinning for ever
-  // (v1.63.0, after the simulator check was found stuck on the spinner).
+  // (v1.65.0, after the simulator check was found stuck on the spinner).
   const [enough, setEnough] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setEnough(true), FONT_WAIT_MS);

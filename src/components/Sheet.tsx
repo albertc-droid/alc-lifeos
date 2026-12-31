@@ -12,7 +12,7 @@ export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.
 /**
  * Glass sheet over a dimmed page (route presented as a transparent modal).
  * Phones: bottom sheet. Wide screens: centred dialog.
- * `apple` (v1.63.0): on the iPhone it's Apple's own sheet instead; the route needs `appleSheet(t)` in the root layout.
+ * `apple` (v1.65.0): on the iPhone it's Apple's own sheet instead; the route needs `appleSheet(t)` in the root layout.
  * `unsaved`: with `apple`, a pull down springs back rather than losing what was typed.
  */
 export function Sheet({ title, children, footer, apple, unsaved, onClose = () => closeSheet() }: {

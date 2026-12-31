@@ -4,12 +4,20 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.63.0 (2026-12-31)
+## 1.65.0 (2026-12-31)
 - **Smoother pop-ups on iPhone.** The task editor and Buddy’s chat are now Apple’s own sheets: they slide up, follow your finger, and close with a flick down. The rest follow once these two feel right.
 - **A flick can’t lose your typing.** If a task has changes you haven’t saved, the sheet springs back. **Cancel** or the × still close it.
 - Buddy’s chat opens at the newest message instead of scrolling down to it.
 - If the fonts ever fail to load, Buddy opens anyway in your phone’s own font instead of showing the loading spinner for ever.
 - Android and the website look the same as before.
+
+## 1.64.0 (2026-12-31)
+- **Videos from your library.** **Hub → Files → Photos and videos** now shows videos too, sent exactly as they are.
+- **Bigger files from your phone.** Up to 500 MB each with Google Drive connected (it was 50 MB).
+- **Uploads carry on.** Files go to Google Drive in small pieces. If the connection drops or you leave Buddy, it continues where it stopped.
+- **See how far it is.** A bar shows the percentage, and the screen stays on while something is being sent.
+- **Originals or smaller copies.** Choose how photos are sent; Buddy remembers.
+- No reinstall needed if the phone already has 1.62.0.
 
 ## 1.62.0 (2026-12-31)
 - **App lock.** **Settings → App lock**: Face ID, your fingerprint or your phone’s passcode before Buddy opens. Pick how soon it locks again. It’s off until you turn it on, and each phone has its own switch. Widgets and reminders still show on the lock screen.

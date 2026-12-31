@@ -8,7 +8,7 @@ import { keyboardRoom } from '@/lib/sheetRoom';
 import type { Theme } from '@/theme';
 
 /**
- * Apple's own sheets on the iPhone (v1.63.0). iOS slides the sheet up, lets it follow the finger and closes it with a
+ * Apple's own sheets on the iPhone (v1.65.0). iOS slides the sheet up, lets it follow the finger and closes it with a
  * flick, all in the system, so nothing busy in the app can hold a frame up. Android, iPad and the website keep the
  * glass sheets (transparent modals that fade in).
  *

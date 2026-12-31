@@ -4,4 +4,6 @@ export interface Picked {
   size: number;
   mime: string;
   src: string | Blob;
+  /** Phones: `src` is the picker's own spare copy, so Buddy may move it instead of copying it again */
+  temp?: boolean;
 }

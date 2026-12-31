@@ -209,7 +209,7 @@ export default function BuddyChat() {
     </>
   );
 
-  // iPhone (v1.63.0): Apple's own sheet, so it slides up, follows the finger and closes with a flick.
+  // iPhone (v1.65.0): Apple's own sheet, so it slides up, follows the finger and closes with a flick.
   if (appleSheets) {
     return (
       <AppleSheetFrame>

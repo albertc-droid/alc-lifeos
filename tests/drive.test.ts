@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DriveError, driveClient, driveCodeOf, driveSpaceText, downloadUrl, MAX_DRIVE_BYTES, viewUrl } from '../src/lib/drive.ts';
-import { checkSizes, countCrash, MAX_CRASHES, MAX_FILE_BYTES, uploadCap } from '../src/lib/files.ts';
+import { checkSizes, countCrash, MAX_CRASHES, MAX_FILE_BYTES, sentText, uploadCap } from '../src/lib/files.ts';
 import { backUrl, consentUrl, readState, signState, SCOPE, STATE_MS } from '../supabase/functions/drive/parse.ts';
 
 type Seen = { url: string; method: string; headers: Record<string, string>; body: string };
@@ -68,10 +68,11 @@ test('space, links and the bigger size limit', async () => {
   assert.deepEqual(checkSizes(big, MAX_DRIVE_BYTES).tooBig.map((x) => x.name), ['huge']);
 });
 
-test('phones keep 50 MB even with Drive, and a file that keeps killing the app is put on hold', () => {
-  assert.equal(uploadCap(true, false, MAX_DRIVE_BYTES), MAX_FILE_BYTES);
-  assert.equal(uploadCap(true, true, MAX_DRIVE_BYTES), MAX_DRIVE_BYTES);
-  assert.equal(uploadCap(false, true, MAX_DRIVE_BYTES), MAX_FILE_BYTES);
+test('500 MB with Drive and 50 MB without, and a file that keeps killing the app is put on hold', () => {
+  assert.equal(uploadCap(true, MAX_DRIVE_BYTES), MAX_DRIVE_BYTES);
+  assert.equal(uploadCap(false, MAX_DRIVE_BYTES), MAX_FILE_BYTES);
+  assert.equal(sentText(120 * 1024 ** 2, 270 * 1024 ** 2), '44% · 120 MB of 270 MB');
+  assert.equal(sentText(5, 5).startsWith('99%'), true);
   let crashes: Record<string, number> = {};
   assert.deepEqual(countCrash(null, crashes), {});
   for (let i = 0; i < MAX_CRASHES; i++) crashes = countCrash('a', crashes);
