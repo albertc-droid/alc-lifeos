@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.59.1 (2026-12-31)
+- **A Contact box** on each person’s page, for their phone, email or handles. Search finds it. It is never sent to any AI, so Buddy can’t tell you a number; look on their page or search.
+
 ## 1.59.0 (2026-12-30)
 - **Tell Buddy about people.** “Priya works at Acme as a designer”, “Talked to Sam about moving house”, “Note about Leo: allergic to peanuts”, “Sam likes matcha”. Buddy saves it to **People** straight away, with an **Undo**, and adds anyone new.
 - **Little notes.** At the top of each person’s page: type a line, tap **Add**, and it’s kept with its date. Edit or remove any of them.

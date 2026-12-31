@@ -134,8 +134,9 @@ const talks = (p: Person, max: number, chars: number) => [...(p.log ?? [])]
   .slice(0, max)
   .map((c) => `${fmtDay(c.date)}: ${squash(c.note!, chars)}`);
 
-/** The boxes on a person's page, after what they do (v1.59.0). `tag`: how Buddy's snapshot names each. */
+/** The boxes on a person's page, after what they do (v1.59.0). `tag`: how Buddy's snapshot names each; null = never sent to an AI. */
 export const DETAILS = [
+  { key: 'contact', label: 'Contact', hint: 'Phone, email, Instagram…', tag: null },
   { key: 'met', label: 'How you met', hint: 'Where, when, through whom', tag: 'met' },
   { key: 'lives', label: 'Where they live', hint: 'City or neighbourhood', tag: 'lives' },
   { key: 'family', label: 'Family and pets', hint: 'Partner, kids, parents, the dog', tag: 'family' },
@@ -185,7 +186,7 @@ export function peopleSummary(people: Person[], today: string, opts: { said?: st
         `last catch-up ${fmtAgo(lastCatchUp(p), today)}`,
         dueRatio(p, today) >= 1 ? 'DUE' : '',
         nb && nb.inDays <= 30 ? `birthday in ${nb.inDays} days${nb.turns ? ` (turns ${nb.turns})` : ''}` : '',
-        ...DETAILS.map((d) => (p[d.key]?.trim() ? `${d.tag}: ${squash(p[d.key]!, close ? 200 : 60)}` : '')),
+        ...DETAILS.map((d) => (d.tag && p[d.key]?.trim() ? `${d.tag}: ${squash(p[d.key]!, close ? 200 : 60)}` : '')),
         p.notes?.trim() ? `notes: ${squash(p.notes, close ? 600 : 140)}` : '',
         p.jots?.length ? `little notes: ${sortedJots(p).slice(0, close ? 10 : 2).map((j) => `${fmtDay(j.date)}: ${squash(j.text, close ? 140 : 80)}`).join(' | ')}` : '',
         said.length ? `talked about: ${said.join(' | ')}` : '',

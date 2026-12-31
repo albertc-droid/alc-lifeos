@@ -132,4 +132,6 @@ test('people: little notes from plain details, search by them, and Undo takes ba
   assert.notEqual(undoPerson({ ...made, likes: 'jazz' }, { id: 'Leo', created: true, job: { now: 'Chef', was: null } }), 'remove');
   assert.deepEqual(sortedJots(after).map((j) => j.id), ['j3', 'j2', 'j1']);
   assert.match(peopleSummary([{ ...sam, likes: 'climbing' }], TODAY, { said: 'Sam?' })[0], /likes: climbing; little notes: .*matcha/);
+  // Contact details never reach an AI (v1.59.1), named or not.
+  assert.doesNotMatch(peopleSummary([{ ...sam, contact: '0800 123' }], TODAY, { said: 'Sam?', onlyNamed: true }).join(), /0800/);
 });
