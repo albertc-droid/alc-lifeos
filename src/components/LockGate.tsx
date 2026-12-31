@@ -2,70 +2,71 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Keyboard, Modal, Platform, StyleSheet, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 import { BuddyFace } from '@/components/Buddy';
+import { motionNote } from '@/components/Motion';
 import { Btn, T } from '@/components/ui';
-import { lockSupported, unlock } from '@/lib/deviceLock';
-import { shouldLock, useLock } from '@/lib/lock';
+import { lockSupported, unlock, type Unlock } from '@/lib/deviceLock';
+import { answered, appMoved, asked, checkBusy, checkEnded, checkShowing, checkStarted, startGate, useLock, type Gate } from '@/lib/lock';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
+
+/** The iPhone simulator check runs with the lock on, so the new native part is really opened before it reaches a phone. */
+const SIM = process.env.EXPO_PUBLIC_SIM_CHECK === '1';
+
+/** Every Face ID / fingerprint check goes through here, so the lock screen knows the system's sheet is up. */
+export async function checkOwner(why: string): Promise<Unlock> {
+  checkStarted();
+  try { return await unlock(why); } finally { checkEnded(Date.now()); }
+}
 
 /**
  * The lock screen (v1.62.0). Drawn over everything, sheets included, when Buddy starts and when it comes back after being
  * away. While Buddy isn't in front it's covered too, so the app switcher shows a blank card, not the journal.
  */
 export function LockGate() {
-  const on = useStore((s) => lockSupported && !!s.settings.lockOn);
-  return on ? <Gate /> : null;
+  const on = useStore((s) => lockSupported && (SIM || !!s.settings.lockOn));
+  return on ? <Cover /> : null;
 }
 
 /** Mounted only while the lock is switched on. */
-function Gate() {
+function Cover() {
   const t = useTheme();
   // Locked from the first frame on a fresh start; not when the switch was just turned on (that took a face or finger).
-  const [locked, setLocked] = useState(() => !useLock.getState().locked && !justTurnedOn());
-  const [away, setAway] = useState(false);
-  const asking = useRef(false);
-  const leftAt = useRef<number | null>(null);
-
-  const ask = async () => {
-    if (asking.current) return;
-    asking.current = true;
-    const r = await unlock('Unlock Buddy');
-    asking.current = false;
-    leftAt.current = null;
-    setAway(false);
-    if (r !== 'no') setLocked(false);
+  const [first] = useState(() => startGate(!justTurnedOn()));
+  const gate = useRef<Gate>(first);
+  const [shown, setShown] = useState(first);
+  const set = (next: Gate) => {
+    gate.current = next;
+    useLock.setState({ locked: next.locked });
+    setShown(next);
   };
 
-  useEffect(() => { useLock.setState({ locked }); if (locked) Keyboard.dismiss(); }, [locked]);
-  useEffect(() => () => useLock.setState({ locked: false }), []);
-
-  // Ask by itself once each time the lock comes up with Buddy in front; after a Cancel it waits for the button.
-  useEffect(() => { if (locked && AppState.currentState === 'active') void ask(); }, [locked]);
+  const ask = async () => {
+    if (checkBusy()) return;
+    set(asked(gate.current));
+    const r = await checkOwner('Unlock Buddy');
+    if (SIM) motionNote(`lock check: ${r}`);
+    set(answered(gate.current, r));
+  };
+  const askIfOwed = () => { if (gate.current.locked && gate.current.owed && AppState.currentState === 'active') void ask(); };
 
   useEffect(() => {
+    useLock.setState({ locked: gate.current.locked });
+    askIfOwed();
     const sub = AppState.addEventListener('change', (state) => {
-      // The system's own Face ID sheet makes Buddy step back for a moment: that isn't leaving.
-      if (asking.current) return;
-      if (state === 'active') {
-        const after = useStore.getState().settings.lockAfter ?? 0;
-        const again = shouldLock(true, leftAt.current, Date.now(), after);
-        setAway(false);
-        leftAt.current = null;
-        if (again) setLocked((was) => { if (was) void ask(); return true; });
-        else if (useLock.getState().locked) void ask();
-      } else {
-        setAway(true);
-        if (state === 'background') leftAt.current ??= Date.now();
-      }
+      const after = useStore.getState().settings.lockAfter ?? 0;
+      set(appMoved(gate.current, state, Date.now(), after, checkShowing(Date.now())));
+      askIfOwed();
     });
-    return () => sub.remove();
+    return () => { sub.remove(); useLock.setState({ locked: false }); };
   }, []);
 
-  if (!locked && !away) return null;
+  useEffect(() => { if (shown.locked) Keyboard.dismiss(); }, [shown.locked]);
+
+  if (!shown.locked && !shown.away) return null;
   const body = (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: t.ground, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 32 }]} accessibilityViewIsModal>
       <BuddyFace size={72} />
-      {locked ? (
+      {shown.locked ? (
         <>
           <T v="title" accessibilityRole="header">Buddy is locked.</T>
           <T v="small" c="mute">Nothing to see here, nosy.</T>

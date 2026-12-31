@@ -16,8 +16,8 @@ import { fmtMoney } from '@/lib/money';
 import { getMoney } from '@/lib/moneyActions';
 import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
-import { noteTurnedOn } from '@/components/LockGate';
-import { canLock, lockSupported, unlock } from '@/lib/deviceLock';
+import { checkOwner, noteTurnedOn } from '@/components/LockGate';
+import { canLock, lockSupported } from '@/lib/deviceLock';
 import { LOCK_AFTER } from '@/lib/lock';
 import { backupJson, readableHtml, type Tables } from '@/lib/exportData';
 import { saveFile } from '@/lib/saveFile';
@@ -74,7 +74,7 @@ function AppLock() {
   const flip = async (next: boolean) => {
     setMsg(null);
     if (next && !(await canLock())) { setMsg('This phone has no passcode, face or fingerprint set up. Add one in the phone’s settings first.'); return; }
-    const r = await unlock(next ? 'Turn on the lock' : 'Turn off the lock');
+    const r = await checkOwner(next ? 'Turn on the lock' : 'Turn off the lock');
     if (r === 'no') return;
     if (next && r !== 'ok') { setMsg('The phone couldn’t check it was you, so the lock stays off.'); return; }
     if (next) noteTurnedOn();
