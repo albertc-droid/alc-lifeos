@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dueRatio, editEntry, entries, latest, removeEntry, hasJot, sortedJots, undoPerson, fmtAgo, fmtBirthday, matchPerson, nextBirthday, parseBirthday, peopleSummary, personSaid, reachOut, tidyJob } from '../src/lib/people.ts';
+import { dueRatio, editEntry, entries, latest, onceText, removeEntry, setOnce, hasJot, sortedJots, undoPerson, fmtAgo, fmtBirthday, matchPerson, nextBirthday, parseBirthday, peopleSummary, personSaid, reachOut, tidyJob } from '../src/lib/people.ts';
 import { aboutSpending, gatherCalls, mayActOn, parseAction, type ActionData } from '../src/lib/buddy.ts';
 import type { Person } from '../src/lib/types.ts';
 
@@ -149,6 +149,12 @@ test('people: every box keeps a dated list, and what was typed before stays', ()
   assert.equal({ ...cleared, ...editEntry(cleared, 'first-likes', 'coffee') }.jots!.find((j) => j.id === 'first-likes')!.text, 'coffee');
   assert.equal(entries({ ...sam, ...removeEntry(sam, 'first-likes') }, 'likes').length, 0);
   assert.equal(entries({ ...sam, ...removeEntry(sam, 'a') }, 'job').length, 1);
+  // A fill-once box (v1.60.1) holds everything in one piece, and typing in it folds in any list lines.
+  const met = { ...sam, met: 'At school', jots: [...sam.jots!, { id: 'm', date: TODAY, text: 'through Priya', about: 'met' as const }] };
+  assert.equal(onceText(met, 'met'), 'At school\nthrough Priya');
+  const typed = { ...met, ...setOnce(met, 'met', 'At school, through Priya') };
+  assert.equal(onceText(typed, 'met'), 'At school, through Priya');
+  assert.deepEqual(typed.jots!.map((j) => j.id), ['a', 'b', 'c']);
   // The AI hears the current job and what it was, never a contact, old or new.
   const line = peopleSummary([sam], TODAY, { said: 'Sam?', onlyNamed: true })[0];
   assert.match(line, /what they do: Chef \(before: Student\)/);
