@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["com.albertcdroid.buddysend.BuddySendModule"]
+  }
+}

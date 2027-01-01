@@ -1,4 +1,4 @@
-// The simulator check's made-up file (simUpload.ios.ts): byte i is (i * 31 + (i >> 12)) & 255, which the check works out
+// The simulator check's made-up file (simUpload.native.ts): byte i is (i * 31 + (i >> 12)) & 255, which the check works out
 // again by itself. Copied in blocks of 4096, because one byte at a time is 60 million steps on a busy machine.
 const BLOCK = 4096;
 

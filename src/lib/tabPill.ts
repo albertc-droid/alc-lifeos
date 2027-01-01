@@ -1,6 +1,6 @@
 // Tab bar pill (v1.18.0): where the finger is, in tabs. Pure, so Node can test it.
 
-/** The tabs share the bar's width equally, with this gap between them (v1.73.0; they were 56 px each before). */
+/** The tabs share the bar's width equally, with this gap between them (v1.77.0; they were 56 px each before). */
 export const TAB_GAP = 2;
 /** The bar's margin from the screen's sides and bottom, as Apple's floating tab bar sits. */
 export const BAR_MARGIN = 21;
