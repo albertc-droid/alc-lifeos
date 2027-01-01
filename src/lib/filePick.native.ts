@@ -5,7 +5,7 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { DriveError } from './drive';
 import { extOf, MAX_PICK } from './files';
 import type { Picked } from './filePickTypes';
@@ -70,17 +70,24 @@ export async function pickPhotos(from: 'library' | 'camera', original = false): 
   return out;
 }
 
-/** Put a picked file in the app's folder until it's uploaded; returns where it now lives. */
+/**
+ * Put a picked file in the app's folder until it's uploaded; returns where it now lives.
+ * iPhone: at once (both places are on the same disk, so nothing is really copied), because Expo's own copy waits in a
+ * line with every other native job and a stuck one would hold the file up (v1.69.2).
+ */
 export async function stage(p: Picked, id: string, ext: string): Promise<string | null> {
   if (typeof p.src !== 'string') return null;
   const dest = new File(folder('files-up'), `${id}${ext ? `.${ext}` : ''}`);
   if (dest.exists) dest.delete();
   const uri = dest.uri;
+  const src = new File(p.src);
+  const now = Platform.OS === 'ios';
   // The picker's spare copy is moved, so a long video isn't on the phone three times.
   if (p.temp) {
-    try { await new File(p.src).move(dest); return uri; } catch { /* copy it instead */ }
+    try { if (now) src.moveSync(dest); else await src.move(dest); return uri; } catch { /* copy it instead */ }
   }
-  await new File(p.src).copy(new File(uri));
+  const to = new File(uri);
+  if (now) new File(p.src).copySync(to); else await new File(p.src).copy(to);
   if (p.temp) dropLocal(p.src);
   return uri;
 }

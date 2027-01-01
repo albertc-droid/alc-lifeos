@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.69.2 (2027-01-01)
+- **iPhone uploads can't get stuck behind something else any more.** If another part of Buddy froze while starting up, an upload could wait for ever without a word. Uploads now have a line of their own, and so does adding a file.
+- **The iPhone needs one reinstall for this.** Android and the website stay as they were.
+
 ## 1.69.1 (2027-01-01)
 - **The ⋯ panel on a note** now slides up and closes with a flick too, like the other pop-ups on iPhone. A tag you were still typing is kept when you close it.
 
