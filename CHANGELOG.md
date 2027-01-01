@@ -4,10 +4,15 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.73.0 (2027-01-01)
+## 1.76.0 (2027-01-01)
 - **Arrange the Hub like your iPhone’s home screen.** Hold any tile: it lifts, the others wiggle, and you can drag it wherever you like while they make room. Hold it near the top or bottom edge and the page scrolls along. Tap **Done** when you’re happy.
 - **Pinning moved in there too.** Drag a tile up into the top rows, or tap its little pin. (Holding a tile used to pin it straight away.) Four still fit; when they’re full, the last one makes room instead of the first.
 - Your order is the same on all your devices. On the computer, hold and drag with the mouse; Escape also means Done.
+
+## 1.74.0 (2027-01-01)
+- **Uploads carry on without Buddy on Android too (with Google Drive).** Add a video, then leave Buddy, lock the phone or switch apps: the phone keeps sending it by itself. A small notification shows how far it is.
+- **Lost the connection?** It goes on from where it was once you’re back online.
+- **Android needs one reinstall for this** (install the new version over the old one). The iPhone and the website stay as they were.
 
 ## 1.72.0 (2027-01-01)
 Seven new things in the toy box. No rush.

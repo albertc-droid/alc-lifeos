@@ -1,15 +1,17 @@
-// Only in the iPhone simulator check's build: a real upload through the iPhone's own part (v1.69.0) to a pretend Google
-// on the same Mac (scripts/pretend-google.mjs). The check leaves Buddy, then closes him, and looks whether the bytes
+// Only in the simulator checks' builds (iPhone: ios-sim-check.yml, Android: android-check.yml): a real upload through the
+// phone's own part to a pretend Google on the same computer (scripts/pretend-google.mjs). The check leaves Buddy, then closes him, and looks whether the bytes
 // keep coming; when Buddy is opened again he must find out by himself that it all arrived.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import { handover } from './handover';
 import { stage } from './filePick.native';
 import { phone } from './phoneUpload';
 import { simBytes } from './simBytes';
 
 const KEY = 'sim-upload';
-const URL = 'http://localhost:8199/up';
+// 10.0.2.2 is the computer the Android emulator runs on.
+const URL = `http://${Platform.OS === 'android' ? '10.0.2.2' : 'localhost'}:8199/up`;
 const MB = 1024 * 1024;
 const SIZE = 60 * MB + 123;
 
@@ -18,7 +20,7 @@ export async function simUpload(what: 'start' | 'carry on'): Promise<void> {
   const say = (text: string) => console.log(`sim-upload: ${text}`);
   try {
     if ((await AsyncStorage.getItem(KEY)) !== (what === 'start' ? null : 'going')) return;
-    if (!phone) { say('FAILED, the iPhone part is missing'); return; }
+    if (!phone) { say('FAILED, the phone\'s part is missing'); return; }
     const file = new File(Paths.document, 'files-up', 'sim.bin'); // where stage() puts it
     if (what === 'start') {
       // Each step is said out loud: a run on GitHub once stopped before the upload without a word (2027-01-01).

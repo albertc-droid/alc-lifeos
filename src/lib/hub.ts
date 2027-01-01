@@ -14,7 +14,7 @@ const valid = (ids: readonly string[] | undefined | null): HubId[] =>
 export interface HubArrangement { pinned: HubId[]; rest: HubId[] }
 
 /**
- * Pinned tiles and the rest, each in the user's own order (v1.73.0). `pinned` missing = the defaults; `rest` missing = the
+ * Pinned tiles and the rest, each in the user's own order (v1.76.0). `pinned` missing = the defaults; `rest` missing = the
  * resting order. A tile the saved order doesn't know (new in an update, or unpinned by an older version) goes right after
  * its neighbour in the resting order, so it turns up where you'd expect and never goes missing.
  */

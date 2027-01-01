@@ -130,7 +130,9 @@ export default function FilesPage() {
         ) : null}
         {busy || note ? <Muted>{note}</Muted> : null}
         <UploadBar />
-        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : alone ? ' Your iPhone sends them by itself, so you can leave Buddy or lock the phone. Just don\'t swipe Buddy away in the app switcher: that pauses it until you open him again.' : ' Keep Buddy open for big ones. If it\'s interrupted, it carries on by itself later.'}`}</Muted>
+        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : alone ? (Platform.OS === 'ios'
+          ? ' Your iPhone sends them by itself, so you can leave Buddy or lock the phone. Just don\'t swipe Buddy away in the app switcher: that pauses it until you open him again.'
+          : ' Your phone sends them by itself, so you can leave Buddy or lock the phone. A small notification shows how far it is.') : ' Keep Buddy open for big ones. If it\'s interrupted, it carries on by itself later.'}`}</Muted>
           : upErr && !note ? <Muted>{upErr}</Muted> : web && sending ? <Muted>Keep this tab open until it's done.</Muted> : null}
         {pending && upErr && !sending ? <Row><Btn small kind="ghost" icon="refresh" label="Try again" a11y="Try the upload again" onPress={retryUploads} /></Row> : null}
         {web && !signedOut ? (

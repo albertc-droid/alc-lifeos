@@ -31,7 +31,7 @@ export interface Tile {
 
 const native = Platform.OS !== 'web';
 
-/** On while the Hub's tiles are being arranged, like an iPhone's home screen (v1.73.0). */
+/** On while the Hub's tiles are being arranged, like an iPhone's home screen (v1.76.0). */
 export const useArranging = create<{ on: boolean }>(() => ({ on: false }));
 export const stopArranging = () => useArranging.setState({ on: false });
 
@@ -60,7 +60,7 @@ interface Drag {
 }
 
 /**
- * The Hub's tiles (v1.73.0): tap one to open it; hold one and it lifts, the others wiggle, and it goes wherever it's
+ * The Hub's tiles (v1.76.0): tap one to open it; hold one and it lifts, the others wiggle, and it goes wherever it's
  * dragged while they make room, like an iPhone's home screen. Up in the top rows it's pinned. Every place comes from
  * `hubLayout` (src/lib/hub.ts) and the tiles glide to it, so they never jump.
  */
