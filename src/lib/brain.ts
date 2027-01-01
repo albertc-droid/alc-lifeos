@@ -302,3 +302,39 @@ export const fmtSecs = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${Stri
 
 /** What another app shared (v1.67.0): tidy line ends, at most 4000 characters. */
 export const sharedText = (v: string) => v.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+
+// ---------- the same link twice (v1.67.2) ----------
+
+/** Bits a share button adds that don't change which page it is. */
+const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|dclid|msclkid|igshid|igsh|mc_cid|mc_eid|ref_src|ref_url)$/i;
+
+/**
+ * A link boiled down to which page it is, so the same one shared twice is spotted: no "https://", "www.", closing slash,
+ * tracking bits or in-page jump; a YouTube video is the same however it was shared.
+ */
+export function linkKey(url: string): string {
+  let s = url.trim().replace(/^https?:\/\//i, '');
+  let hash = '';
+  const at = s.indexOf('#');
+  if (at >= 0) {
+    if (/^#[!/]/.test(s.slice(at))) hash = s.slice(at); // some sites keep the page itself after the #
+    s = s.slice(0, at);
+  }
+  const q = s.indexOf('?');
+  let params = q >= 0 ? s.slice(q + 1).split('&').filter((p) => p && !TRACKING.test(p.split('=')[0])) : [];
+  if (q >= 0) s = s.slice(0, q);
+  const slash = s.indexOf('/');
+  let host = (slash >= 0 ? s.slice(0, slash) : s).toLowerCase().replace(/^www\./, '').replace(/:(80|443)$/, '');
+  let path = slash >= 0 ? s.slice(slash).replace(/\/+$/, '') : '';
+  if (host === 'youtu.be' && path.length > 1) { params = [`v=${path.slice(1)}`, ...params]; host = 'youtube.com'; path = '/watch'; }
+  if (host === 'm.youtube.com') host = 'youtube.com';
+  if (host === 'youtube.com' || host === 'open.spotify.com') params = params.filter((p) => !/^(si|feature|pp|t)=/.test(p));
+  return host + path + (params.length ? `?${params.sort().join('&')}` : '') + hash;
+}
+
+/** What's already on the reading list under this link, if anything. */
+export function findByLink<T extends { url?: string | null; deleted?: boolean }>(reads: T[], url: string | null | undefined): T | undefined {
+  if (!url) return undefined;
+  const key = linkKey(url);
+  return reads.find((r) => !r.deleted && !!r.url && linkKey(r.url) === key);
+}

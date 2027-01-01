@@ -304,7 +304,7 @@ export type BuddyAction =
   | { kind: 'start_focus'; mins: number; title: string | null; taskId: string | null }
   | { kind: 'save_note'; text: string; areaId: string | null }
   | { kind: 'file_note'; noteId: string; as: FileAs; title: string | null; areaId: string | null; due: string | null }
-  | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null }
+  | { kind: 'add_reading'; title: string; by: string | null; readKind: ReadKind; url: string | null; areaId: string | null; /** v1.67.2: the link was there already, so nothing was added */ already?: string }
   /** Drift (v1.36.0): driftId null = a new item called `name` */
   | { kind: 'log_done'; driftId: string | null; name: string; date: string; everyDays: number | null }
   /**
@@ -1350,6 +1350,17 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
     default:
       return null;
   }
+}
+
+/**
+ * A model that saves a link but leaves the address out (v1.67.2): take it from their message, so the list keeps the link
+ * and a repeat is still spotted. Only when the message has one link and one thing was added, so it can't land on the wrong one.
+ */
+export function linkReading(actions: BuddyAction[], said: string | undefined): BuddyAction[] {
+  const links = (said ?? '').match(/https?:\/\/[^\s<>"]+/gi) ?? [];
+  if (links.length !== 1 || actions.filter((a) => a.kind === 'add_reading').length !== 1) return actions;
+  const url = links[0].replace(/[.,;:!?)\]]+$/, '');
+  return actions.map((a) => (a.kind === 'add_reading' && !a.url ? { ...a, url, readKind: a.readKind === 'book' ? kindFromUrl(url) : a.readKind } : a));
 }
 
 // ---------- chat history ----------

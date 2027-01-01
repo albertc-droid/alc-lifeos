@@ -208,6 +208,8 @@ Tests: `tests/promises.test.ts`. No database, server or native change.
 - **Between you two** on a person's page: open promises and waiting items matching their full or first name.
 - **Send to Buddy:** an iPhone Shortcut opens `lifeos://capture?from=share&text=…`. `src/app/+native-intent.tsx` takes the text from the raw link (`src/lib/share.ts`), because the router's params are decoded twice (a link with `%20` broke). Capture starts on Note (a link → reading list), keeps line breaks and #words (`addNote` `verbatim`), and saves only on a tap. Steps in Settings → Send to Buddy. Text and links only. Android would need a native share target (not built).
 
+**Same link twice (v1.67.2):** `linkKey` / `findByLink` (`src/lib/brain.ts`, `tests/samelink.test.ts`) ignore scheme, `www.`, closing slash, tracking bits and in-page jumps, and match YouTube links however shared. `addRead` never adds a link twice. Capture: "Already on your list · …" + **Open it** (with words around the link they're kept as a note). Reading tab: a line with **Open**. Buddy (every route): card "nothing added" with **Open** and no Undo, reply replaced; `linkReading` restores a link the model dropped.
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

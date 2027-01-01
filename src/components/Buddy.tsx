@@ -119,6 +119,7 @@ export function useLook(a: BuddyAction): Look {
   const notes = useStore((s) => s.notes);
   const money = useStore((s) => s.money?.[MONEY_ID]);
   const drift = useStore((s) => s.drift);
+  const reads = useStore((s) => s.reads);
   const area = (id: string | null) => (id ? areas[id]?.name : undefined);
   const d = today();
   const when = (due: string | null) => (due ? dueLabel(due, d).text : null);
@@ -228,7 +229,7 @@ export function useLook(a: BuddyAction): Look {
         details: [outcomeOf(a.outcome)?.label ?? null, a.note].filter(Boolean) as string[] };
     case 'add_reading':
       return { icon: 'library-outline', label: `Reading list · ${a.readKind === 'book' ? 'Book' : a.readKind === 'article' ? 'Article' : a.readKind === 'video' ? 'Video' : a.readKind === 'podcast' ? 'Podcast' : 'Other'}`,
-        doneLabel: 'On your reading list', yes: 'Add it', title: a.title, editable: true, details: [a.by ? `by ${a.by}` : null, area(a.areaId)].filter(Boolean) as string[] };
+        doneLabel: a.already ? 'Already on your list, so nothing added' : 'On your reading list', yes: 'Add it', title: (a.already && reads?.[a.already]?.title) || a.title, editable: true, details: [a.by ? `by ${a.by}` : null, area(a.areaId)].filter(Boolean) as string[] };
   }
 }
 
@@ -279,6 +280,9 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
           <T v="small" c="mute" style={{ flex: 1 }}>{item.status === 'done' ? look.doneLabel : item.status === 'undone' ? 'Undone' : 'Skipped'}</T>
           {item.status === 'done' && item.action.kind === 'start_focus' ? (
             <Btn small kind="quiet" label="Open timer" onPress={() => router.push('/focus')} />
+          ) : null}
+          {item.status === 'done' && item.action.kind === 'add_reading' && item.action.already ? (
+            <Btn small kind="quiet" label="Open" a11y="Open the one on your reading list" onPress={() => router.replace({ pathname: '/read', params: { id: (item.action as { already: string }).already } })} />
           ) : null}
           {item.status === 'done' && item.action.kind === 'log_spend' && item.action.split && item.undo?.remove?.[0] ? (
             <Btn small kind="quiet" label="Open" a11y="Open this split to edit or share it" onPress={() => router.replace({ pathname: '/split', params: { id: item.undo!.remove![0].id } })} />

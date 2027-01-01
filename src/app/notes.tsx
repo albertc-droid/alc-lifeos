@@ -7,7 +7,7 @@ import { Jot, newNote, NoteRow } from '@/components/Brain';
 import { ActionCard } from '@/components/Buddy';
 import { Btn, Callout, Chip, Empty, Field, GlassIconButton, Muted, Row, Screen, Section, Segmented, T, Tag } from '@/components/ui';
 import { fmtWhere, inboxNotes, kindLabel, liveHighlights, READ_KINDS, searchBrain } from '@/lib/brain';
-import { addRead, fileNote, patchHighlight, smooth, turnNote } from '@/lib/brainActions';
+import { addRead, listedRead, fileNote, patchHighlight, smooth, turnNote } from '@/lib/brainActions';
 import { decideSort, sortInbox, useSort } from '@/lib/brainBuddy';
 import { useBuddy } from '@/lib/buddyStore';
 import { selectAreas, selectNotes, selectReads, useStore } from '@/lib/store';
@@ -169,9 +169,12 @@ function NewNoteRow({ label, onPress }: { label: string; onPress: () => void }) 
 
 function ReadingTab({ reads }: { reads: Read[] }) {
   const [line, setLine] = useState('');
+  const [already, setAlready] = useState<Read | null>(null);
   const add = () => {
-    const r = addRead(line);
+    const old = listedRead(line); // the same link again (v1.67.2): say so rather than add it twice
+    const r = old ?? addRead(line);
     if (r) setLine('');
+    setAlready(old ?? null);
   };
   const groups: { label: string; list: Read[] }[] = [
     { label: 'Reading now', list: reads.filter((r) => r.status === 'reading') },
@@ -183,11 +186,18 @@ function ReadingTab({ reads }: { reads: Read[] }) {
       <View style={{ gap: 6 }}>
         <Row>
           <View style={{ flex: 1 }}>
-            <Field value={line} onChangeText={setLine} onSubmitEditing={add} returnKeyType="done" placeholder="Meditations by Marcus Aurelius, or paste a link" accessibilityLabel="Add to reading list" autoCapitalize="sentences" />
+            <Field value={line} onChangeText={(v) => { setLine(v); if (v) setAlready(null); }} onSubmitEditing={add} returnKeyType="done" placeholder="Meditations by Marcus Aurelius, or paste a link" accessibilityLabel="Add to reading list" autoCapitalize="sentences" />
           </View>
           <Btn label="Add" icon="add" onPress={add} disabled={!line.trim()} />
         </Row>
-        <Muted style={{ fontSize: 13 }}>“Title by Author”, or a link. Add #article, #video or #podcast if it isn't a book.</Muted>
+        {already ? (
+          <Row style={{ alignItems: 'center' }}>
+            <Muted style={{ fontSize: 13, flex: 1 }}>Already on your list: {already.title}</Muted>
+            <Btn small kind="quiet" label="Open" a11y="Open the one on your reading list" onPress={() => router.push({ pathname: '/read', params: { id: already.id } })} />
+          </Row>
+        ) : (
+          <Muted style={{ fontSize: 13 }}>“Title by Author”, or a link. Add #article, #video or #podcast if it isn't a book.</Muted>
+        )}
       </View>
       {reads.length ? groups.filter((g) => g.list.length).map((g) => (
         <Section key={g.label} label={`${g.label} · ${g.list.length}`} gap={0}>{g.list.map((r) => <ReadRow key={r.id} r={r} />)}</Section>
