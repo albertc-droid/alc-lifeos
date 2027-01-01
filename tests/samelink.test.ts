@@ -1,4 +1,4 @@
-// v1.67.2: the same link twice is spotted, however it was shared.
+// v1.68.1: the same link twice is spotted, however it was shared.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { findByLink, linkKey } from '../src/lib/brain.ts';

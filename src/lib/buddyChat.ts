@@ -566,7 +566,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       else turnNote(a.noteId, a.as, { title: a.title, areaId: a.areaId ?? undefined, due: a.due });
       return undefined;
     case 'add_reading': {
-      // Already there (v1.67.2): add nothing, and give no Undo, which would remove the one they had.
+      // Already there (v1.68.1): add nothing, and give no Undo, which would remove the one they had.
       const old = listedRead(a.url ?? a.title);
       if (old) { a.already = old.id; return undefined; }
       const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });

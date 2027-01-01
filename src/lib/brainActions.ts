@@ -98,7 +98,7 @@ export function turnNote(id: string, as: TurnInto, o: { title?: string | null; a
 
 // ---------- reading ----------
 
-/** The reading-list item this line's link is already on, if any (v1.67.2). */
+/** The reading-list item this line's link is already on, if any (v1.68.1). */
 export function listedRead(line: string): Read | undefined {
   const s = useStore.getState();
   return findByLink(Object.values(s.reads ?? {}), parseReadLine(line, selectAreas(s))?.url);

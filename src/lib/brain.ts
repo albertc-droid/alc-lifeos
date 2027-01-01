@@ -303,7 +303,7 @@ export const fmtSecs = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${Stri
 /** What another app shared (v1.67.0): tidy line ends, at most 4000 characters. */
 export const sharedText = (v: string) => v.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
 
-// ---------- the same link twice (v1.67.2) ----------
+// ---------- the same link twice (v1.68.1) ----------
 
 /** Bits a share button adds that don't change which page it is. */
 const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|dclid|msclkid|igshid|igsh|mc_cid|mc_eid|ref_src|ref_url)$/i;

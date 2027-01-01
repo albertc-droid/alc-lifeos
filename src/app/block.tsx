@@ -24,6 +24,8 @@ export default function BlockEditor() {
   const start = parseTime(timeText);
   const ok = !!title.trim() && start !== null && start + mins <= DAY_END;
   const close = () => closeSheet('/time');
+  const draft = JSON.stringify([title, timeText, mins, lenText, areaId, focus]);
+  const [opened] = useState(draft);
 
   const nudge = (by: number) => { if (start !== null) setTimeText(fmtTime(clampDay(start + by, mins))); };
   const save = () => {
@@ -33,7 +35,7 @@ export default function BlockEditor() {
   };
 
   return (
-    <Sheet title={existing ? 'Edit block' : 'New block'} onClose={close}
+    <Sheet title={existing ? 'Edit block' : 'New block'} onClose={close} unsaved={draft !== opened}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
           {existing ? <ConfirmBtn label="Delete" onConfirm={() => { removeBlock(existing.id); close(); }} /> : <View />}

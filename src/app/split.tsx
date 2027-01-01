@@ -14,12 +14,13 @@ export default function SplitSheet() {
   const [draft] = useState(takeSplitDraft);
   const [saved, setSaved] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const spend = useStore((s) => { const x = s.spends?.[saved ?? id ?? '']; return x && !x.deleted ? x : undefined; });
   const view = !!spend?.split && !editing;
   return (
-    <Sheet title={view ? 'Split bill' : 'Split a bill'} onClose={() => closeSheet()}>
+    <Sheet title={view ? 'Split bill' : 'Split a bill'} onClose={() => closeSheet()} unsaved={!view && dirty}>
       {view ? <SplitView spend={spend!} onEdit={() => setEditing(true)} />
-        : <SplitEditor spend={spend} draft={draft} snap={receipt === '1' && !saved} onSaved={(x) => { setSaved(x); setEditing(false); router.setParams({ id: x }); }} />}
+        : <SplitEditor spend={spend} draft={draft} onDirty={setDirty} snap={receipt === '1' && !saved} onSaved={(x) => { setSaved(x); setEditing(false); router.setParams({ id: x }); }} />}
     </Sheet>
   );
 }

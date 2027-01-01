@@ -96,7 +96,7 @@ export default function Capture() {
   }, [params.at]);
   const areas = useStore(useShallow(selectAreas));
   const k = KINDS.find((x) => x.value === kind)!;
-  // A link that's on the reading list already (v1.67.2): on its own there's nothing to save, only to open; with words
+  // A link that's on the reading list already (v1.68.1): on its own there's nothing to save, only to open; with words
   // around it, the words are kept as a note.
   const reads = useStore((s) => s.reads);
   const link = kind === 'note' && isUrl(text.trim().split(/\s+/).pop() ?? '');
@@ -130,6 +130,7 @@ export default function Capture() {
   return (
     <Sheet
       title={shared ? 'Send to Buddy' : 'Capture'}
+      unsaved={!!text.trim()}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
           {kind === 'task' ? (

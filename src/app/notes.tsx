@@ -171,7 +171,7 @@ function ReadingTab({ reads }: { reads: Read[] }) {
   const [line, setLine] = useState('');
   const [already, setAlready] = useState<Read | null>(null);
   const add = () => {
-    const old = listedRead(line); // the same link again (v1.67.2): say so rather than add it twice
+    const old = listedRead(line); // the same link again (v1.68.1): say so rather than add it twice
     const r = old ?? addRead(line);
     if (r) setLine('');
     setAlready(old ?? null);

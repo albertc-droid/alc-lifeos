@@ -275,7 +275,7 @@ export default function NotePage() {
 
       {details && n ? (
         <Modal visible transparent animationType="fade" onRequestClose={() => setDetails(false)} statusBarTranslucent>
-          <Sheet title="Note" onClose={() => setDetails(false)}>
+          <Sheet inModal title="Note" onClose={() => setDetails(false)}>
             <Details n={n} onGone={() => { setDetails(false); leave(); }} />
           </Sheet>
         </Modal>

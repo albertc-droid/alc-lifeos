@@ -132,7 +132,6 @@ export default function TaskEditor() {
     <Sheet
       title={existing ? 'Edit task' : 'New task'}
       onClose={close}
-      apple
       unsaved={draft !== opened || (!existing && !!params.title)}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>

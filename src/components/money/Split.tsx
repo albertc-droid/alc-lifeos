@@ -192,7 +192,8 @@ function PhotoBill({ auto, photo, onRead }: { auto?: boolean; photo?: Photo | nu
 interface Line extends SplitItem { id: string }
 
 /** `spend`: an existing one to split or re-split. `draft`: from a receipt. `snap`: open the camera. `onSaved` gets the spend's id. */
-export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; draft?: SplitDraft | null; snap?: boolean; onSaved: (id: string) => void }) {
+/** `onDirty`: told whether there's work here that would be lost by closing (a read receipt, names, items). */
+export function SplitEditor({ spend, draft, snap, onSaved, onDirty }: { spend?: Spend; draft?: SplitDraft | null; snap?: boolean; onSaved: (id: string) => void; onDirty?: (dirty: boolean) => void }) {
   const t = useTheme();
   const m = useMoney();
   const { f } = useMoneyFmt();
@@ -219,6 +220,11 @@ export function SplitEditor({ spend, draft, snap, onSaved }: { spend?: Spend; dr
   // A receipt read right here (v1.50.0).
   const [shot, setShot] = useState<{ read: Draft; photo: Photo } | null>(null);
   const keep = useStore((s) => !!s.settings.keepReceipts);
+
+  const work = JSON.stringify([total, note, others, payer, mode, custom, items.map((x) => [x.name, x.price, x.who])]);
+  const [opened] = useState(work);
+  const dirty = work !== opened || !!shot || !!draft;
+  useEffect(() => onDirty?.(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fill = (read: Draft, photo: Photo) => {
     smooth();
