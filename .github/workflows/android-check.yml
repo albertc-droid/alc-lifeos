@@ -63,6 +63,8 @@ jobs:
     needs: droid-build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd # the tools disagree about the usual place
     strategy:
       fail-fast: false
       matrix:
@@ -81,9 +83,11 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | $SDK/sdkmanager --install "$IMG" emulator platform-tools > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | $SDK/avdmanager create avd -n phone -k "$IMG" -d pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
+          sleep 20; pgrep -f 'avd phone' > /dev/null || { cat emulator.log; exit 1; }
           timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emulator.log; exit 1; }
           sleep 15
       - name: Upload with Buddy open, left, offline, swiped away and killed
