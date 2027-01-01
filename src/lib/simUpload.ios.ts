@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import { handover } from './handover';
+import { stage } from './filePick.native';
 import { phone } from './phoneUpload';
 import { simBytes } from './simBytes';
 
@@ -18,11 +19,19 @@ export async function simUpload(what: 'start' | 'carry on'): Promise<void> {
   try {
     if ((await AsyncStorage.getItem(KEY)) !== (what === 'start' ? null : 'going')) return;
     if (!phone) { say('FAILED, the iPhone part is missing'); return; }
-    const file = new File(Paths.document, 'sim-upload.bin');
+    const file = new File(Paths.document, 'files-up', 'sim.bin'); // where stage() puts it
     if (what === 'start') {
       // Each step is said out loud: a run on GitHub once stopped before the upload without a word (2027-01-01).
       say('making the file');
-      file.write(simBytes(SIZE));
+      const picked = new File(Paths.cache, 'picked.bin');
+      picked.writeSync(simBytes(SIZE)); // not write(): that waits in Expo's shared line
+      // Both ways a picked file gets into Buddy's folder: copied, and (the picker's spare copy) moved.
+      const p = { name: 'picked.bin', size: SIZE, mime: '', src: picked.uri };
+      const copy = new File((await stage(p, 'simcopy', 'bin'))!);
+      if (copy.size !== SIZE || !picked.exists) { say('FAILED, the copy went wrong'); return; }
+      copy.delete();
+      await stage({ ...p, temp: true }, 'sim', 'bin');
+      if (file.size !== SIZE || picked.exists) { say('FAILED, the move went wrong'); return; }
       await AsyncStorage.setItem(KEY, 'going');
       say('file made, asking the phone what it is busy with');
     }

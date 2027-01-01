@@ -9,12 +9,12 @@ export async function saveFile(name: string, mime: string, text: string): Promis
   if (Platform.OS === 'android') {
     let folder: Directory;
     try { folder = await Directory.pickDirectoryAsync(); } catch { return 'cancelled'; }
-    folder.createFile(name, mime).write(text);
+    await folder.createFile(name, mime).write(text);
     return 'saved';
   }
   const file = new File(Paths.cache, name);
   file.create({ overwrite: true });
-  file.write(text);
+  await file.write(text);
   const done = await Share.share({ url: file.uri });
   return done.action === Share.dismissedAction ? 'cancelled' : 'saved';
 }
