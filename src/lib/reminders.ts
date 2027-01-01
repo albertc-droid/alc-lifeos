@@ -9,7 +9,9 @@ import { nextBirthday } from './people.ts';
 import { baseOf, comingDays } from './repeat.ts';
 import { flatten, warnOf, whenText } from './renewals.ts';
 import { clockMinutes } from './timeWords.ts';
-import type { Asset, Bill, Decision, Letter, Person, Task } from './types.ts';
+import { dayOf, liveExperiments, phaseOf } from './experiment.ts';
+import { meetBuzz, meetings, MEET_BEFORE, type MeetItem } from './meet.ts';
+import type { Asset, Bill, Decision, Experiment, Letter, Person, Spend, Task } from './types.ts';
 
 /** iOS keeps at most 64 waiting notifications per app; the daily check-in and the focus timer need two of them. */
 export const MAX_TASKS = 40;
@@ -19,11 +21,15 @@ export const HEADS_UP_DAYS = 60;
 /** How far ahead a repeating task is set (the soonest 40 of all tasks win). */
 export const REPEAT_DAYS = 400;
 export const DEFAULT_HEADS_UP = 9;
+/** People about to be met, and the evening question of an experiment (v1.72.0). They share the heads-ups' room. */
+export const MAX_MEETS = 6;
+export const MAX_TRIALS = 5;
+export const TRIAL_HOUR = 20;
 
 export interface PlannedReminder {
   /** Stable for the same reminder, so a change replaces it rather than adding a second one */
   id: string;
-  kind: 'task' | 'headsUp';
+  kind: 'task' | 'headsUp' | 'meet' | 'trial';
   /** When it goes off, ms */
   at: number;
   title: string;
@@ -42,6 +48,11 @@ export interface ReminderData {
   letters?: Letter[];
   /** Say on the 1st that last month's recap is ready (v1.56.0) */
   recaps?: boolean;
+  /** Timed things in the calendar and day plan (v1.72.0), to spot who they're about to meet */
+  plans?: MeetItem[];
+  /** For who owes whom; never an amount on a lock screen */
+  spends?: Spend[];
+  experiments?: Experiment[];
 }
 export interface ReminderOptions { now: number; today: string; tasks: boolean; headsUp: boolean; headsUpHour: number }
 
@@ -96,6 +107,10 @@ export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: st
     if (x.deleted || x.openedOn || !isValidYmd(x.openOn)) continue;
     add(x.openOn, 'A letter from past you is ready to open', '/letters');
   }
+  for (const x of d.experiments ?? []) {
+    if (x.deleted || x.verdict || x.stoppedOn) continue;
+    add(addDays(x.start, x.days), `Experiment done: ${x.name}. Keep it or drop it?`, `/experiments?id=${encodeURIComponent(x.id)}`);
+  }
   if (d.goalsOn && isValidYmd(d.goalsOn)) add(d.goalsOn, 'Three months on: which goals still matter?', '/reset');
   if (d.recaps) {
     for (let month = monthOf(today); `${month}-01` <= last; month = addMonths(month, 1)) {
@@ -145,9 +160,23 @@ export function planReminders(d: ReminderData, o: ReminderOptions): PlannedRemin
       body: single ? 'Tap to open it in Buddy.' : clip(lines.map((l) => l.text).join(' · '), 240),
       url: single ? lines[0].url : '/',
     }];
-  }).sort((a, b) => a.at - b.at).slice(0, MAX_HEADS_UPS);
+  }).sort((a, b) => a.at - b.at);
 
-  return [...tasks, ...heads].sort((a, b) => a.at - b.at);
+  const meets: PlannedReminder[] = !o.headsUp ? [] : meetings((d.plans ?? []).filter((p) => p.date >= o.today), d.people).flatMap((m) => {
+    const at = momentOf(m.date, m.start) - MEET_BEFORE * 60_000;
+    const say = at >= soon ? meetBuzz(m, { tasks: d.tasks, spends: d.spends ?? [], today: m.date }) : null;
+    return say ? [{ id: `meet:${m.id}`, kind: 'meet' as const, at, ...say, url: m.people.length > 1 ? '/' : `/person?id=${encodeURIComponent(m.people[0].id)}` }] : [];
+  }).slice(0, MAX_MEETS);
+
+  // One question an evening while an experiment runs, and none once today is answered.
+  const trials: PlannedReminder[] = !o.headsUp ? [] : Array.from({ length: MAX_TRIALS }, (_, i) => addDays(o.today, i)).flatMap((day) => {
+    const on = liveExperiments(d.experiments ?? [], day).filter((x) => phaseOf(x, day) === 'on' && !x.checks?.[day]);
+    const at = momentOf(day, TRIAL_HOUR * 60);
+    if (!on.length || at < soon) return [];
+    return [{ id: `trial:${day}`, kind: 'trial' as const, at, title: 'Did you stick to it today?', body: clip(on.map((x) => `${x.name} (day ${dayOf(x, day)} of ${x.days})`).join(' · '), 200), url: '/experiments' }];
+  });
+
+  return [...tasks, ...heads.slice(0, MAX_HEADS_UPS - meets.length - trials.length), ...meets, ...trials].sort((a, b) => a.at - b.at);
 }
 
 /** Ours start with this, so the daily check-in and the focus timer are never touched. */

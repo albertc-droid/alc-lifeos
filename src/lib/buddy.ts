@@ -23,11 +23,12 @@ import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { progressText, splitItems } from './checklist.ts';
 import { tripSummary, currentTrip } from './trips.ts';
+import { experimentSummary } from './experiment.ts';
 import { chaseDay, dropDangling, promiseDay, promiseSaid, waitingSaid } from './waiting.ts';
 import { findRepeat, repeatFrom, repeatText, startRepeat, withoutRepeat, type RepeatHit } from './repeat.ts';
 import { cleanClock, findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
-import type { Area, Asset, AssetKind, CatchUp, Coll, Decision, DecisionOutcome, Drift, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Repeat, Review, Spark, SpendSplit, Task, Telos, Trip } from './types.ts';
+import type { Area, Asset, AssetKind, CatchUp, Coll, Decision, DecisionOutcome, Drift, Experiment, Entry, Fact, Friction, Goal, Habit, Health, Journal, Note, Person, Read, ReadKind, Repeat, Review, Spark, SpendSplit, Task, Telos, Trip } from './types.ts';
 import { biggestGaps, fmtGap, frictionInWeek, targetOf } from './why.ts';
 
 // ---------- personality ----------
@@ -325,6 +326,11 @@ export type BuddyAction =
    */
   | { kind: 'person'; personId: string | null; name: string; job: string | null; note: string | null; talked: CatchUp['kind'] | null; date: string; unsure?: boolean }
   /** How a decision turned out (v1.40.0), through save_note with decision_id + outcome */
+  /** Snap anything (v1.72.0): a trip read off a booking */
+  | { kind: 'add_trip'; name: string; from: string; to: string; notes?: string | null }
+  /** An experiment to run (v1.72.0), and one more use of something whose cost per use is tracked. Both are made by the app. */
+  | { kind: 'experiment'; name: string; days: number; start: string }
+  | { kind: 'used'; gearId: string; name: string; date: string }
   | { kind: 'decision_review'; decisionId: string; title: string; outcome: DecisionOutcome; note: string | null; on: string }
   | { kind: 'renewal'; assetId: string | null; dateId: string | null; thing: string; label: string; assetKind: AssetKind; due: string; was: string | null; renewedOn: string | null; everyMonths: number | null };
 
@@ -1405,7 +1411,7 @@ export interface ChatMsg {
   /** Buddy flipped a coin (easter egg, v1.57.0): drawn under the reply */
   coin?: 'heads' | 'tails';
   /** A page the app's own answer points to (v1.53.0): a button under it (never sent to the model) */
-  open?: { label: string; path: '/spare' | '/money'; params: Record<string, string> };
+  open?: { label: string; path: '/spare' | '/money' | '/experiments' | '/gear'; params?: Record<string, string> };
   /** Which brain and model really answered this reply (v1.25.1), shown on top of the chat (never sent to the model). */
   route?: Route;
   /** Online lookups made for this reply (v1.24.0): shown under it with their sources; the answers go back into the history. */
@@ -1481,6 +1487,8 @@ export interface BuddyData {
   facts?: Fact[];
   /** Trips (v1.61.0); the one on now is mentioned with its money, only when Buddy may see money */
   trips?: Trip[];
+  /** Experiments (v1.72.0): the ones running */
+  experiments?: Experiment[];
   /** Second brain: notes (with the inbox) and the reading list */
   brain?: { notes: Note[]; reads: Read[] };
   /** Their last few messages (v1.59.0): the people named there are put first */
@@ -1539,6 +1547,10 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   // Decisions (v1.40.0) are in the lean snapshot too (titles and dates only), so every brain can log one and record how it turned out.
   const dcs = decisionSummary(d.decisions ?? [], today, { lean });
   if (dcs.length) L.push('', 'DECISIONS (their decision journal; LOOK BACK DUE = the day they set to look back has come. When it fits, once, ask how that one turned out, and when they tell you, save_note it with its c: id and an outcome. Never judge the decision by its outcome alone):', ...dcs);
+
+  // Experiments (v1.72.0), in the lean snapshot too: it's a line or two.
+  const xs = experimentSummary(d.experiments ?? [], today);
+  if (xs.length) L.push('', 'EXPERIMENTS (one change they are trying for a while; the app asks daily and compares before and after. Cheer it on when it fits; never call the result early):', ...xs);
 
   const ms = d.money && !lean ? moneySummary(d.money, today) : [];
   if (ms.length) L.push('', 'MONEY (typed in by them; be practical and kind, never preachy; OVER = over budget; for a wait-list item whose cooling-off is over, ask if they still want it):', ...ms);

@@ -20,6 +20,8 @@ import { coinResult, eggSaid, MEMENTO_LINES, niceThing, type Said } from './eggs
 import { findEgg, wear } from './eggStore';
 import { fmtMoney } from './money';
 import { spareAsk, spareIdeas, spareReply } from './spare';
+import { experimentSaid } from './experiment';
+import { gearLine, gearState, usedSaid } from './gear';
 import { spareData } from './spareData';
 import { moneyWeather, SKY_NAME, weatherAsk, weatherHeadline, weatherTip } from './weather';
 import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
@@ -53,6 +55,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       assets: Object.values(s.assets ?? {}),
       trips: Object.values(s.trips ?? {}),
       decisions: Object.values(s.decisions ?? {}),
+      experiments: Object.values(s.experiments ?? {}),
       facts: Object.values(s.facts ?? {}),
       said: useBuddy.getState().chat.filter((m) => m.role === 'user').slice(-3).map((m) => m.text).join('\n'),
     },
@@ -91,6 +94,10 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   if (weatherAsk(msg)) { answerWeather(); return; }
   const free = spareAsk(msg);
   if (free !== null) { answerSpare(free); return; }
+  const trial = experimentSaid(msg, today());
+  if (trial) { answerExperiment(trial, day); return; }
+  const used = usedSaid(msg, Object.values(useStore.getState().gear ?? {}));
+  if (used) { answerUsed(used.gear.id, used.yesterday ? addDays(today(), -1) : today(), day); return; }
   const past = historyAsk(msg, today());
   if (past && answerHistory(past)) return;
   await runBuddy(day);
@@ -187,6 +194,35 @@ function answerSpare(minutes: number): void {
   say(spareReply(minutes, spareIdeas(minutes, spareData(day), day)), {
     brief: '[Note from the app: it suggested something of theirs to do with their spare time.]',
     open: { label: 'Start one', path: '/spare', params: { mins: String(minutes) } },
+  });
+}
+
+/** "Start an experiment: no coffee after 2pm" (v1.72.0): the app sets it up by itself, so it works on every AI route. */
+function answerExperiment(p: { name: string; days: number; start: string }, day: string): void {
+  const action: BuddyAction = { kind: 'experiment', ...p };
+  const undo = applyAction(action, day);
+  tap();
+  say(`You’re on. ${p.days} days${p.start === today() ? ', starting today' : ''}. I’ll ask each day whether you stuck to it, then we look at what changed.`, {
+    actions: [{ id: uid(), name: 'save_note', input: {}, action, status: 'done', auto: true, undo }],
+    open: { label: 'See the experiment', path: '/experiments' },
+  });
+}
+
+/** "Used the air fryer" (v1.72.0): one more use of something they track. No AI is asked, and none hears the price. */
+function answerUsed(gearId: string, date: string, day: string): void {
+  const g = useStore.getState().gear?.[gearId];
+  if (!g) return;
+  const action: BuddyAction = { kind: 'used', gearId, name: g.name, date };
+  const undo = applyAction(action, day);
+  tap();
+  const s = useStore.getState();
+  const now = s.gear[gearId];
+  const st = gearState(now, s.habits, today());
+  const f = (n: number) => fmtMoney(n, getMoney().currency);
+  say(s.money?.main?.buddy === false || st.per === null ? 'Counted.' : `Counted. That’s ${f(st.per)} a use so far. ${gearLine(now, st, f)}`, {
+    actions: [{ id: uid(), name: 'save_note', input: {}, action, status: 'done', auto: true, undo }],
+    brief: `[Note from the app: it counted one more use of their ${g.name}.]`,
+    open: { label: 'Cost per use', path: '/gear' },
   });
 }
 
@@ -572,6 +608,22 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });
       if (r) useStore.getState().patch('reads', r.id, { by: a.by, kind: a.readKind });
       return r ? { remove: [{ coll: 'reads', id: r.id }] } : undefined;
+    }
+    case 'add_trip': {
+      const id = uid();
+      s.upsert('trips', { id, name: a.name, from: a.from, to: a.to, budget: null, ...(a.notes ? { notes: a.notes } : {}), createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'trips', id }] };
+    }
+    case 'experiment': {
+      const id = uid();
+      s.upsert('experiments', { id, name: a.name, start: a.start, days: a.days, checks: {}, verdict: null, createdAt: now, updatedAt: now });
+      return { remove: [{ coll: 'experiments', id }] };
+    }
+    case 'used': {
+      const g = s.gear?.[a.gearId];
+      if (!g || g.deleted) return undefined;
+      s.patch('gear', g.id, { log: { ...g.log, [a.date]: (g.log?.[a.date] ?? 0) + 1 } });
+      return { patch: [{ coll: 'gear', id: g.id, changes: { log: g.log ?? {} } }] };
     }
     case 'log_done': {
       const d = a.driftId ? s.drift?.[a.driftId] : undefined;

@@ -24,7 +24,8 @@ import { defaultMonth } from '@/lib/recap';
 import { reachOut } from '@/lib/people';
 import { currentTrip, tripPhase } from '@/lib/trips';
 import { letterState, readyLetters } from '@/lib/letters';
-import { selectLetters, selectTrips, selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
+import { liveExperiments, dayOf, phaseOf } from '@/lib/experiment';
+import { selectExperiments, selectLetters, selectTrips, selectAssets, selectDecisions, selectFiles, selectDrift, selectHabits, selectNotes, selectPeople, selectReads, selectSpends, today, useStore } from '@/lib/store';
 import { driftState, dueDrift, dueText } from '@/lib/drift';
 import { comingUp, flatten, renewalState, statusText } from '@/lib/renewals';
 import { fmtSize, totals } from '@/lib/files';
@@ -115,6 +116,9 @@ function useTiles(d: string): Tile[] {
   const letters = useStore(useShallow(selectLetters));
   const ready = readyLetters(letters, d).length;
   const sealed = letters.filter((l) => letterState(l, d) === 'sealed').length;
+  const allTests = useStore(useShallow(selectExperiments));
+  const test = liveExperiments(allTests, d)[0];
+  const testPhase = test ? phaseOf(test, d) : null;
   const filesUp = usePendingCount();
   const m = useMoney();
   const entries = useStore((s) => s.entries);
@@ -262,6 +266,11 @@ function useTiles(d: string): Tile[] {
       id: 'letters', title: 'Letters', icon: 'mail-outline', color: '#A855F7', alert: !!ready,
       glance: ready ? 'One is ready to open' : sealed ? `${sealed} sealed` : 'Write to future you',
       open: () => router.push('/letters'),
+    }),
+    tile({
+      id: 'experiments', title: 'Experiments', icon: 'flask-outline', color: '#10B981', alert: testPhase === 'over',
+      glance: !test ? (allTests.length ? `${allTests.length} done. Try another?` : 'Change one thing for two weeks') : testPhase === 'over' ? `${test.name}: what’s the verdict?` : testPhase === 'ahead' ? `${test.name}, starting soon` : `${test.name} · day ${dayOf(test, d)} of ${test.days}`,
+      open: () => router.push('/experiments'),
     }),
     tile({
       id: 'review', title: due ? 'Plan your week' : 'Weekly review', icon: due ? 'calendar-outline' : 'stats-chart-outline', color: '#3B82F6', alert: !!due,

@@ -9,12 +9,13 @@ import {
 } from '@/components/ui';
 import { addDays, daysBetween, fmtDay } from '@/lib/dates';
 import {
-  ACCOUNT_KINDS, accountKind, CURRENCIES, dueText, EVERY, fmtMonth, fmtMonthShort, monthlyCost, monthOf, netWorth, parseAmount, parseDue, parseWant, potPlan,
+  ACCOUNT_KINDS, accountKind, CURRENCIES, dueText, EVERY, fmtMoney, fmtMonth, fmtMonthShort, monthlyCost, monthOf, netWorth, parseAmount, parseDue, parseWant, potPlan,
   potSaved, savedByWaiting, WAITS, wantsReady, wantsWaiting, worthSeries, worthStart,
 } from '@/lib/money';
 import { addToPot, confirmWorth, decideWant, getMoney, payBillNow, setMoney, setWorthValue, smooth } from '@/lib/moneyActions';
 import { selectBills, selectWants, selectWorth, today, uid, useStore } from '@/lib/store';
 import type { AccountKind, BillEvery, MoneyCategory, Pot, Want } from '@/lib/types';
+import { workRate } from '@/lib/workHours';
 import { useTheme } from '@/theme';
 import { DISPLAY } from './kit';
 
@@ -379,6 +380,24 @@ function WantRow({ w, d, ready }: { w: Want; d: string; ready?: boolean }) {
 
 // ---------- settings ----------
 
+/** Price in hours (v1.72.0): what an hour of their work is worth. Empty boxes fall back to the last salary logged and 40 hours. */
+function WorkHours() {
+  const m = useMoney();
+  const [pay, setPay] = useState(m.work?.pay ? String(m.work.pay) : '');
+  const [hours, setHours] = useState(m.work?.hours ? String(m.work.hours) : '');
+  const keep = (changes: { pay?: number | null; hours?: number | null }) => setMoney({ work: { ...getMoney().work, ...changes } });
+  const rate = workRate({ work: { pay: pay.trim() ? parseAmount(pay) : null, hours: Number(hours) || null } }, 0);
+  return (
+    <Section label="Price in hours" gap={8} hint="Can I afford it? also says how long you’d work for it. Leave these empty to use the last salary you logged and a 40-hour week. Never sent to an AI.">
+      <Row>
+        <View style={{ flex: 2 }}><Field value={pay} onChangeText={(v) => { setPay(v); keep({ pay: v.trim() ? parseAmount(v) : null }); }} placeholder="Pay a month: 12jt" keyboardType="numbers-and-punctuation" accessibilityLabel="Your pay a month" /></View>
+        <View style={{ flex: 1 }}><Field value={hours} onChangeText={(v) => { setHours(v); const n = Number(v.replace(',', '.')); keep({ hours: n > 0 && n <= 120 ? n : null }); }} placeholder="40 h a week" keyboardType="decimal-pad" accessibilityLabel="Hours you work a week" /></View>
+      </Row>
+      {rate ? <Muted>{`An hour of your work is about ${fmtMoney(Math.round(rate.rate), m.currency)}.`}</Muted> : null}
+    </Section>
+  );
+}
+
 export function MoneySettingsToggle({ start = false }: { start?: boolean }) {
   const t = useTheme();
   const m = useMoney();
@@ -397,6 +416,7 @@ export function MoneySettingsToggle({ start = false }: { start?: boolean }) {
         <Section label="Buddy" gap={8} hint="Buddy reads totals, budgets, bills, pots, net worth and the wait list (never notes) to nudge you and mention money in the morning briefing.">
           <Row><Chip label="Buddy can see my money" active={m.buddy !== false} accessibilityRole="checkbox" onPress={() => setMoney({ buddy: m.buddy === false })} /></Row>
         </Section>
+        <WorkHours />
         <Section label="Categories" gap={2}>
           {m.categories.map((c) => (
             <Row key={c.id} style={{ minHeight: 44, borderBottomWidth: 1, borderColor: t.lineSoft }}>
