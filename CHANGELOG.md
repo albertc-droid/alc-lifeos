@@ -9,6 +9,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **Everything you touch moves a little.** Buttons and pills dip under your finger, ticks pop, a ticked task is crossed out before it leaves the list, switches slide, sections unfold and progress bars grow.
 - **Buddy’s replies flow in** word by word, your own messages rise into place, and his cards follow.
 - Evening mode on an iPhone set to light: the clock, the tab bar and the keyboard go dark too.
+- **Brain dump** has a proper big box: long thoughts wrap onto new lines instead of running off the side.
 - If your phone is set to **Reduce Motion**, things simply appear.
 
 ## 1.65.0 (2026-12-31)

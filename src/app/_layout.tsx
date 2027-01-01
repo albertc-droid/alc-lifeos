@@ -105,7 +105,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       {ready ? (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.ground } }}>
+        <Stack screenOptions={{
+          headerShown: false, contentStyle: { backgroundColor: t.ground },
+          // iPhone: the clock's colour comes from the page (iOS ignores <StatusBar> there; seen in the simulator, v1.66.0).
+          ...(Platform.OS === 'ios' ? { statusBarStyle: t.dark ? 'light' as const : 'dark' as const } : null),
+        }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="settings" />
           <Stack.Screen name="review" />

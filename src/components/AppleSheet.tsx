@@ -1,5 +1,4 @@
 import { useNavigation, useRoute } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dimensions, Keyboard, Platform, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -62,7 +61,6 @@ export function AppleSheetFrame({ children, hold = false }: { children: ReactNod
   return (
     <View collapsable={false} style={{ flex: 1, paddingTop: page ? insets.top : 0, paddingBottom: room || Math.max(insets.bottom - 8, 0) }}>
       <View collapsable={false} style={{ height: 0 }} />
-      {page ? null : <StatusBar style="light" />}
       {children}
     </View>
   );

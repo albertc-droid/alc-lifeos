@@ -128,7 +128,7 @@ export default function Dump() {
       ) : (
         <>
           {!kept ? <Muted>Everything on your mind, in any order: things to do, money spent, ideas, how you feel. I’ll sort it out.</Muted> : null}
-          <Field big value={text} onChangeText={(v) => { setText(v.slice(0, DUMP_MAX)); setKept(null); }} accessibilityLabel="Your brain dump"
+          <Field big multiline value={text} onChangeText={(v) => { setText(v.slice(0, DUMP_MAX)); setKept(null); }} accessibilityLabel="Your brain dump"
             placeholder="Spent 45k on coffee. Need to call the bank Monday. Feeling a bit flat…" autoFocus={!text} style={{ minHeight: 140 }} />
           {listening ? <Row style={{ alignItems: 'flex-end', gap: 8 }}><VoiceBar v={voice} doneLabel="Done" doneIcon="checkmark" /></Row> : (
             <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
