@@ -38,7 +38,7 @@ const PREFS_ID = 'main';
 
 /**
  * The Hub (v1.23.0): hub and spoke. Every part of Buddy as a live tile with one quick action; tap a tile to open it, hold
- * one to arrange them (v1.76.0): drag it anywhere, up into the top rows to pin it (up to four). Synced. Pinned tiles are
+ * one to arrange them (v1.78.0): drag it anywhere, up into the top rows to pin it (up to four). Synced. Pinned tiles are
  * bigger and show a second line. The tiles and the dragging are in src/components/HubBoard.tsx.
  */
 export default function Hub() {

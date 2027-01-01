@@ -627,7 +627,7 @@ export interface Read extends Base {
 export interface Prefs extends Base {
   /** Hub tile ids pinned to the top, in order */
   hubPinned?: string[];
-  /** The Hub's other tiles in the user's own order (v1.76.0). Missing = the usual order. */
+  /** The Hub's other tiles in the user's own order (v1.78.0). Missing = the usual order. */
   hubRest?: string[];
   /** Records `egg-…` (v1.57.0): the day that easter egg was found */
   foundOn?: string;
