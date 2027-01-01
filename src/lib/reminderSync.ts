@@ -9,8 +9,10 @@ import { AppState, Linking, Platform } from 'react-native';
 import { create } from 'zustand';
 import { remindersSupported } from './notifications';
 import { DEFAULT_HEADS_UP, diffReminders, planReminders, PREFIX, safeUrl, type PlannedReminder } from './reminders';
-import { fmtDay } from './dates';
+import { addDays, fmtDay } from './dates';
 import { nextDue, openOne, snoozed } from './repeat';
+import { refreshEvents, usePhoneCache } from './phoneEvents';
+import type { MeetItem } from './meet';
 import { RESET_ID } from './reset';
 import { today, useStore } from './store';
 import type { IconName } from '@/components/ui';
@@ -49,6 +51,18 @@ const channel = async () => {
   await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Tasks and heads-ups', importance: Notifications.AndroidImportance.HIGH });
 };
 
+/** How many days of the phone's calendar are looked through for people they're about to meet (v1.72.0). */
+const MEET_DAYS = 7;
+/** Timed things coming up: the phone's calendar (when it's switched on) and Buddy's own time blocks. */
+function plansAhead(): MeetItem[] {
+  const s = useStore.getState();
+  const d = today();
+  const days = Array.from({ length: MEET_DAYS }, (_, i) => addDays(d, i));
+  const events = s.settings.calendarOn ? days.flatMap((date) => (usePhoneCache.getState().byDate[date] ?? []).map((e) => ({ id: `${date}-${e.id}`, title: e.title, date, start: e.start, mins: e.mins }))) : [];
+  const blocks = Object.values(s.blocks ?? {}).filter((b) => !b.deleted && b.date >= d && b.date <= days[MEET_DAYS - 1]);
+  return [...events, ...blocks.map((b) => ({ id: b.id, title: b.title, date: b.date, start: b.start, mins: b.mins }))];
+}
+
 function planNow(): PlannedReminder[] {
   const s = useStore.getState();
   return planReminders(
@@ -57,6 +71,7 @@ function planNow(): PlannedReminder[] {
       people: Object.values(s.people ?? {}), decisions: Object.values(s.decisions ?? {}), letters: Object.values(s.letters ?? {}), areas: s.areas,
       goalsOn: s.prefs?.[RESET_ID]?.deleted ? null : s.prefs?.[RESET_ID]?.reset?.next,
       recaps: true,
+      plans: plansAhead(), spends: Object.values(s.spends ?? {}), experiments: Object.values(s.experiments ?? {}),
     },
     {
       now: Date.now(), today: today(), tasks: s.settings.taskReminders !== false, headsUp: s.settings.headsUp !== false,
@@ -67,6 +82,11 @@ function planNow(): PlannedReminder[] {
 
 async function push(force: boolean, request: boolean) {
   if (!useStore.getState().hydrated) return;
+  if (useStore.getState().settings.calendarOn && Object.values(useStore.getState().people ?? {}).some((p) => !p.deleted)) {
+    const d = today();
+    // Each day is read at most once a minute, so this costs nothing while they type.
+    await Promise.all(Array.from({ length: MEET_DAYS }, (_, i) => refreshEvents(addDays(d, i)))).catch(() => undefined);
+  }
   const plan = planNow();
   const sig = JSON.stringify(plan);
   if (!force && !request && sig === last) return;
@@ -111,7 +131,7 @@ export function startReminders() {
   void refreshReminders({ force: true });
   useStore.subscribe((s, before) => {
     if (s.tasks === before.tasks && s.bills === before.bills && s.assets === before.assets && s.people === before.people
-      && s.decisions === before.decisions && s.letters === before.letters && s.prefs === before.prefs && s.areas === before.areas && s.settings === before.settings) return;
+      && s.decisions === before.decisions && s.letters === before.letters && s.blocks === before.blocks && s.spends === before.spends && s.experiments === before.experiments && s.prefs === before.prefs && s.areas === before.areas && s.settings === before.settings) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => void refreshReminders(), 600);
   });

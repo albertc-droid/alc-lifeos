@@ -1,4 +1,4 @@
-// Handing an upload to the phone itself (iPhone v1.69.0, Android v1.72.0), so it carries on while Buddy is in the background, the phone is
+// Handing an upload to the phone itself (iPhone v1.69.0, Android v1.74.0), so it carries on while Buddy is in the background, the phone is
 // locked, or iOS has closed him (modules/buddy-upload). Pure: the phone's part, fetch and the clock are handed in, so
 // Node can test it.
 //

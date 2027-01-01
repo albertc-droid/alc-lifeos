@@ -83,7 +83,7 @@ function setSession(id: ID, session: UploadSession | null): void {
   });
 }
 
-// ---------- the phone sends them itself (iPhone v1.69.0, Android v1.72.0) ----------
+// ---------- the phone sends them itself (iPhone v1.69.0, Android v1.74.0) ----------
 
 const hand = phone ? handover(phone) : null;
 const phoneSends = (s: UploadState) => !!hand && s.phoneOff !== APP_VERSION;

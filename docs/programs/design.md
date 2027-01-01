@@ -2,6 +2,12 @@
 
 _Proposed 2026-11-30, **built 2026-11-30 (commit `f9f9668`)**. Mockups: [LifeOS redesign canvas](https://claude.ai/artifact/WoeomhEj6pyKxMhd6LGnTx) (Today morning/light, Today evening/dark, Review/light, Today on desktop)._
 
+## Seven more (v1.72.0)
+- **Rough day:** the page gets shorter, not sadder. Plain sections, no progress, no counts, no planning nudges; the way out is always on the page.
+- **Headstone** (`components/Stuck.tsx`): a rounded stone with the task's name on a strip of grass, warm grey in light and dark; it rises in (`Rise`, off with Reduce Motion). Jokes are about the task, never about the user.
+- **Experiment dots:** filled = stuck to it, ember ring = didn't, dashed = no answer yet; 40 × 44 points each, so a week is a row. Before / during bars: ink and ember.
+- **Draft rows** (`components/DraftLine.tsx`): Brain dump and Snap anything share one tick row; a doubt is an ember line under it, and that row starts unticked.
+
 ## Easter eggs (v1.57.0)
 - Good news only, never blocks a tap, and movement (coin, rain, wobble) is skipped with Reduce Motion.
 - Outfits are drawn in the icon's own coordinates (`BuddyArt`) so they sit on him at every size.

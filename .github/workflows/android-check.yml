@@ -1,4 +1,4 @@
-# Runs Buddy on Android emulators and proves that an upload carries on without him (modules/buddy-send, v1.72.0): left,
+# Runs Buddy on Android emulators and proves that an upload carries on without him (modules/buddy-send, v1.74.0): left,
 # without a connection for a while, screen off, swiped away and killed. The test itself is scripts/android-check.sh.
 #
 # Two Androids, because they do it in two ways: 14 and newer with an upload job, 13 and older with a service.

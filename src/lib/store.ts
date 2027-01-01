@@ -6,6 +6,7 @@ import { parseQuickAdd, type QuickAddOptions } from './quickAdd.ts';
 import { DEFAULT_HEADS_UP } from './reminders.ts';
 import { tidyRepeats } from './repeat.ts';
 import { RESET_ID } from './reset.ts';
+import { countMove } from './stuck.ts';
 import { toClock } from './timeWords.ts';
 import { tap, tick } from './haptics.ts';
 import { parseFriction, parseSpark } from './why.ts';
@@ -52,6 +53,8 @@ export interface Settings {
   shortcutsOn?: boolean;
   /** Keep a receipt's photo in Files after reading it (v1.46.0, this device). Missing = off. */
   keepReceipts?: boolean;
+  /** Keep what's snapped with Snap anything in Files too (v1.72.0, this device). Missing = off. */
+  keepSnaps?: boolean;
   /** App lock (v1.62.0, this phone): ask for Face ID, fingerprint or passcode. Missing = off. */
   lockOn?: boolean;
   /** Minutes away before it asks again (0 = straight away) */
@@ -103,7 +106,7 @@ export const quickAddOptions = (s: Pick<Settings, 'headsUpHour'>, due?: string |
   return { now: n.getHours() * 60 + n.getMinutes(), due: due ?? null, remindAt: morningTime(s) };
 };
 
-const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {}, facts: {}, trips: {}, letters: {} });
+const emptyTables = (): Tables => ({ areas: {}, tasks: {}, goals: {}, habits: {}, journal: {}, reviews: {}, sparks: {}, friction: {}, entries: {}, telos: {}, health: {}, people: {}, money: {}, spends: {}, incomes: {}, bills: {}, pots: {}, wants: {}, worth: {}, blocks: {}, focus: {}, plans: {}, notes: {}, reads: {}, prefs: {}, drift: {}, assets: {}, decisions: {}, files: {}, facts: {}, trips: {}, letters: {}, experiments: {}, gear: {} });
 
 export const STARTER_AREAS: Omit<Area, 'updatedAt'>[] = [
   { id: 'area-health', name: 'Health & body', color: '#22C55E', score: 5, order: 0 },
@@ -129,7 +132,16 @@ export const useStore = create<State>()(
       hydrated: false,
 
       upsert: (coll, item) =>
-        set((s) => ({ [coll]: { ...s[coll], [item.id]: { ...item, updatedAt: Date.now() } } }) as Partial<State>),
+        set((s) => {
+          let next = { ...item, updatedAt: Date.now() };
+          // A task pushed back again is counted here, whoever moved it (v1.72.0). A change that sets `moved` itself has its own say.
+          if (coll === 'tasks') {
+            const was = s.tasks[item.id];
+            const t = next as unknown as Task;
+            if (was && t.moved === was.moved) next = { ...t, moved: countMove(was, t, today()) } as unknown as typeof next;
+          }
+          return { [coll]: { ...s[coll], [item.id]: next } } as Partial<State>;
+        }),
 
       patch: (coll, id, changes) => {
         const cur = get()[coll][id];
@@ -255,8 +267,8 @@ export const useStore = create<State>()(
     {
       name: 'lifeos-v1',
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, settings }) =>
-        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, settings }) as unknown as State,
+      partialize: ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, experiments, gear, settings }) =>
+        ({ areas, tasks, goals, habits, journal, reviews, sparks, friction, entries, telos, health, people, money, spends, incomes, bills, pots, wants, worth, blocks, focus, plans, notes, reads, prefs, drift, assets, decisions, files, facts, trips, letters, experiments, gear, settings }) as unknown as State,
       onRehydrateStorage: () => (state) => {
         useStore.setState({ hydrated: true });
         state?.seedIfEmpty();
@@ -313,6 +325,8 @@ export const selectDecisions = (s: State) => live(s.decisions ?? {}).sort((a, b)
 export const selectFacts = (s: State) => live(s.facts ?? {}).sort((a, b) => b.createdAt - a.createdAt);
 export const selectTrips = (s: State) => live(s.trips ?? {}).sort((a, b) => b.from.localeCompare(a.from));
 export const selectLetters = (s: State) => live(s.letters ?? {}).sort((a, b) => a.openOn.localeCompare(b.openOn));
+export const selectExperiments = (s: State) => live(s.experiments ?? {}).sort((a, b) => b.start.localeCompare(a.start) || b.createdAt - a.createdAt);
+export const selectGear = (s: State) => live(s.gear ?? {}).sort((a, b) => Number(!!a.stoppedOn) - Number(!!b.stoppedOn) || a.name.localeCompare(b.name));
 export const selectFiles = (s: State) => live(s.files ?? {});
 export const selectDrift = (s: State) => live(s.drift ?? {}).sort((a, b) => a.name.localeCompare(b.name));
 export const selectIncomes = (s: State) => live(s.incomes ?? {}).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);

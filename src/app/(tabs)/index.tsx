@@ -14,6 +14,10 @@ import { ResetCard } from '@/components/ResetCard';
 import { RecapCard } from '@/components/RecapCard';
 import { TimeCard } from '@/components/Time';
 import { TripCard } from '@/components/Trips';
+import { StuckCard } from '@/components/Stuck';
+import { RoughDay, RoughEvening } from '@/components/RoughDay';
+import { MeetCard } from '@/components/Meet';
+import { ExperimentCard } from '@/components/Experiments';
 import { LetterCard } from '@/components/Letters';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
@@ -27,6 +31,7 @@ import { useClock } from '@/lib/clock';
 import { addDays, fmtLong, greeting } from '@/lib/dates';
 import { EVENING_ENDS, EVENING_QUESTION } from '@/lib/evening';
 import { ENERGY, MOODS } from '@/lib/labels';
+import { isRough } from '@/lib/rough';
 import { streak } from '@/lib/stats';
 import { filterTasks, selectAreas, selectGoals, selectHabits, selectSparks, selectTasks, today, useStore } from '@/lib/store';
 import type { BigThree as BigThreeSlot, Journal } from '@/lib/types';
@@ -85,6 +90,15 @@ function Morning({ d }: { d: string }) {
     </Section>
   );
 
+  // Rough day mode (v1.72.0): the whole page shrinks to what matters, until they say otherwise.
+  if (isRough(j)) {
+    return (
+      <Screen key="rough" eyebrow={fmtLong(d)} title="Go easy today." right={wide ? undefined : settingsBtn}>
+        <RoughDay d={d} j={j} />
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       eyebrow={fmtLong(d)}
@@ -105,10 +119,13 @@ function Morning({ d }: { d: string }) {
       <SparkCallout date={d} />
       <BigThree d={d} />
       <SpareLink />
+      <MeetCard d={d} />
+      <StuckCard d={d} />
       <TripCard d={d} />
       <TimeCard d={d} />
       <Divider />
       <OnDeck d={d} />
+      <ExperimentCard d={d} />
       <DriftCard d={d} />
       <RenewalsCard d={d} />
       <LookBackCard d={d} />
@@ -141,6 +158,9 @@ function Evening({ d, late }: { d: string; late: boolean }) {
     >
       <EveningQuestion d={d} j={j} />
       <JournalLink kind="evening" d={d} />
+      {isRough(j) ? <RoughEvening d={d} /> : null}
+      <MeetCard d={d} />
+      <ExperimentCard d={d} />
       <SpareLink />
       <RecapCard />
       <ResetCard />

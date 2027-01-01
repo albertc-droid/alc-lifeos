@@ -1,4 +1,4 @@
-// The phone's own background uploads: the iPhone's (v1.69.0, modules/buddy-upload) and Android's (v1.72.0,
+// The phone's own background uploads: the iPhone's (v1.69.0, modules/buddy-upload) and Android's (v1.74.0,
 // modules/buddy-send), which take the same calls. Null in an app installed before that part was added; files then go in
 // pieces while Buddy is open, as before.
 import { requireOptionalNativeModule } from 'expo';

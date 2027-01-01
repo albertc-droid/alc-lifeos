@@ -26,7 +26,7 @@ class SendJob : Record {
 
 internal class SendRefused(why: String) : CodedException("The upload could not start: $why")
 
-/** Uploads Android carries on with by itself (v1.72.0). The same few calls as the iPhone's modules/buddy-upload. */
+/** Uploads Android carries on with by itself (v1.74.0). The same few calls as the iPhone's modules/buddy-upload. */
 class BuddySendModule : Module() {
   /** Our own line: Expo's is shared by all its modules, and one stuck job there holds up the rest (v1.69.2). */
   private val line = CoroutineScope(SupervisorJob() + Dispatchers.IO)
