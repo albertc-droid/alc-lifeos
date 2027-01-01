@@ -5,6 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { File, Paths } from 'expo-file-system';
 import { handover } from './handover';
 import { phone } from './phoneUpload';
+import { simBytes } from './simBytes';
 
 const KEY = 'sim-upload';
 const URL = 'http://localhost:8199/up';
@@ -19,10 +20,11 @@ export async function simUpload(what: 'start' | 'carry on'): Promise<void> {
     if (!phone) { say('FAILED, the iPhone part is missing'); return; }
     const file = new File(Paths.document, 'sim-upload.bin');
     if (what === 'start') {
-      const bytes = new Uint8Array(SIZE);
-      for (let i = 0; i < SIZE; i += 1) bytes[i] = (i * 31 + (i >> 12)) & 255;
-      file.write(bytes);
+      // Each step is said out loud: a run on GitHub once stopped before the upload without a word (2027-01-01).
+      say('making the file');
+      file.write(simBytes(SIZE));
       await AsyncStorage.setItem(KEY, 'going');
+      say('file made, asking the phone what it is busy with');
     }
     say(`${what}, the phone is busy with ${(await phone.running()).length}`);
     const id = await handover(phone).send({ id: 'sim', url: URL, file: file.uri, mime: 'application/octet-stream', total: SIZE }, what === 'start');

@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.69.1 (2027-01-01)
+- **The ⋯ panel on a note** now slides up and closes with a flick too, like the other pop-ups on iPhone. A tag you were still typing is kept when you close it.
+
 ## 1.69.0 (2027-01-01)
 - **Uploads carry on without Buddy (iPhone, with Google Drive).** Add a video, then leave Buddy or lock the phone: the iPhone keeps sending it by itself, and everything else you added too.
 - **No connection?** The iPhone waits and tries again when it’s back.

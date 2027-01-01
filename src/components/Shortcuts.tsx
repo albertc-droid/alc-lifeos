@@ -7,7 +7,7 @@ import { today, useStore } from '@/lib/store';
 import { radius, type, useTheme } from '@/theme';
 
 /** Routes shown as a sheet over the page: a new sheet replaces them instead of stacking on top. */
-const SHEETS = ['/add', '/capture', '/task', '/buddy', '/block', '/shortcuts', '/search'];
+const SHEETS = ['/add', '/capture', '/task', '/buddy', '/block', '/shortcuts', '/search', '/note-options'];
 
 export const isMac = () => typeof navigator !== 'undefined' && isMacLike(navigator.platform);
 
