@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.69.0 (2027-01-01)
+- **Uploads carry on without Buddy (iPhone, with Google Drive).** Add a video, then leave Buddy or lock the phone: the iPhone keeps sending it by itself, and everything else you added too.
+- **No connection?** The iPhone waits and tries again when it’s back.
+- Swiping Buddy away in the app switcher pauses an upload (Apple’s rule). Open Buddy again and it continues from where it stopped.
+- A file still waiting to upload is no longer lost when Buddy is reinstalled.
+- **The iPhone needs one reinstall for this.** Android and the website stay as they were.
+
 ## 1.68.1 (2027-01-01)
 - **“Already on your list.”** Share or paste a link you saved before and Buddy says so, with **Open**, instead of adding it twice. It works from Share, the Reading tab and chat, even if the link looks a bit different (a YouTube video shared two ways, say).
 

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { useBuddy } from '@/lib/buddyStore';
+import { simUpload } from '@/lib/simUpload';
 import { useStore, type Settings } from '@/lib/store';
 
 /**
@@ -69,8 +70,10 @@ export function SimTour() {
       console.log(`${SIM_KEY}: ${line}`); // the check follows the phone's log
       void AsyncStorage.setItem(SIM_KEY, line).catch(() => {}); // and looks here too
       if (i < STEPS.length) id = setTimeout(step, EVERY);
+      else void simUpload('start');
     };
     let id = setTimeout(step, SETTLE);
+    void simUpload('carry on');
     return () => clearTimeout(id);
   }, []);
   return null;

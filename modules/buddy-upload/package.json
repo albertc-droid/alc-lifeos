@@ -1,0 +1,6 @@
+{
+  "name": "buddy-upload",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hands a file to the iPhone to upload, so it carries on while Buddy is in the background or closed by iOS (v1.69.0). Used from src/lib/phoneUpload.ios.ts."
+}
