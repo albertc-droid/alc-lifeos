@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.68.1 (2027-01-01)
+- **“Already on your list.”** Share or paste a link you saved before and Buddy says so, with **Open**, instead of adding it twice. It works from Share, the Reading tab and chat, even if the link looks a bit different (a YouTube video shared two ways, say).
+
 ## 1.68.0 (2027-01-01)
 - **Every pop-up on iPhone slides up and closes with a flick** now: quick capture, log a spend, split a bill, budgets, pockets, time blocks, brain dump. “Got a few minutes?” opens halfway; pull it up for more. Anything you’ve typed and not saved makes the sheet spring back instead of closing.
 - **Everything you touch moves a little.** Buttons and pills dip under your finger, ticks pop, a ticked task is crossed out before it leaves the list, switches slide, sections unfold and progress bars grow.

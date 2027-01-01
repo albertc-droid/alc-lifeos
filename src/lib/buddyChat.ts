@@ -1,11 +1,11 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkSpendsToDrift, type ActionData, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkReading, linkSpendsToDrift, type ActionData, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
-import { addRead, addNote, fileNote, patchNote, removeNote, turnNote } from './brainActions';
+import { addRead, listedRead, addNote, fileNote, patchNote, removeNote, turnNote } from './brainActions';
 import { getMoney } from './moneyActions';
 import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
@@ -283,7 +283,7 @@ async function runBuddy(day: string): Promise<void> {
     let acted = 0;
     const parsed = reply.calls.map((c) => ({ c, action: parseAction(c.name, c.input, data) }));
     // A spend that is a drift item resets it once per message (v1.39.0), whichever brain answered.
-    const linked = linkSpendsToDrift(parsed.flatMap((p) => (p.action ? [p.action] : [])));
+    const linked = linkReading(linkSpendsToDrift(parsed.flatMap((p) => (p.action ? [p.action] : []))), last);
     let n = 0;
     for (const { c, action: raw } of parsed) {
       if (!raw) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
@@ -312,6 +312,8 @@ async function runBuddy(day: string): Promise<void> {
     let text = stripIds(reply.text, [...Object.keys(s.tasks), ...Object.keys(s.goals), ...Object.keys(s.habits), ...Object.keys(s.notes ?? {}), ...Object.keys(s.drift ?? {}), ...Object.values(s.assets ?? {}).flatMap((x) => (x.dates ?? []).map((r) => r.id)), ...Object.keys(s.decisions ?? {}), ...Object.keys(s.facts ?? {})]);
     if (reply.refused) text = 'That one’s not something I can help with. Want to talk about something else?';
     else if (!text && !actions.length) text = 'Hmm, I lost my words there. Ask me again?';
+    // The model can't know the link was there already and may say it added it.
+    if (actions.length && actions.every((a) => a.action.kind === 'add_reading' && a.action.already)) text = 'That one’s already on your reading list.';
     useBuddy.getState().push({
       id: uid(), role: 'buddy', text, at: Date.now(), actions: actions.length ? actions : undefined, ...(sealed ? { sealed: true } : {}),
       lookups: lookups.length ? lookups : undefined,
@@ -564,6 +566,9 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
       else turnNote(a.noteId, a.as, { title: a.title, areaId: a.areaId ?? undefined, due: a.due });
       return undefined;
     case 'add_reading': {
+      // Already there (v1.68.1): add nothing, and give no Undo, which would remove the one they had.
+      const old = listedRead(a.url ?? a.title);
+      if (old) { a.already = old.id; return undefined; }
       const r = addRead(a.url ?? a.title, { title: a.title, areaId: a.areaId });
       if (r) useStore.getState().patch('reads', r.id, { by: a.by, kind: a.readKind });
       return r ? { remove: [{ coll: 'reads', id: r.id }] } : undefined;

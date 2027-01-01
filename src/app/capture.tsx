@@ -12,7 +12,7 @@ import { readShare, takeShared } from '@/lib/share';
 import { useSyncStatus } from '@/lib/sync';
 import { syncConfigured } from '@/lib/supabase';
 import { appendSpoken, voiceAllowed } from '@/lib/voiceText';
-import { isUrl, parseNoteLine, parseReadLine, sharedText } from '@/lib/brain';
+import { findByLink, isUrl, parseNoteLine, parseReadLine, sharedText } from '@/lib/brain';
 import { addNote, addRead } from '@/lib/brainActions';
 import { dueLabel } from '@/lib/dates';
 import { tap, tick } from '@/lib/haptics';
@@ -20,7 +20,7 @@ import { parseQuickAdd } from '@/lib/quickAdd';
 import { quickAddOptions, selectAreas, today, useStore } from '@/lib/store';
 import { repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
-import type { Area } from '@/lib/types';
+import type { Area, Read } from '@/lib/types';
 import { parseFriction, parseSpark } from '@/lib/why';
 import { font, radius, type, useTheme } from '@/theme';
 
@@ -42,7 +42,7 @@ const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
 const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity')); };
 
 /** What capture understood from the line so far, as chips (area in its colour, day, priority, where it goes). */
-function useChips(kind: Kind, text: string, areas: Area[], verbatim: boolean): { label: string; color?: string }[] {
+function useChips(kind: Kind, text: string, areas: Area[], verbatim: boolean, listed: Read | undefined, only: boolean): { label: string; color?: string }[] {
   const d = today();
   return useMemo(() => {
     if (!text.trim()) return [];
@@ -59,10 +59,12 @@ function useChips(kind: Kind, text: string, areas: Area[], verbatim: boolean): {
       if (!p.due) out.push({ label: 'Inbox' });
     } else if (kind === 'note') {
       const link = isUrl(text.trim().split(/\s+/).pop() ?? '') ? parseReadLine(text, areas) : null;
-      if (link) { out.push({ label: `Reading list · ${link.title}` }); withArea(link.areaId); }
+      if (listed && only) out.push({ label: `${listed.status === 'done' ? 'Already read' : 'Already on your list'} · ${listed.title}` });
+      else if (link && !listed) { out.push({ label: `Reading list · ${link.title}` }); withArea(link.areaId); }
       else {
         const p = verbatim ? { areaId: null, tags: [] as string[] } : parseNoteLine(text, areas);
         out.push({ label: 'Notes inbox' });
+        if (listed) out.push({ label: 'Link already on your list' });
         withArea(p.areaId);
         p.tags.forEach((x) => out.push({ label: `#${x}` }));
       }
@@ -74,7 +76,7 @@ function useChips(kind: Kind, text: string, areas: Area[], verbatim: boolean): {
       if (c) out.push({ label: `#${c}` });
     }
     return out;
-  }, [kind, text, areas, d, verbatim]);
+  }, [kind, text, areas, d, verbatim, listed, only]);
 }
 
 /** Quick capture from anywhere: the + menu, C on the website, or a Capture row in search (`text` fills the line in). */
@@ -94,7 +96,14 @@ export default function Capture() {
   }, [params.at]);
   const areas = useStore(useShallow(selectAreas));
   const k = KINDS.find((x) => x.value === kind)!;
-  const chips = useChips(kind, text, areas, shared);
+  // A link that's on the reading list already (v1.68.1): on its own there's nothing to save, only to open; with words
+  // around it, the words are kept as a note.
+  const reads = useStore((s) => s.reads);
+  const link = kind === 'note' && isUrl(text.trim().split(/\s+/).pop() ?? '');
+  const listed = link ? findByLink(Object.values(reads ?? {}), parseReadLine(oneLine(text), areas)?.url) : undefined;
+  const only = text.trim().split(/\s+/).filter((w) => !w.startsWith('#')).length === 1;
+  const open = !!listed && only;
+  const chips = useChips(kind, text, areas, shared, listed, only);
   const ready = !!text.trim();
   // Narrow screens or big text: drop the little icons before any word gets cut.
   const [pickerW, setPickerW] = useState(0);
@@ -108,11 +117,12 @@ export default function Capture() {
   const saved = useRef(false);
   const submit = () => {
     if (!ready || saved.current) return;
+    if (listed && only) { saved.current = true; tap(); router.replace({ pathname: '/read', params: { id: listed.id } }); return; }
     const s = useStore.getState();
     // A shared message may have kept its lines; only a note holds more than one.
     const line = oneLine(text);
     // Something shared is someone else's words: saved as sent, its #hashtags left where they are.
-    const ok = kind === 'task' ? s.quickAdd(line) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(line) : addNote(text, [], { verbatim: shared }))
+    const ok = kind === 'task' ? s.quickAdd(line) : kind === 'note' ? (link && !listed ? addRead(line) : addNote(text, [], { verbatim: shared }))
       : kind === 'friction' ? s.logFriction(line, today()) : s.addSpark(line);
     if (ok) { saved.current = true; tap(); closeSheet(); }
   };
@@ -128,7 +138,7 @@ export default function Capture() {
               onPress={() => router.replace({ pathname: '/task', params: { title: text } })} />
           ) : <View />}
           {/* Quiet outline until there's something to save, then the full ink button. */}
-          <Btn kind={ready ? 'primary' : 'ghost'} label={k.done} icon="arrow-up" onPress={submit} disabled={!ready} a11y={`${k.done} ${k.label.toLowerCase()}`} />
+          <Btn kind={ready ? 'primary' : 'ghost'} label={open ? 'Open it' : k.done} icon={open ? 'open-outline' : 'arrow-up'} onPress={submit} disabled={!ready} a11y={open ? 'Open the one on your reading list' : `${k.done} ${k.label.toLowerCase()}`} />
         </Row>
       }
     >

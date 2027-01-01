@@ -1,6 +1,6 @@
 // Second brain (v1.21.0): writes through the normal store, so everything syncs.
 import { LayoutAnimation, Platform } from 'react-native';
-import { candKey, isStalePick, lastShown, noteRest, noteTitle, parseNoteLine, parseReadLine, pickResurface, resurfaceCandidates } from './brain';
+import { findByLink, candKey, isStalePick, lastShown, noteRest, noteTitle, parseNoteLine, parseReadLine, pickResurface, resurfaceCandidates } from './brain';
 import { tap, tick } from './haptics';
 import { forgetMedia } from './media';
 import { selectAreas, selectNotes, selectReads, today, uid, useStore } from './store';
@@ -98,9 +98,18 @@ export function turnNote(id: string, as: TurnInto, o: { title?: string | null; a
 
 // ---------- reading ----------
 
+/** The reading-list item this line's link is already on, if any (v1.68.1). */
+export function listedRead(line: string): Read | undefined {
+  const s = useStore.getState();
+  return findByLink(Object.values(s.reads ?? {}), parseReadLine(line, selectAreas(s))?.url);
+}
+
+/** Adds to the reading list; a link that's already there is handed back as it is, never added twice. */
 export function addRead(line: string, o: { title?: string; areaId?: string | null; status?: ReadStatus } = {}): Read | null {
   const p = parseReadLine(line, selectAreas(useStore.getState()));
   if (!p) return null;
+  const old = findByLink(Object.values(useStore.getState().reads ?? {}), p.url);
+  if (old) { tap(); return old; }
   const r: Read = {
     id: uid(), title: o.title?.trim() || p.title, by: p.by, url: p.url, kind: p.kind, status: o.status ?? 'want',
     areaId: o.areaId !== undefined ? o.areaId : p.areaId, highlights: [], createdAt: Date.now(), updatedAt: Date.now(),
