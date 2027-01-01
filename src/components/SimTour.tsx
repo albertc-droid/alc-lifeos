@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { visit } from '@/components/LittleBuddy';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
 import { useStore, type Settings } from '@/lib/store';
@@ -27,6 +28,7 @@ const look = (settings: Partial<Settings>) => useStore.getState().setSettings(se
 const STEPS: [string, () => void][] = [
   ['daylight', () => look({ eveningFrom: null, appearance: 'light' })],
   ['goals', () => router.navigate('/goals')],
+  ['little buddy drops in', () => visit()],
   ['search', () => router.push('/search')],
   ['search closed', () => router.back()],
   ['add menu', () => router.push('/add')],

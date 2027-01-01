@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.71.0 (2027-01-01)
+- **Little Buddy (iPhone).** Pull a tab page down a long way and a tiny pixel Buddy hangs from under the clock, feet dangling. Let go and he drops in, dances, juggles or waves while everything syncs, then leaps back out. Late at night he dozes off.
+- **A short pull still opens search**, as before. You feel a second, firmer tap once the pull is long enough for Buddy.
+- If your phone is set to **Reduce Motion**, he simply stands there while it syncs.
+
 ## 1.69.2 (2027-01-01)
 - **iPhone uploads can't get stuck behind something else any more.** If another part of Buddy froze while starting up, an upload could wait for ever without a word. Uploads now have a line of their own, and so does adding a file.
 - **The iPhone needs one reinstall for this.** Android and the website stay as they were.
