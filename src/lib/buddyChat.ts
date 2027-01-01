@@ -422,6 +422,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
         id, title: a.title, notes: a.notes ?? undefined, areaId: a.areaId, goalId: a.goalId, due: a.due, ...(a.time ? { time: a.time } : {}), ...(a.repeat ? { repeat: a.repeat } : {}),
         priority: a.priority, done: false, createdAt: now, updatedAt: now,
         ...(a.waitingOn ? { waitingOn: a.waitingOn } : {}),
+        ...(a.promisedTo ? { promisedTo: a.promisedTo } : {}),
         ...(a.items?.length ? { items: addItems(undefined, a.items, uid) } : {}),
       });
       return { remove: [{ coll: 'tasks', id }] };

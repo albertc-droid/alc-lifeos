@@ -220,3 +220,5 @@
 | 2026-12-31 | **Photos stay "Smaller copies" by default, with "Originals" one tap away; videos are never compressed.** | Don't change what existing users get without asking; Drive itself keeps files as sent. |
 | 2026-12-31 | **iPhone pop-ups become Apple's own sheets, two first (task editor, Buddy's chat), the rest once the user likes the feel.** | User, with a recording of the Claude app: "How do we get buddy to have smooth animations like claude". Buddy's pop-ups only faded and the handle was a drawing. The native part is already in the app, so it goes over the air. Glass cards are lost on those two; the user was told. |
 | 2026-12-31 | **No side menu like Claude's.** | The Hub already does that job. |
+| 2027-01-01 | **Send to Buddy is an Apple Shortcut that opens a link, not a share extension.** | No reinstall, and a share extension needs an app group that a free Apple ID doesn't keep. The link only fills the box in; saving takes a tap. |
+

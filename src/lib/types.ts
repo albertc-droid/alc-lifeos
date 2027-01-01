@@ -56,6 +56,8 @@ export interface Task extends Base {
   energy?: Energy | null;
   /** Who it's waiting on (v1.61.0, waiting.ts): `due` is then the day to chase them */
   waitingOn?: string | null;
+  /** Who they told they'd do it (v1.67.0, waiting.ts) */
+  promisedTo?: string | null;
   /** A checklist inside the task (v1.61.0) */
   items?: TaskItem[];
   done: boolean;

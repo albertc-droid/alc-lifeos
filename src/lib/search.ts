@@ -255,6 +255,8 @@ export const PAGES: Place[] = [
   { id: 'trips', title: 'Trips', sub: 'One budget for a holiday', icon: 'airplane-outline', href: '/trips', words: 'trip travel holiday vacation budget packing list liburan perjalanan' },
   { id: 'letters', title: 'Letters to future you', sub: 'Write now, open later', icon: 'mail-outline', href: '/letters', words: 'letter future self time capsule sealed surat' },
   { id: 'money-why', title: 'What makes you spend', sub: 'Spending against mood, sleep and weekends', icon: 'bulb-outline', href: '/money-why', words: 'spend why pattern mood sleep impulse habit money insight' },
+  { id: 'promises', title: 'Promises', sub: 'What you told people you’d do', icon: 'hand-left-outline', href: { pathname: '/tasks', params: { filter: 'promised' } }, words: 'promise promised told owe i owe commitment said i would follow through janji' },
+  { id: 'send', title: 'Send to Buddy', sub: 'Share a link or message from another app (iPhone)', icon: 'share-outline', href: '/settings', words: 'share sheet shortcut send to buddy link message clip save from app' },
   { id: 'waiting', title: 'Waiting on', sub: 'What other people owe you', icon: 'hourglass-outline', href: { pathname: '/tasks', params: { filter: 'waiting' } }, words: 'waiting on owes me chase follow up pending from others' },
   { id: 'recap', title: 'Monthly recap', sub: 'The month on one page', icon: 'calendar-number-outline', href: '/recap', words: 'recap month monthly summary wrap up report bulan rekap ringkasan' },
   { id: 'insights', title: 'Insights', sub: 'Mood, sleep and patterns', icon: 'analytics-outline', href: '/insights', words: 'stats patterns mood sleep steps health' },
@@ -317,9 +319,9 @@ function candidates(d: SearchData): Cand[] {
     const a = area(x.areaId);
     const dl = x.due ? dueLabel(x.due, d.today) : null;
     const due = dl ? withClock(dl.text, x.time, dl.late) : '';
-    const sub = x.done ? `Done${a ? ` · ${a.name}` : ''}` : [x.waitingOn ? `Waiting on ${x.waitingOn}` : '', due, repeatText(x.repeat), a?.name].filter(Boolean).join(' · ') || 'Inbox';
+    const sub = x.done ? `Done${a ? ` · ${a.name}` : ''}` : [x.waitingOn ? `Waiting on ${x.waitingOn}` : '', x.promisedTo ? `Promised ${x.promisedTo}` : '', due, repeatText(x.repeat), a?.name].filter(Boolean).join(' · ') || 'Inbox';
     out.push({ hit: { key: `task:${x.id}`, kind: 'task', title: x.title, sub, icon: x.done ? 'checkmark-circle-outline' : 'ellipse-outline', color: a?.color, href: idHref('/task', x.id), at: x.updatedAt },
-      title: x.title, more: [x.notes ?? '', a?.name ?? '', x.waitingOn ?? '', (x.items ?? []).map((i) => i.title).join(', ')], boost: x.done ? -20 : 2 });
+      title: x.title, more: [x.notes ?? '', a?.name ?? '', x.waitingOn ?? '', x.promisedTo ?? '', (x.items ?? []).map((i) => i.title).join(', ')], boost: x.done ? -20 : 2 });
   }
   for (const g of d.goals) {
     if (g.deleted) continue;

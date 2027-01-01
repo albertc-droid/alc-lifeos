@@ -117,7 +117,7 @@ export function planReminders(d: ReminderData, o: ReminderOptions): PlannedRemin
     if (t.done || t.deleted) return [];
     const area = t.areaId ? d.areas?.[t.areaId]?.name : undefined;
     const one = (id: string, at: number, time: string | null | undefined): PlannedReminder => ({
-      id, kind: 'task', at, title: clip(t.waitingOn ? `Chase ${t.waitingOn}: ${t.title}` : t.title, 120), body: [time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}`, task: t.id,
+      id, kind: 'task', at, title: clip(t.waitingOn ? `Chase ${t.waitingOn}: ${t.title}` : t.promisedTo ? `You promised ${t.promisedTo}: ${t.title}` : t.title, 120), body: [time, area].filter(Boolean).join(' · '), url: `/task?id=${encodeURIComponent(t.id)}`, task: t.id,
     });
     const out = first !== null && first >= soon ? [one(`task:${t.id}`, first, t.time)] : [];
     // One that repeats buzzes every time it comes round, ticked off or not, for as long as there's room.

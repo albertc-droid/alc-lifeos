@@ -13,6 +13,7 @@ const FILTERS: { key: TaskFilter; label: string }[] = [
   { key: 'upcoming', label: 'Next 14 days' },
   { key: 'inbox', label: 'Inbox' },
   { key: 'waiting', label: 'Waiting' },
+  { key: 'promised', label: 'Promises' },
   { key: 'all', label: 'All open' },
   { key: 'done', label: 'Done' },
 ];
@@ -94,6 +95,7 @@ export default function Tasks() {
               : filter === 'today' ? 'Clear for today. Check your inbox or upcoming list.'
               : filter === 'inbox' ? 'Inbox zero. Anything without a date lands here.'
               : filter === 'waiting' ? 'Nobody owes you anything. Type “Waiting on Leo: the photos” above and it lands here.'
+              : filter === 'promised' ? 'No promises outstanding. A clean conscience! Type “I told Leo I’d send the photos” above.'
               : filter === 'done' ? 'Nothing finished yet — the first tick is the best one.'
               : 'Nothing here.'
           } />

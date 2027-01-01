@@ -299,3 +299,6 @@ export function b64ToBytes(b64: string): Uint8Array {
 
 /** 42 → "0:42", 125 → "2:05". */
 export const fmtSecs = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+/** What another app shared (v1.67.0): tidy line ends, at most 4000 characters. */
+export const sharedText = (v: string) => v.replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
