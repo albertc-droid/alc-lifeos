@@ -2,7 +2,7 @@
 // never holds a whole video in memory. Google's "resumable upload": each piece is a PUT with a Content-Range; Google
 // answers 308 with how much it has, and 200 with the file's id after the last one. Pure (fetch and the clock are handed
 // in), so Node can test it. Choosing the file and remembering the upload address are fileStore.ts's job.
-import { DriveError, driveCodeOf } from './drive.ts';
+import { DriveError, driveCodeOf, type DriveCode } from './drive.ts';
 
 const MB = 1024 * 1024;
 /** Google only takes pieces in multiples of this (all but the last). */
@@ -32,6 +32,18 @@ export function hasUpTo(range: string | null): number {
 export function nextPiece(size: number, tookMs: number): number {
   const next = tookMs < 4000 ? size * 2 : tookMs > 20_000 ? size / 2 : size;
   return Math.max(MIN_PIECE, Math.min(MAX_PIECE, Math.floor(next / UNIT) * UNIT));
+}
+
+/** What a refusal from the upload address means; `busy` = try again in a moment. */
+export function refusal(status: number, body: string): DriveCode | 'busy' {
+  if (status === 404 || status === 410) return 'expired';
+  if (status >= 500 || status === 429 || status === 408 || (status === 403 && /rateLimit/i.test(body))) return 'busy';
+  return driveCodeOf(status, body);
+}
+
+/** The file's Drive id from Google's last answer. */
+export function idIn(body: string): string | null {
+  try { return (JSON.parse(body) as { id?: string }).id || null; } catch { return null; }
 }
 
 export interface SendOptions {
@@ -99,8 +111,7 @@ export async function sendInPieces(o: SendOptions): Promise<string> {
       continue;
     }
     if (res.status === 200 || res.status === 201) {
-      let id: string | undefined;
-      try { id = (JSON.parse(res.body) as { id?: string }).id; } catch { /* not an answer we know */ }
+      const id = idIn(res.body);
       if (!id) throw new DriveError('other');
       o.onSent?.(total, true);
       return id;
@@ -119,9 +130,8 @@ export async function sendInPieces(o: SendOptions): Promise<string> {
       if (at >= total) await missed('other');
       continue;
     }
-    if (res.status === 404 || res.status === 410) throw new DriveError('expired');
-    const busy = res.status >= 500 || res.status === 429 || res.status === 408 || (res.status === 403 && /rateLimit/i.test(res.body));
-    if (!busy) throw new DriveError(driveCodeOf(res.status, res.body));
+    const why = refusal(res.status, res.body);
+    if (why !== 'busy') throw new DriveError(why);
     await missed('other');
   }
 }

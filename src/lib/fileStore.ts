@@ -10,13 +10,16 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { stayAwake } from './awake';
 import { DriveError, downloadUrl, MAX_DRIVE_BYTES, mediaUrl, viewUrl } from './drive';
 import { drive, driveNow, driveToken, useDrive } from './driveStore';
-import { bodyOf, dropLocal, openSigned, sourceOf, stage, type Picked } from './filePick';
+import { bodyOf, dropLocal, openSigned, sourceOf, stage, stillAt, type Picked } from './filePick';
 import { checkSizes, cleanName, countCrash, emptyFolder, extOf, fileKey, MAX_CRASHES, MAX_FILE_BYTES, mimeFor, renamed, uniqueName, uploadCap } from './files';
+import { handover, PhoneGaveUp } from './handover';
 import { tap } from './haptics';
+import { phone } from './phoneUpload';
 import { sendInPieces } from './pieces';
 import { uid, useStore } from './store';
 import { supabase } from './supabase';
 import type { FileItem, ID } from './types';
+import { APP_VERSION } from './version';
 
 const BUCKET = 'files';
 
@@ -31,6 +34,10 @@ interface UploadState {
   sessions?: Record<ID, UploadSession>;
   /** Photos from the library go up untouched instead of as smaller copies */
   originals?: boolean;
+  /** Set (to the app's version) while a file is being handed to the iPhone; still set on the next start = that closed Buddy */
+  phoneTry?: string | null;
+  /** The version in which that happened: it sends files itself instead */
+  phoneOff?: string | null;
 }
 
 interface UploadSession { url: string; size: number; at: number; email: string | null }
@@ -76,30 +83,152 @@ function setSession(id: ID, session: UploadSession | null): void {
   });
 }
 
-/** Send one file to Google Drive, in pieces; returns its id there. Throws a DriveError in plain words. */
+// ---------- the iPhone sends them itself (v1.69.0) ----------
+
+const hand = phone ? handover(phone) : null;
+const phoneSends = (s: UploadState) => !!hand && s.phoneOff !== APP_VERSION;
+/** Whether files go up by themselves, also with Buddy in the background (iPhone with Google Drive). */
+export function useSendsAlone(): boolean {
+  const on = useFileUploads(phoneSends);
+  return useDrive((d) => d.connected) && on;
+}
+
+const safe = () => { if (useFileUploads.getState().phoneTry) useFileUploads.setState({ phoneTry: null }); };
+phone?.onSent(safe);
+phone?.onEnd(safe);
+
+let looked = false;
+/** Once per start: did handing a file to the iPhone close Buddy last time? Then not again in this version. */
+function lookBack(): void {
+  if (looked || !hand) return;
+  looked = true;
+  if (useFileUploads.getState().phoneTry === APP_VERSION) useFileUploads.setState({ phoneOff: APP_VERSION, phoneTry: null });
+}
+
+let holds = 0;
+/** Left while files are still being copied and announced: ask the iPhone for the half minute that takes. */
+async function holding<X>(work: () => Promise<X>): Promise<X> {
+  if (holds++ === 0) phone?.holdOn(true);
+  try { return await work(); } finally { if (--holds === 0) phone?.holdOn(false); }
+}
+
+const mimeOf = (item: FileItem) => item.mime || 'application/octet-stream';
+/** The address Google gave for this file earlier, if it's still good. */
+function savedUrl(id: ID, size: number): string | null {
+  const old = useFileUploads.getState().sessions?.[id];
+  return old && old.size === size && old.email === useDrive.getState().email && Date.now() - old.at < SESSION_MS ? old.url : null;
+}
+async function newUrl(item: FileItem, size: number, keep: boolean): Promise<string> {
+  const url = await drive.startUpload({ id: item.id, name: item.name, mime: mimeOf(item), size }, await drive.folder());
+  if (keep) setSession(item.id, { url, size, at: Date.now(), email: useDrive.getState().email });
+  return url;
+}
+
+type Handed = { id: string } | { url: string };
+const handing = new Map<ID, Promise<Handed>>();
+let turn: Promise<unknown> = Promise.resolve();
+/** Announce a file to Google and give it to the iPhone; one file at a time, and never the same one twice at once. */
+function handOne(item: FileItem, local: string, size: number): Promise<Handed> {
+  const busy = handing.get(item.id);
+  if (busy) return busy;
+  const work = async (): Promise<Handed> => {
+    const before = await drive.find(item.id);
+    if (before) return { id: before };
+    const old = savedUrl(item.id, size);
+    const url = old ?? await newUrl(item, size, true);
+    useFileUploads.setState({ phoneTry: APP_VERSION });
+    try {
+      const s = await hand!.start({ id: item.id, url, file: local, mime: mimeOf(item), total: size }, !old);
+      if (!('id' in s)) return { url };
+      safe();
+      return s;
+    } catch (e) {
+      safe();
+      throw e;
+    }
+  };
+  const p = turn.then(work, work).finally(() => { handing.delete(item.id); });
+  turn = p.catch(() => undefined);
+  handing.set(item.id, p);
+  return p;
+}
+
+const handed = new Set<ID>();
+let handingAll = false;
+/** Give the iPhone everything that's waiting, so all of it goes up when Buddy is left, not only the first file. */
+async function handAll(): Promise<void> {
+  if (handingAll || !phoneSends(useFileUploads.getState())) return;
+  handingAll = true;
+  try {
+    if (!(await driveNow()).connected) return;
+    await holding(async () => {
+      for (;;) {
+        const next = Object.entries(useFileUploads.getState().pending).find(([id]) => !handed.has(id));
+        if (!next) return;
+        const [id] = next;
+        handed.add(id);
+        const rec = useStore.getState().files?.[id];
+        const local = stillAt(next[1]);
+        const size = local ? sizeOf(local) : 0;
+        if (!rec || rec.deleted || !local || !size) continue;
+        // What goes wrong here is said when its turn comes in flushFileUploads.
+        try { await handOne(rec, local, size); } catch (e) { if (e instanceof DriveError && e.code === 'offline') { handed.delete(id); return; } }
+      }
+    });
+  } finally { handingAll = false; }
+}
+
+function sizeOf(local: string): number {
+  try { const s = sourceOf(null, local); s?.close?.(); return s?.size ?? 0; } catch { return 0; }
+}
+
+/** One file, sent by the iPhone. Throws PhoneGaveUp when Buddy should send it himself. */
+async function byPhone(item: FileItem, local: string, size: number): Promise<string> {
+  for (let again = 0; ; again += 1) {
+    try {
+      const h = await holding(() => handOne(item, local, size));
+      if ('id' in h) return h.id;
+      return await hand!.send({ id: item.id, url: h.url, file: local, mime: mimeOf(item), total: size }, false, {
+        onSent: (sent) => progress(item, sent, size),
+        stopped: () => !!useStore.getState().files?.[item.id]?.deleted,
+      });
+    } catch (e) {
+      if (!(e instanceof DriveError) || e.code !== 'expired' || again >= 1) throw e;
+      setSession(item.id, null);
+    }
+  }
+}
+
+// ---------- Buddy sends them, while he's open ----------
+
+/** Send one file to Google Drive; returns its id there. Throws a DriveError in plain words. */
 async function toDrive(item: FileItem, p: Picked | null, local: string | null): Promise<string> {
+  if (local && phoneSends(useFileUploads.getState())) {
+    const size = sizeOf(local);
+    if (size) {
+      progress(item, 0, size);
+      try { return await byPhone(item, local, size); } catch (e) { if (!(e instanceof PhoneGaveUp)) throw e; }
+    }
+  }
   const before = await drive.find(item.id);
   if (before) return before;
-  const mime = item.mime || 'application/octet-stream';
+  if (local) { stayAwake(true); sendingHere(item.id); }
+  const mime = mimeOf(item);
   // Not expo-file-system's File.upload: it crashed the iPhone app (v1.47.2). Ordinary requests, a few MB each.
   let source: ReturnType<typeof sourceOf> = null;
   try { source = sourceOf(p, local); } catch { /* said below */ }
   if (!source) throw new DriveError('unreadable');
   const { size } = source;
-  const email = useDrive.getState().email;
-  const start = async () => drive.startUpload({ id: item.id, name: item.name, mime, size }, await drive.folder());
   const stopped = () => !!useStore.getState().files?.[item.id]?.deleted;
   try {
     // An empty file has no pieces.
-    if (!size) return await inOneGo(await start(), mime, new Uint8Array(0));
-    const old = local ? useFileUploads.getState().sessions?.[item.id] : undefined;
-    let url = old && old.size === size && old.email === email && Date.now() - old.at < SESSION_MS ? old.url : null;
+    if (!size) return await inOneGo(await newUrl(item, size, false), mime, new Uint8Array(0));
+    let url = local ? savedUrl(item.id, size) : null;
     for (let fresh = 0; ; ) {
       const resume = !!url;
       if (!url) {
-        url = await start();
+        url = await newUrl(item, size, !!local);
         fresh += 1;
-        if (local) setSession(item.id, { url, size, at: Date.now(), email });
       }
       progress(item, 0, size);
       try {
@@ -115,7 +244,7 @@ async function toDrive(item: FileItem, p: Picked | null, local: string | null): 
       } catch (e) {
         if (!(e instanceof DriveError)) throw e;
         // A browser that hides Google's answer: one request with the whole file, as before v1.64.0.
-        if (e.code === 'blind' && p && typeof p.src !== 'string') { progress(item, null, size); return await inOneGo(await start(), mime, p.src); }
+        if (e.code === 'blind' && p && typeof p.src !== 'string') { progress(item, null, size); return await inOneGo(await newUrl(item, size, false), mime, p.src); }
         if (e.code !== 'expired' || fresh >= 2) throw e;
         setSession(item.id, null);
         url = null;
@@ -157,7 +286,11 @@ export interface AddResult {
  * Add picked files to a folder (null = the top). Names already in the folder get " (2)". Phones keep a copy and upload
  * in the background (also later, after the next sync, when offline now); the website uploads straight away.
  */
-export async function addFiles(picked: Picked[], parent: ID | null): Promise<AddResult> {
+export function addFiles(picked: Picked[], parent: ID | null): Promise<AddResult> {
+  return holding(() => add(picked, parent));
+}
+
+async function add(picked: Picked[], parent: ID | null): Promise<AddResult> {
   const out: AddResult = { added: [], tooBig: [], maxMB: 50, dropped: 0, failed: [] };
   if (!picked.length) return out;
   const u = await userId();
@@ -224,14 +357,19 @@ export async function addFiles(picked: Picked[], parent: ID | null): Promise<Add
 }
 
 let flushing: Promise<void> | null = null;
-/** The record being sent from this phone right now. */
+/** The record Buddy is sending himself right now (not the ones the iPhone sends). */
 let current: ID | null = null;
+/** Mark it, so a file that closes Buddy is noticed on the next start. In the background iOS may close him any time. */
+function sendingHere(id: ID): void {
+  current = id;
+  if (AppState.currentState !== 'background') useFileUploads.setState({ busy: id });
+}
 let again: ReturnType<typeof setTimeout> | null = null;
 
 // Leaving Buddy in the middle of an upload is not a crash: the phone may close an app it isn't showing.
 if (Platform.OS !== 'web') {
   AppState.addEventListener('change', (state) => {
-    if (state === 'background') useFileUploads.setState({ busy: null });
+    if (state === 'background') useFileUploads.setState({ busy: null, phoneTry: null });
     else if (state === 'active' && current) useFileUploads.setState({ busy: current });
   });
 }
@@ -247,6 +385,7 @@ function tryLater(): void {
 
 /** The user asked: also try files that were put on hold. */
 export function retryUploads(): void {
+  handed.clear();
   useFileUploads.setState({ crashes: {} });
   useFileError.setState({ error: null });
   void flushFileUploads();
@@ -254,6 +393,8 @@ export function retryUploads(): void {
 
 /** Upload what's waiting on this phone (signed in only). Called after adding, and after every sync. */
 export function flushFileUploads(): Promise<void> {
+  lookBack();
+  if (Object.keys(useFileUploads.getState().pending).length) void handAll().catch(() => undefined);
   if (flushing) return flushing;
   flushing = (async () => {
     const u = await userId();
@@ -263,13 +404,15 @@ export function flushFileUploads(): Promise<void> {
     const before = useFileUploads.getState();
     useFileUploads.setState({ crashes: countCrash(before.busy, before.crashes), busy: null });
     const { connected } = await driveNow();
-    stayAwake(true);
+    stayAwake(!(connected && phoneSends(useFileUploads.getState())));
     // Files added while others are on their way join the same run.
     const tried = new Set<ID>();
     for (;;) {
       const next = Object.entries(useFileUploads.getState().pending).find(([id]) => !tried.has(id));
       if (!next) break;
-      const [id, local] = next;
+      const [id] = next;
+      // A reinstall can move the app's folder: look for the copy where it is now.
+      const local = stillAt(next[1]) ?? next[1];
       tried.add(id);
       const rec = useStore.getState().files?.[id];
       const forget = () => {
@@ -277,14 +420,24 @@ export function flushFileUploads(): Promise<void> {
         setSession(id, null);
         useFileUploads.setState((s) => { const pending = { ...s.pending }; delete pending[id]; return { pending }; });
       };
-      if (!rec || rec.deleted) { forget(); continue; }
+      if (!rec || rec.deleted) {
+        // The iPhone may have sent it meanwhile, or be at it: don't leave it behind in Drive.
+        if (connected && useFileUploads.getState().sessions?.[id]) {
+          try {
+            await phone?.cancel(id);
+            const there = await drive.find(id);
+            if (there) await drive.trash(there);
+          } catch (e) { if (e instanceof DriveError && e.code === 'offline') continue; }
+        }
+        forget();
+        continue;
+      }
       if ((useFileUploads.getState().crashes?.[id] ?? 0) >= MAX_CRASHES) {
         useFileError.setState({ error: `${rec.name} is on hold: Buddy closed twice while sending it. Tap Try again, or delete it and add it from the website.` });
         continue;
       }
-      current = id;
-      useFileUploads.setState({ busy: id });
       progress(rec, null);
+      if (!connected) { stayAwake(true); sendingHere(id); }
       try {
         if (connected) {
           const driveId = await toDrive(rec, null, local);

@@ -35,6 +35,8 @@ export async function pickPhotos(_from: 'library' | 'camera', _original = false)
 /** Nothing is kept on the website: the browser's own file goes up as it is. */
 export async function stage(p: Picked, _id: string, _ext: string): Promise<string | null> { return null; }
 
+export const stillAt = (uri: string): string | null => uri;
+
 /** What to send to Storage. */
 export async function bodyOf(p: Picked | null, _local: string | null): Promise<Blob | ArrayBuffer | null> {
   return p && typeof p.src !== 'string' ? p.src : null;
