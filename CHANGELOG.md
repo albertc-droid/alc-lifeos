@@ -4,6 +4,9 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.67.1 (2027-01-01)
+- **Clearer steps for Send to Buddy.** **Settings → Send to Buddy → Show me how** now matches what the Shortcuts app really shows.
+
 ## 1.67.0 (2027-01-01)
 - **Promises.** Tell Buddy “I told Leo I’d send the photos” or “I owe Sam the report”, or type it in any task box. It gets a day (tomorrow, if you didn’t name one) and reminds you. **Tasks → Promises** lists them all.
 - **Between you two.** A person’s page shows what you promised them and what you’re waiting on from them.

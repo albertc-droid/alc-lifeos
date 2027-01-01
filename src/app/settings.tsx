@@ -464,12 +464,14 @@ function SendToBuddy() {
       {steps ? (
         <View style={{ gap: 8 }}>
           {line(1, 'Open Apple’s Shortcuts app and tap + for a new shortcut. Name it Send to Buddy.')}
-          {line(2, 'Open its details (the ⓘ button) and switch on Show in Share Sheet.')}
-          {line(3, 'Add the action URL Encode. Let it work on the Shortcut Input.')}
-          {line(4, 'Add the action Text. Type this, then insert URL Encoded Text right after the = sign:')}
+          {line(2, 'Tap ⓘ at the bottom and switch on Show in Share Sheet.')}
+          {line(3, 'In the first block, tap the words after Receive and leave Text and URLs on. Switch off pictures and the rest.')}
+          {line(4, 'Search for URL Encode and tap it. It should read URL Encode Shortcut Input. Don’t tap the words inside it.')}
+          {line(5, 'Search for Text and tap it. Paste this into its box:')}
           <Text selectable style={mono}>lifeos://capture?from=share&text=</Text>
-          {line(5, 'Add the action Open URLs and give it that Text.')}
-          {line(6, 'Try it: in Safari tap Share, then Send to Buddy.')}
+          {line(6, 'With the cursor right after the = sign, tap URL Encoded Text just above the keyboard.')}
+          {line(7, 'Search for Open URLs and tap it. It should read Open Text.')}
+          {line(8, 'Try it: in Safari tap Share, then Send to Buddy.')}
           <Muted>Apple renames things now and then. If a step looks different, send me a screenshot. It takes text and links, not photos.</Muted>
         </View>
       ) : null}
