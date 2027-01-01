@@ -60,6 +60,10 @@ export interface Task extends Base {
   promisedTo?: string | null;
   /** A checklist inside the task (v1.61.0) */
   items?: TaskItem[];
+  /** How often it was pushed back (v1.72.0, stuck.ts): `from` and `on` are the last time, so an Undo can be told apart */
+  moved?: { n: number; from: string; on: string; /** "Ask me later": no question before this day */ quiet?: string } | null;
+  /** Given a tiny funeral (v1.72.0): also `deleted`, so only the graveyard shows it */
+  buried?: { on: string; n: number } | null;
   done: boolean;
   doneAt?: string | null;
   createdAt: number;
@@ -121,6 +125,8 @@ export interface Journal extends Base {
   noSpend?: boolean;
   /** The day's resurfaced highlight (Second brain, v1.21.0): picked once, shared by every device */
   resurface?: { kind: 'highlight' | 'note'; id: ID; readId?: ID | null; skipped?: string[] } | null;
+  /** Rough day mode (v1.72.0, rough.ts): which must-do and kind thing were picked, or switched off for the day */
+  rough?: { off?: boolean; must?: ID | null; kind?: number; kindDone?: boolean } | null;
 }
 
 /** One per week; id is the Monday date. */
@@ -349,6 +355,8 @@ export interface MoneySettings extends Base {
   accounts: MoneyAccount[];
   /** Buddy may read money totals (no notes). Missing = yes (user's pick). */
   buddy?: boolean;
+  /** Price in hours (v1.72.0): a month's pay (missing = the last salary logged) and hours worked a week (missing = 40) */
+  work?: { pay?: number | null; hours?: number | null } | null;
 }
 
 /** One spend (Money, v1.17.0). */
@@ -386,6 +394,8 @@ export interface Trip extends Base {
   from: string;
   to: string;
   budget?: number | null;
+  /** Booking codes, flight times, the hotel's address (v1.72.0) */
+  notes?: string;
   createdAt: number;
 }
 
@@ -396,6 +406,40 @@ export interface Letter extends Base {
   writtenOn: string;
   openOn: string;
   openedOn?: string | null;
+  createdAt: number;
+}
+
+/** An experiment (v1.72.0): one change for a set number of days, with a yes or no each day and a verdict at the end. */
+export interface Experiment extends Base {
+  /** "No coffee after 2pm" */
+  name: string;
+  /** YYYY-MM-DD, local */
+  start: string;
+  days: number;
+  /** Did they stick to it, by day */
+  checks: Record<string, 'yes' | 'no'>;
+  /** The last day, when they stopped early */
+  stoppedOn?: string | null;
+  verdict?: { pick: 'keep' | 'drop' | 'unsure'; on: string; note?: string } | null;
+  createdAt: number;
+}
+
+/** Something whose cost per use is tracked (v1.72.0): a membership, a gadget, a pair of boots. */
+export interface Gear extends Base {
+  name: string;
+  /** Paid once, or each time `every` comes round */
+  price: number;
+  every?: BillEvery | null;
+  /** Bought or started, YYYY-MM-DD */
+  since: string;
+  /** Uses tapped or told to Buddy, by day */
+  log: Record<string, number>;
+  /** A habit whose ticks count as uses */
+  habitId?: ID | null;
+  /** What one go costs elsewhere (a day pass), for "it has paid for itself" */
+  fair?: number | null;
+  /** Cancelled or sold: nothing is added after this day */
+  stoppedOn?: string | null;
   createdAt: number;
 }
 
@@ -640,7 +684,9 @@ export interface Entities {
   files: FileItem;
   trips: Trip;
   letters: Letter;
+  experiments: Experiment;
+  gear: Gear;
 }
 
 export type Coll = keyof Entities;
-export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes', 'facts', 'trips', 'letters'];
+export const COLLECTIONS: Coll[] = ['areas', 'tasks', 'goals', 'habits', 'journal', 'reviews', 'sparks', 'friction', 'entries', 'telos', 'health', 'people', 'money', 'spends', 'bills', 'pots', 'wants', 'worth', 'blocks', 'focus', 'plans', 'notes', 'reads', 'prefs', 'drift', 'assets', 'decisions', 'files', 'incomes', 'facts', 'trips', 'letters', 'experiments', 'gear'];

@@ -178,6 +178,7 @@ export default function TaskEditor() {
         </Row>
         <Field value={due} onChangeText={pickDue} placeholder="or type a date: YYYY-MM-DD" autoCapitalize="none" accessibilityLabel="Due date" />
         {due && dueOk ? <Muted>{dueLabel(due, d).text}</Muted> : null}
+        {existing?.moved && existing.moved.n > 1 ? <Muted>{`Pushed back ${existing.moved.n} times so far.`}</Muted> : null}
         {!dueOk ? <T v="small" c="ember">Use the format 2026-12-24.</T> : null}
       </Prop>
 

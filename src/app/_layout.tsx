@@ -139,6 +139,9 @@ export default function RootLayout() {
           <Stack.Screen name="trips" />
           <Stack.Screen name="trip" />
           <Stack.Screen name="letters" />
+          <Stack.Screen name="experiments" />
+          <Stack.Screen name="gear" />
+          <Stack.Screen name="graveyard" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />
           <Stack.Screen name="habits" />
@@ -157,6 +160,8 @@ export default function RootLayout() {
           <Stack.Screen name="split" options={popup} />
           <Stack.Screen name="spare" options={popupHalf} />
           <Stack.Screen name="dump" options={popup} />
+          <Stack.Screen name="snap" options={popup} />
+          <Stack.Screen name="funeral" options={popup} />
           <Stack.Screen name="money-pot" options={popup} />
           <Stack.Screen name="money-budget" options={popup} />
           <Stack.Screen name="shortcuts" options={popup} />
