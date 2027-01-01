@@ -1,4 +1,4 @@
-// Little Buddy (v1.71.0, after the user's recording of the crab in Claude's app): pull a tab page a long way down on the
+// Little Buddy (v1.75.0, after the user's recording of the crab in Claude's app): pull a tab page a long way down on the
 // iPhone and a tiny pixel Buddy hangs from under the clock. Let go and he drops into the gap, does something silly while everything
 // syncs, and leaps back up. Poses and distances: src/lib/pixel.ts.
 import Ionicons from '@expo/vector-icons/Ionicons';

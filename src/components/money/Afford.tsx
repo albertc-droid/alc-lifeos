@@ -52,6 +52,7 @@ export function AffordTab({ d }: { d: string }) {
               <M s={13} c={k.sub}>{affordTip(a, d)}</M>
             </View>
           </Card>
+          {a.work ? null : <Muted>Want it in hours of your work? Set your pay in Money → Settings → Price in hours.</Muted>}
           {p.name ? <Btn kind="ghost" icon={parked ? 'checkmark' : 'hourglass-outline'} label={parked ? 'Parked for a week' : 'Park it on the wait list'} onPress={park} disabled={parked} /> : null}
         </>
       ) : null}

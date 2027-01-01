@@ -1,4 +1,4 @@
-// Little Buddy (v1.71.0): Buddy as a tiny pixel figure who hangs from the top of the page when it's pulled down.
+// Little Buddy (v1.75.0): Buddy as a tiny pixel figure who hangs from the top of the page when it's pulled down.
 // Pure, so Node can test it: poses become a grid of letters, and the grid becomes one SVG path per colour.
 
 /** Room for the body, both arms out, arms straight up and the legs. He stands on the bottom row, in the middle. */
