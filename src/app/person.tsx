@@ -3,11 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Avatar, logCatchUp } from '@/components/People';
 import { GrowInput } from '@/components/Buddy';
-import { Btn, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T } from '@/components/ui';
+import { Btn, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T, TaskRow } from '@/components/ui';
+import { between } from '@/lib/waiting';
+import { useShallow } from 'zustand/react/shallow';
 import { fmtDay } from '@/lib/dates';
 import { BOXES, CADENCES, editEntry, entries, latest, onceText, removeEntry, setOnce, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
 import { fmtDate } from '@/lib/renewals';
-import { today, uid, useStore } from '@/lib/store';
+import { selectTasks, sortTasks, today, uid, useStore } from '@/lib/store';
 import type { BoxKey, Jot, Person } from '@/lib/types';
 import { radius, type, useTheme } from '@/theme';
 
@@ -102,6 +104,8 @@ export default function PersonPage() {
         {sortedJots(p).map((j) => <EntryRow key={j.id} entry={j} today={d} what="note" onEdit={(v) => change((c) => editEntry(c, j.id, v))} onRemove={() => change((c) => removeEntry(c, j.id))} />)}
       </Section>
 
+      <Between name={p.name} />
+
       <Section label="Catch-ups" gap={8}>
         <Row wrap style={{ gap: 8 }}>
           {KINDS.map((k) => <Chip key={k.kind} label={k.label} onPress={() => { logCatchUp(p, k.kind, d, note); setNote(''); }} />)}
@@ -157,5 +161,19 @@ export default function PersonPage() {
         <ConfirmBtn label={`Remove ${p.name}`} a11y={`Remove ${p.name}`} onConfirm={() => { useStore.getState().remove('people', p.id); router.back(); }} />
       </View>
     </Screen>
+  );
+}
+
+/** Promises and waiting-on between you and them (v1.67.0); nothing shows when there's nothing open. */
+function Between({ name }: { name: string }) {
+  const tasks = useStore(useShallow(selectTasks));
+  const d = today();
+  const { promised, waiting } = between(tasks, name);
+  const rows = sortTasks([...promised, ...waiting]);
+  if (!rows.length) return null;
+  return (
+    <Section label="Between you two" gap={0}>
+      {rows.map((x, i) => <TaskRow key={x.id} task={x} today={d} last={i === rows.length - 1} onToggle={() => useStore.getState().toggleTask(x.id)} />)}
+    </Section>
   );
 }

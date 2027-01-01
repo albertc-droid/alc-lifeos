@@ -520,7 +520,7 @@ export function TaskRow({ task, area, goal, today, onToggle, last }: { task: Tas
     setTimeout(() => { settle(); onToggle(); setTicking(false); }, TICK_SHOWN_MS);
   };
   const late = !!due?.late && !done;
-  const meta = [task.waitingOn && !task.done ? `⧗ Waiting on ${task.waitingOn}` : null, due ? withClock(due.text, task.time, due.late) : null, task.items?.length && !task.done ? `☑ ${progressText(task.items)}` : null, task.repeat && !task.done ? `↻ ${repeatText(task.repeat)}` : null, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
+  const meta = [task.waitingOn && !task.done ? `⧗ Waiting on ${task.waitingOn}` : null, task.promisedTo && !task.done ? `✋ Promised ${task.promisedTo}` : null, due ? withClock(due.text, task.time, due.late) : null, task.items?.length && !task.done ? `☑ ${progressText(task.items)}` : null, task.repeat && !task.done ? `↻ ${repeatText(task.repeat)}` : null, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
   return (
     <View style={[s.taskRow, { borderBottomColor: t.lineSoft, borderBottomWidth: last ? 0 : 1 }]}>
       <Check done={done} onPress={toggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} />

@@ -1,5 +1,5 @@
 /**
- * How a new reply of Buddy's flows in (v1.66.0). The whole text is laid out from the start, so nothing jumps; the words
+ * How a new reply of Buddy's flows in (v1.68.0). The whole text is laid out from the start, so nothing jumps; the words
  * that haven't "arrived" are see-through, and the last few are half there, so the edge is soft.
  */
 export const FLOW_TICK = 33;

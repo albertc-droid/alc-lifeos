@@ -183,6 +183,7 @@ export function successor(t: Task): Task | null {
   return {
     id: `${series}~${due}`, series, after: t.id, title: t.title, notes: t.notes, areaId: t.areaId ?? null, goalId: t.goalId ?? null, due, time: baseOf(t).time,
     ...(t.waitingOn ? { waitingOn: t.waitingOn } : {}),
+    ...(t.promisedTo ? { promisedTo: t.promisedTo } : {}),
     // The checklist comes round unticked (v1.61.0).
     ...(t.items?.length ? { items: t.items.map((x) => ({ ...x, done: false })) } : {}),
     repeat: r, priority: t.priority, energy: t.energy ?? null, done: false, doneAt: null, createdAt: at, updatedAt: at,

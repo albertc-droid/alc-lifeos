@@ -23,7 +23,7 @@ import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { progressText, splitItems } from './checklist.ts';
 import { tripSummary, currentTrip } from './trips.ts';
-import { chaseDay, waitingSaid } from './waiting.ts';
+import { chaseDay, dropDangling, promiseDay, promiseSaid, waitingSaid } from './waiting.ts';
 import { findRepeat, repeatFrom, repeatText, startRepeat, withoutRepeat, type RepeatHit } from './repeat.ts';
 import { cleanClock, findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import { minuteOf, parseBlockIdeas, timeSummary, type BlockIdea, type TimeData } from './time.ts';
@@ -44,7 +44,7 @@ How you answer:
 - Match their language and tone.
 - A message that starts with (spoken) was said aloud and turned into text by speech-to-text: read it generously (a misheard word, "85 K" for 85k, missing punctuation) and treat it like a typed message. If an amount, a name or a day is unclear, ask one short question instead of guessing.
 
-Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"); "remind me every Monday at 7pm to take out the trash" is a task with repeat "every Monday" and time "19:00": it comes back each time they tick it off, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something they're waiting on from someone ("waiting on Leo for the photos", "Sam owes me the report") = add_task with waiting_on = the person and title = the thing; due is the day to chase them (left out, it's in a few days). A checklist ("packing list: passport, charger") = add_task with items; "add milk to the groceries" = update_task with add_items. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Something about another person (what they do, what\'s going on with them, what the two of them talked about) = save_note with person = their name: job when it\'s what they do, talked when text is something they talked about, else text becomes a little dated note on their page (small things count: a favourite snack, their dog\'s name). Telling you is asking: asked true, one call per person. It goes to People, not the notes inbox; answer "what does Sam do?" or "what did we talk about?" from PEOPLE. A shared bill ("split 300k dinner with Sam and Leo", "Sam paid 300k, split with me and Leo") = one log_spend with the WHOLE bill as amount, split = the others' names (or how many ways) and paid_by when someone else paid; the app works out the shares, logs only their own share and tracks who owes whom. "Sam paid me back" or "I paid Sam back" = log_spend with that amount (income true when it came to them): the app marks the split paid. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
+Doing things (v1.31.0): when their last message plainly asks you to do something one of your tools can do, do it with asked set to true: log a spend ("spent 85k on lunch", "grab 23k yesterday"), log money coming in ("got paid 8jt", "received a 50k refund": log_spend with income true), add a task ("remind me to call Mom Friday" is a task due Friday; "remind me at 3pm to call the bank" is a task with time "15:00", and "in 20 minutes" is worked out from NOW: their phone buzzes at a task's time, so you can remind them), finish or move a task (or change its time: "push the bank call to 4pm"); "remind me every Monday at 7pm to take out the trash" is a task with repeat "every Monday" and time "19:00": it comes back each time they tick it off, start a focus timer ("focus 25 min on the report"), save a note, add something to their reading list, or mark something they do every so often as done ("got a haircut today", "changed the AC filter on Monday": log_done; it resets that thing's days-since counter, or starts tracking it if it's new). log_done also keeps renewal and expiry dates (RENEWALS): "car insurance renews 3 March" or "passport expires May 2029" = log_done with due set to that date; "renewed the road tax today" = log_done for that item with no due (the next date is worked out), or with due when they say the new date. A decision they want to remember ("log a decision: I'm taking the new job because…", "I decided to switch gyms") = save_note with decision set to true (their decision journal, DECISIONS): text is what they decided, plus why, expect (what they think will happen) and review (when to look back, if they said) when they gave them; it comes back on its look-back day. When they tell you how a decision in DECISIONS turned out, save_note with decision_id (its c: id), outcome (better, as_expected or worse) and text = what happened in their words. It happens straight away and shows under your reply with an Undo button, so just say it in a few words ("Logged.", "Added for Friday.") without repeating the details, and never ask "shall I?" first. Something they're waiting on from someone ("waiting on Leo for the photos", "Sam owes me the report") = add_task with waiting_on = the person and title = the thing; due is the day to chase them (left out, it's in a few days). Something they told someone they'd do ("I told Leo I'd send the photos", "I owe Sam the report", "promised mum I'd call") = add_task with promised_to = the person and title = what they'll do. A checklist ("packing list: passport, charger") = add_task with items; "add milk to the groceries" = update_task with add_items. Something lasting about them that they want you to keep ("remember I'm paid on the 25th", "keep in mind I don't do meetings before 10") = save_note with fact "remember" and text = the fact in their own words ("I'm paid on the 25th"); it then stays in ABOUT THEM in every chat. When one has changed, fact "change" with its fact_id and the new text; "forget that…" = fact "forget" with its fact_id. To keep one private (only their local model may read it), they type "remember privately: …" or use the lock on the page "What Buddy knows about me". "Remember to call Mom" is a task, not a fact. Something about another person (what they do, what\'s going on with them, what the two of them talked about) = save_note with person = their name: job when it\'s what they do, talked when text is something they talked about, else text becomes a little dated note on their page (small things count: a favourite snack, their dog\'s name). Telling you is asking: asked true, one call per person. It goes to People, not the notes inbox; answer "what does Sam do?" or "what did we talk about?" from PEOPLE. A shared bill ("split 300k dinner with Sam and Leo", "Sam paid 300k, split with me and Leo") = one log_spend with the WHOLE bill as amount, split = the others' names (or how many ways) and paid_by when someone else paid; the app works out the shares, logs only their own share and tracks who owes whom. "Sam paid me back" or "I paid Sam back" = log_spend with that amount (income true when it came to them): the app marks the split paid. Amounts: pass the amount as they wrote it (85k, 12.50, 1.2jt); the app knows their currency. Several things in one message (two spends, three tasks) = one call each. A spend that is one of their DRIFT items ("70k on haircut") resets that item by itself, so log_spend alone is enough; don't also log_done it.
 
 "Can I afford X for <price>?" is answered by the app itself from MONEY. If such a question reaches you anyway, be honest and short, and if they gave no price ask for it.
 
@@ -77,6 +77,7 @@ export const BUDDY_TOOLS: ToolDef[] = [
       goal_id: str('Optional: id of the goal this task moves forward (g:… id from the snapshot, without the "g:").'),
       notes: str('Optional extra detail.'),
       waiting_on: str('Who they wait on.'),
+      promised_to: str('Promised to whom.'),
       items: { type: 'array', items: { type: 'string' }, description: 'Checklist.' },
     }, ['asked', 'title']),
   },
@@ -279,7 +280,7 @@ export const openAiTools = (tools: ToolDef[] = BUDDY_TOOLS) =>
 
 // ---------- actions ----------
 export type BuddyAction =
-  | { kind: 'add_task'; title: string; due: string | null; areaId: string | null; priority: 1 | 2 | 3; goalId: string | null; notes: string | null; /** v1.44.0: "HH:MM", the phone buzzes then */ time?: string; /** v1.48.0 */ repeat?: Repeat; /** v1.61.0 */ waitingOn?: string; items?: string[] }
+  | { kind: 'add_task'; title: string; due: string | null; areaId: string | null; priority: 1 | 2 | 3; goalId: string | null; notes: string | null; /** v1.44.0: "HH:MM", the phone buzzes then */ time?: string; /** v1.48.0 */ repeat?: Repeat; /** v1.61.0 */ waitingOn?: string; /** v1.67.0 */ promisedTo?: string; items?: string[] }
   /** Lines added to a task's checklist (v1.61.0), through update_task */
   | { kind: 'add_items'; taskId: string; items: string[] }
   | { kind: 'complete_task'; taskId: string }
@@ -749,6 +750,7 @@ export async function gatherCalls<C extends RawCall>(
   // With one amount and it's a shared bill or a pay-back, there's nothing else to log from it.
   if (!((splitSaid(said) || paidBack(said, debts, amountsIn(said))) && amountsIn(splitSaid(said)?.rest ?? said).length < 2)) calls = [...calls, ...freshCalls(leftoverSpendCalls(said, calls.filter(valid), replied), seen)];
   calls = [...calls, ...freshCalls(leftoverWaitingCalls(whole, calls.filter(valid)), seen)];
+  calls = [...calls, ...freshCalls(leftoverPromiseCalls(whole, calls.filter(valid)), seen)];
   const aboutSomeone = leftoverPersonCalls(whole, calls.filter(valid), people);
   calls = [...calls, ...freshCalls(aboutSomeone, seen)];
   // "Remember that Sam works at Acme" is about Sam: it goes to People, not also into what Buddy knows about them.
@@ -1083,6 +1085,13 @@ export function leftoverWaitingCalls(said: string | undefined, done: { name: str
   return [{ id: '', name: 'add_task', input: { asked: true, title: w.what, waiting_on: w.who } }];
 }
 
+/** "I told Leo I'd send the photos" answered with only words (v1.67.0): the app keeps the promise itself. */
+export function leftoverPromiseCalls(said: string | undefined, done: { name: string; input: unknown }[]): RawCall[] {
+  const p = promiseSaid(said);
+  if (!p || done.some((c) => ['add_task', 'update_task', 'save_note', 'log_done'].includes(c.name) && actsNow(c.name, c.input))) return [];
+  return [{ id: '', name: 'add_task', input: { asked: true, title: p.what, promised_to: p.who } }];
+}
+
 /** A fact is saved at once only when they asked for that in so many words; Buddy's own idea always waits for a tap. */
 export const mayActOn = (a: BuddyAction, said: string | undefined): boolean => (a.kind === 'person' ? !a.unsure : a.kind !== 'remember' || asksToRemember(said));
 
@@ -1151,17 +1160,21 @@ export function parseAction(name: string, input: unknown, data: ActionData): Bud
       const goalId = stripPrefix(i.goal_id, 'g');
       // Waiting on someone (v1.61.0): the model's word for it, else their own sentence, so every brain keeps it the same way.
       const heard = data.said !== undefined ? waitingSaid(data.said) : null;
-      const waitingOn = clean(i.waiting_on, 60) ?? heard?.who ?? null;
-      const chase = waitingOn && !due ? chaseDay(data.today ?? '') : null;
+      // A promise (v1.67.0) is the other way round, and their own words win if a model mixes the two up.
+      const vow = data.said !== undefined ? promiseSaid(data.said) : null;
+      const promisedTo = clean(i.promised_to, 60) ?? vow?.who ?? null;
+      const waitingOn = promisedTo ? null : clean(i.waiting_on, 60) ?? heard?.who ?? null;
+      const chase = !due && (waitingOn ? chaseDay(data.today ?? '') : promisedTo ? promiseDay(data.today ?? '') : null);
       const items = itemList(i.items);
       return {
-        kind: 'add_task', title: heard && !clean(i.waiting_on, 60) ? heard.what : title, due: chase ?? due, areaId: areaIdFor(i.area, data.areas),
+        kind: 'add_task', title: heard && !clean(i.waiting_on, 60) && !promisedTo ? heard.what : vow && !clean(i.promised_to, 60) ? dropDangling(vow.what) : title, due: chase || due, areaId: areaIdFor(i.area, data.areas),
         priority: i.priority === 'high' ? 1 : i.priority === 'low' ? 3 : 2,
         goalId: goalId && data.goals.some((g) => g.id === goalId) ? goalId : null,
         notes: clean(i.notes, 1000),
         ...(time ? { time } : chase && data.remindAt ? { time: data.remindAt } : {}),
         ...(repeat ? { repeat } : {}),
         ...(waitingOn ? { waitingOn } : {}),
+        ...(promisedTo ? { promisedTo } : {}),
         ...(items.length ? { items } : {}),
       };
     }
@@ -1552,6 +1565,7 @@ export function buddyContext(d: BuddyData, opts: { now: Date; day: string; today
   const taskLine = (t: Task) => {
     const bits = [t.due ? (t.due < today ? `due ${t.due}, ${daysBetween(t.due, today)}d overdue` : `due ${t.due}${t.time ? ` at ${t.time}` : ''}`) : 'no date', t.repeat ? `repeats ${repeatText(t.repeat).toLowerCase()}` : '', areaName(t.areaId), PRIORITY[t.priority] ? `${PRIORITY[t.priority]} priority` : '', t.goalId ? `for goal g:${t.goalId}` : ''];
     if (t.waitingOn) bits.push(`waiting on ${t.waitingOn}; the date is when to chase them`);
+    if (t.promisedTo) bits.push(`they promised this to ${t.promisedTo}`);
     if (t.items?.length) bits.push(lean ? `checklist ${progressText(t.items)}` : `checklist ${progressText(t.items)}: ${one(t.items.map((x) => `${x.done ? '✓' : '☐'} ${x.title}`).join('; '), 200)}`);
     return `- t:${t.id} ${one(t.title, 120)} (${bits.filter(Boolean).join(', ')})`;
   };

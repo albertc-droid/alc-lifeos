@@ -4,7 +4,7 @@ import { Platform, Pressable, Share, Switch, Text, View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { nativeGlass } from '@/components/Glass';
 import { useShortcutsOn } from '@/components/Shortcuts';
-import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented } from '@/components/ui';
+import { Btn, Chip, ConfirmBtn, Field, Muted, Row, Screen, Section, Segmented, T } from '@/components/ui';
 import { cancelDailyCheckin, remindersSupported, scheduleDailyCheckin } from '@/lib/notifications';
 import { DEFAULT_HEADS_UP, nextLine } from '@/lib/reminders';
 import { openPhoneSettings, refreshReminders, sendTestReminder, useReminders } from '@/lib/reminderSync';
@@ -49,6 +49,7 @@ export default function Settings() {
       <SyncCard />
       <AppleHealth />
       <DoubleTapPay />
+      <SendToBuddy />
       <TimeSettings />
       <WidgetsHelp />
       <PeopleLink />
@@ -450,6 +451,32 @@ function AppleHealth() {
 /**
  * Double-tap payments (v1.53.0): a key for the "pay" Edge Function and the steps for the iPhone Shortcut that Back Tap runs.
  */
+function SendToBuddy() {
+  const t = useTheme();
+  const [steps, setSteps] = useState(false);
+  // iPhone gets it from a Shortcut; the website shows the steps too, so they can be read on a computer.
+  if (Platform.OS === 'android') return null;
+  const mono = { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontSize: 13, color: t.ink, backgroundColor: t.block, padding: 10, borderRadius: 8 };
+  const line = (n: number, text: string) => <T v="small" c="ink2">{`${n}. ${text}`}</T>;
+  return (
+    <Section label="Send to Buddy" gap={10} hint="On an iPhone, tap Share on a link or a message in any app, pick Send to Buddy, and it lands here ready to save. Set it up once.">
+      <Row><Btn kind="ghost" label={steps ? 'Hide the steps' : 'Show me how'} icon="share-outline" onPress={() => setSteps(!steps)} /></Row>
+      {steps ? (
+        <View style={{ gap: 8 }}>
+          {line(1, 'Open Apple’s Shortcuts app and tap + for a new shortcut. Name it Send to Buddy.')}
+          {line(2, 'Open its details (the ⓘ button) and switch on Show in Share Sheet.')}
+          {line(3, 'Add the action URL Encode. Let it work on the Shortcut Input.')}
+          {line(4, 'Add the action Text. Type this, then insert URL Encoded Text right after the = sign:')}
+          <Text selectable style={mono}>lifeos://capture?from=share&text=</Text>
+          {line(5, 'Add the action Open URLs and give it that Text.')}
+          {line(6, 'Try it: in Safari tap Share, then Send to Buddy.')}
+          <Muted>Apple renames things now and then. If a step looks different, send me a screenshot. It takes text and links, not photos.</Muted>
+        </View>
+      ) : null}
+    </Section>
+  );
+}
+
 function DoubleTapPay() {
   const t = useTheme();
   const status = useSyncStatus((s) => s.status);

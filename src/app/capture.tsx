@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutAnimation, Platform, Pressable, Text, View, type TextStyle } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { GrowInput } from '@/components/Buddy';
@@ -8,10 +8,11 @@ import { closeSheet, Sheet } from '@/components/Sheet';
 import { Btn, Row, Tag, type IconName } from '@/components/ui';
 import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { useBuddy } from '@/lib/buddyStore';
+import { readShare, takeShared } from '@/lib/share';
 import { useSyncStatus } from '@/lib/sync';
 import { syncConfigured } from '@/lib/supabase';
 import { appendSpoken, voiceAllowed } from '@/lib/voiceText';
-import { isUrl, parseNoteLine, parseReadLine } from '@/lib/brain';
+import { isUrl, parseNoteLine, parseReadLine, sharedText } from '@/lib/brain';
 import { addNote, addRead } from '@/lib/brainActions';
 import { dueLabel } from '@/lib/dates';
 import { tap, tick } from '@/lib/haptics';
@@ -34,12 +35,14 @@ const KINDS: { value: Kind; label: string; icon: IconName; iconOn: IconName; pla
 
 /** Capture is one line, so a pasted or typed line break becomes a space. */
 const oneLine = (v: string) => v.replace(/[ \t]*[\r\n]+[ \t]*/g, ' ');
+/** The shared text, as sent: held by +native-intent on phones; the website reads its own address. */
+const arrived = () => takeShared() ?? (Platform.OS === 'web' && typeof window !== 'undefined' ? readShare(window.location.href) : null);
 const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
 
 const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.create(180, 'easeInEaseOut', 'opacity')); };
 
 /** What capture understood from the line so far, as chips (area in its colour, day, priority, where it goes). */
-function useChips(kind: Kind, text: string, areas: Area[]): { label: string; color?: string }[] {
+function useChips(kind: Kind, text: string, areas: Area[], verbatim: boolean): { label: string; color?: string }[] {
   const d = today();
   return useMemo(() => {
     if (!text.trim()) return [];
@@ -47,7 +50,7 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
     const out: { label: string; color?: string }[] = [];
     const withArea = (id?: string | null) => { const a = area(id); if (a) out.push({ label: a.name, color: a.color }); };
     if (kind === 'task') {
-      const p = parseQuickAdd(text, areas, d, quickAddOptions(useStore.getState().settings));
+      const p = parseQuickAdd(oneLine(text), areas, d, quickAddOptions(useStore.getState().settings));
       withArea(p.areaId);
       if (p.due) out.push({ label: withClock(dueLabel(p.due, d).text, p.time) });
       if (p.repeat) out.push({ label: repeatText(p.repeat) });
@@ -58,7 +61,7 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
       const link = isUrl(text.trim().split(/\s+/).pop() ?? '') ? parseReadLine(text, areas) : null;
       if (link) { out.push({ label: `Reading list · ${link.title}` }); withArea(link.areaId); }
       else {
-        const p = parseNoteLine(text, areas);
+        const p = verbatim ? { areaId: null, tags: [] as string[] } : parseNoteLine(text, areas);
         out.push({ label: 'Notes inbox' });
         withArea(p.areaId);
         p.tags.forEach((x) => out.push({ label: `#${x}` }));
@@ -71,19 +74,27 @@ function useChips(kind: Kind, text: string, areas: Area[]): { label: string; col
       if (c) out.push({ label: `#${c}` });
     }
     return out;
-  }, [kind, text, areas, d]);
+  }, [kind, text, areas, d, verbatim]);
 }
 
 /** Quick capture from anywhere: the + menu, C on the website, or a Capture row in search (`text` fills the line in). */
 export default function Capture() {
   const t = useTheme();
   // `kind` comes from the Quick capture widget (lifeos://capture?kind=note).
-  const params = useLocalSearchParams<{ kind?: string; text?: string }>();
-  const [kind, setKind] = useState<Kind>(KINDS.some((x) => x.value === params.kind) ? (params.kind as Kind) : 'task');
-  const [text, setText] = useState(typeof params.text === 'string' ? params.text : '');
+  // `from=share` (v1.67.0): the "Send to Buddy" Shortcut. It starts as a note (a link goes to the reading list) and keeps
+  // its line breaks; nothing is saved until they tap the button, so a link can only ever fill the box in.
+  const params = useLocalSearchParams<{ kind?: string; text?: string; from?: string; at?: string }>();
+  const shared = params.from === 'share';
+  const [kind, setKind] = useState<Kind>(KINDS.some((x) => x.value === params.kind) ? (params.kind as Kind) : shared ? 'note' : 'task');
+  const [text, setText] = useState(() => (shared ? sharedText(arrived() ?? params.text ?? '') : typeof params.text === 'string' ? params.text : ''));
+  // A second share while the sheet is already up.
+  useEffect(() => {
+    const next = shared ? takeShared() : null;
+    if (next !== null) { setText(sharedText(next)); setKind('note'); saved.current = false; }
+  }, [params.at]);
   const areas = useStore(useShallow(selectAreas));
   const k = KINDS.find((x) => x.value === kind)!;
-  const chips = useChips(kind, text, areas);
+  const chips = useChips(kind, text, areas, shared);
   const ready = !!text.trim();
   // Narrow screens or big text: drop the little icons before any word gets cut.
   const [pickerW, setPickerW] = useState(0);
@@ -98,14 +109,17 @@ export default function Capture() {
   const submit = () => {
     if (!ready || saved.current) return;
     const s = useStore.getState();
-    const ok = kind === 'task' ? s.quickAdd(text) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(text) : addNote(text))
-      : kind === 'friction' ? s.logFriction(text, today()) : s.addSpark(text);
+    // A shared message may have kept its lines; only a note holds more than one.
+    const line = oneLine(text);
+    // Something shared is someone else's words: saved as sent, its #hashtags left where they are.
+    const ok = kind === 'task' ? s.quickAdd(line) : kind === 'note' ? (isUrl(text.trim().split(/\s+/).pop() ?? '') ? addRead(line) : addNote(text, [], { verbatim: shared }))
+      : kind === 'friction' ? s.logFriction(line, today()) : s.addSpark(line);
     if (ok) { saved.current = true; tap(); closeSheet(); }
   };
 
   return (
     <Sheet
-      title="Capture"
+      title={shared ? 'Send to Buddy' : 'Capture'}
       unsaved={!!text.trim()}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
@@ -150,7 +164,7 @@ export default function Capture() {
               max={176}
               autoFocus
               value={text}
-              onChangeText={(v) => setText(oneLine(v))}
+              onChangeText={(v) => setText(shared && kind === 'note' ? v : oneLine(v))}
               onSubmitEditing={submit}
               onKeyPress={(e) => {
                 // Website: Enter saves (Shift+Enter too: capture is one line).

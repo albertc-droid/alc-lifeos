@@ -4,13 +4,19 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.66.0 (2027-01-01)
+## 1.68.0 (2027-01-01)
 - **Every pop-up on iPhone slides up and closes with a flick** now: quick capture, log a spend, split a bill, budgets, pockets, time blocks, brain dump. “Got a few minutes?” opens halfway; pull it up for more. Anything you’ve typed and not saved makes the sheet spring back instead of closing.
 - **Everything you touch moves a little.** Buttons and pills dip under your finger, ticks pop, a ticked task is crossed out before it leaves the list, switches slide, sections unfold and progress bars grow.
 - **Buddy’s replies flow in** word by word, your own messages rise into place, and his cards follow.
 - Evening mode on an iPhone set to light: the clock, the tab bar and the keyboard go dark too.
 - **Brain dump** has a proper big box: long thoughts wrap onto new lines instead of running off the side.
 - If your phone is set to **Reduce Motion**, things simply appear.
+
+## 1.67.0 (2027-01-01)
+- **Promises.** Tell Buddy “I told Leo I’d send the photos” or “I owe Sam the report”, or type it in any task box. It gets a day (tomorrow, if you didn’t name one) and reminds you. **Tasks → Promises** lists them all.
+- **Between you two.** A person’s page shows what you promised them and what you’re waiting on from them.
+- **Send to Buddy (iPhone).** Share a link or message from any app and it opens in Buddy ready to save. Set up once: **Settings → Send to Buddy → Show me how**.
+- No reinstall needed if the phone already has 1.62.0.
 
 ## 1.65.0 (2026-12-31)
 - **Smoother pop-ups on iPhone.** The task editor and Buddy’s chat are now Apple’s own sheets: they slide up, follow your finger, and close with a flick down. The rest follow once these two feel right.

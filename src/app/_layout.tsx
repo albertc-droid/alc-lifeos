@@ -107,7 +107,7 @@ export default function RootLayout() {
       {ready ? (
         <Stack screenOptions={{
           headerShown: false, contentStyle: { backgroundColor: t.ground },
-          // iPhone: the clock's colour comes from the page (iOS ignores <StatusBar> there; seen in the simulator, v1.66.0).
+          // iPhone: the clock's colour comes from the page (iOS ignores <StatusBar> there; seen in the simulator, v1.68.0).
           ...(Platform.OS === 'ios' ? { statusBarStyle: t.dark ? 'light' as const : 'dark' as const } : null),
         }}>
           <Stack.Screen name="(tabs)" />

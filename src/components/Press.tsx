@@ -6,7 +6,7 @@ const native = Platform.OS !== 'web';
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
- * A Pressable that gives under the finger (v1.66.0): it dips at once and springs back when let go, like the controls in
+ * A Pressable that gives under the finger (v1.68.0): it dips at once and springs back when let go, like the controls in
  * Apple's and Claude's apps. `style` takes the same forms as Pressable's. `to`: how far it dips (wide things less).
  */
 export function Press({ to = 0.96, style, onPressIn, onPressOut, children, ...rest }: Omit<PressableProps, 'style' | 'children'> & {

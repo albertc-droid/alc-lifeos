@@ -38,6 +38,52 @@ export function waitingSaid(text: string | undefined): WaitingSaid | null {
   return null;
 }
 
+// ---------- promises (v1.67.0): the other side, something they said they'd do ----------
+/** Days until Buddy brings a promise back when no day was named: a promise shouldn't sit. */
+export const PROMISE_AFTER = 1;
+export const promiseDay = (today: string) => addDays(today, PROMISE_AFTER);
+
+/** One word, or two when the second is capitalised too ("Mr Tan"), never "I" or "I'd". No `i` flag, so that holds. */
+const WHO = String.raw`((?:[Mm]y\s+)?\p{L}[\p{L}'’.-]*(?:\s+(?!I\b|I['’])\p{Lu}[\p{L}'’.-]*)?)`;
+const I_SAID = String.raw`(?:(?:[Ii](?:['’]ve| have)?)\s+)?`;
+const PROMISES: RegExp[] = [
+  // "I told Leo I'd send the photos", "Promised mum I will call Sunday"
+  new RegExp(String.raw`^${I_SAID}(?:[Tt]old|[Pp]romised)\s+${WHO}\s+(?:that\s+)?[Ii](?:['’]d| would| will|['’]ll)\s+(.+)$`, 'u'),
+  // "I promised Priya the contract", "Promised Leo to send the photos"
+  new RegExp(String.raw`^${I_SAID}[Pp]romised\s+${WHO}\s+(?:to\s+)?(.+)$`, 'u'),
+  // "I owe Leo the photos"
+  new RegExp(String.raw`^[Ii]\s+(?:still\s+)?[Oo]we\s+${WHO}\s+(.+)$`, 'u'),
+];
+const NOT_A_PERSON = /^(?:myself|yourself|to|that|him|her|them|it|you|us|everyone|someone|nobody|the|a|an|this)$/i;
+/** "…I'd be late", "…I would not", "I owe Leo one", "I owe Leo for lunch" aren't something to tick off. */
+const NOT_A_THING = /^(?:be\b|not\b|never\b|for\b|one$|big$|an apology for\b)/i;
+
+export function promiseSaid(text: string | undefined): WaitingSaid | null {
+  const t = (text ?? '').trim().replace(/^(?:buddy[,:]?\s*)/i, '').replace(/[.!]+$/, '');
+  if (!t || t.length > 200 || t.includes('?')) return null;
+  for (const re of PROMISES) {
+    const m = t.match(re);
+    if (!m) continue;
+    const who = m[1].replace(/^my\s+/i, '').trim();
+    const what = m[2].trim();
+    if (!who || !what || NOT_A_PERSON.test(who) || NOT_A_THING.test(what) || MONEY.test(what)) return null;
+    return { who: cap(who), what: cap(what), rest: what };
+  }
+  return null;
+}
+
+/** "Send the contract by Friday" leaves "…by" behind once the day is read out of it. */
+export const dropDangling = (title: string) => title.replace(/\s+(?:by|on|before|this)$/i, '');
+
+/** What stands between them and one person: what they owe that person, and what that person owes them. */
+export function between<T extends { waitingOn?: string | null; promisedTo?: string | null; done: boolean; deleted?: boolean }>(tasks: T[], name: string): { promised: T[]; waiting: T[] } {
+  const full = name.trim().toLowerCase();
+  const first = full.split(/\s+/)[0];
+  const is = (x?: string | null) => { const v = x?.trim().toLowerCase(); return !!v && (v === full || v === first); };
+  const open = tasks.filter((t) => !t.done && !t.deleted);
+  return { promised: open.filter((t) => is(t.promisedTo)), waiting: open.filter((t) => is(t.waitingOn)) };
+}
+
 /** Everyone being waited on, with their open items, longest list first. */
 export function waitingBy<T extends { waitingOn?: string | null; done: boolean; deleted?: boolean }>(tasks: T[]): { who: string; tasks: T[] }[] {
   const by = new Map<string, { who: string; tasks: T[] }>();

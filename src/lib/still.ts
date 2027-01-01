@@ -1,4 +1,4 @@
-// Reduce Motion, readable at once by any animation (v1.66.0): the phone is asked when the app starts and told of changes.
+// Reduce Motion, readable at once by any animation (v1.68.0): the phone is asked when the app starts and told of changes.
 import { AccessibilityInfo } from 'react-native';
 
 let still = false;

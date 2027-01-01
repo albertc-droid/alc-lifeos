@@ -12,7 +12,7 @@ export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.
 /**
  * Glass sheet over a dimmed page (route presented as a transparent modal).
  * Phones: bottom sheet. Wide screens: centred dialog.
- * iPhone (v1.65.0 two, v1.66.0 all): Apple's own sheet instead; the route's options come from `sheetOptions` in the root
+ * iPhone (v1.65.0 two, v1.68.0 all): Apple's own sheet instead; the route's options come from `sheetOptions` in the root
  * layout. `inModal`: drawn inside a React Native Modal rather than as a route, so it stays the glass sheet.
  * `unsaved`: a pull down springs back rather than losing what was typed.
  */
