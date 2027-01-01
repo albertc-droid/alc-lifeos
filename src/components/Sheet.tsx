@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { type, useTheme, useWide } from '@/theme';
@@ -13,25 +13,28 @@ export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.
  * Glass sheet over a dimmed page (route presented as a transparent modal).
  * Phones: bottom sheet. Wide screens: centred dialog.
  * iPhone (v1.65.0 two, v1.68.0 all): Apple's own sheet instead; the route's options come from `sheetOptions` in the root
- * layout. `inModal`: drawn inside a React Native Modal rather than as a route, so it stays the glass sheet.
+ * layout. So a sheet is always a route, never drawn inside a React Native Modal.
  * `unsaved`: a pull down springs back rather than losing what was typed.
  */
-export function Sheet({ title, children, footer, inModal, unsaved, onClose = () => closeSheet() }: {
-  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void; inModal?: boolean; unsaved?: boolean;
+export function Sheet({ title, children, footer, unsaved, onClose = () => closeSheet() }: {
+  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void; unsaved?: boolean;
 }) {
   const t = useTheme();
   const wide = useWide();
   const insets = useSafeAreaInsets();
 
-  // Escape closes the sheet on the web (keyboard users, desktop).
+  // Escape closes the sheet on the web (keyboard users, desktop). Listens once: leaving a text box on the same press can
+  // redraw the sheet, and a listener swapped at that moment missed the key (v1.68.2).
+  const shut = useRef(onClose);
+  shut.current = onClose;
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') shut.current(); };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [onClose]);
+  }, []);
 
-  if (appleSheets && !inModal) {
+  if (appleSheets) {
     return (
       <AppleSheetFrame hold={unsaved}>
         <View collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 10, paddingTop: 18, paddingBottom: 4 }}>

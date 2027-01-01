@@ -1,14 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance, type TextInputInstance, type TextStyle } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Share, TextInput, View, type ScrollViewInstance, type TextInputInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useShallow } from 'zustand/react/shallow';
 import { AttachBar, MediaStrip } from '@/components/Brain';
-import { Sheet } from '@/components/Sheet';
-import { Btn, Chip, ConfirmBtn, Empty, Field, GlassIconButton, Muted, RemoveX, Row, Screen, Section, T } from '@/components/ui';
+import { Btn, Empty, GlassIconButton, Muted, Row, Screen, T } from '@/components/ui';
 import { BECAME, joinNote, newHashtags, splitNote } from '@/lib/brain';
-import { fileNote, patchNote, removeNote, smooth, turnNote, type TurnInto } from '@/lib/brainActions';
+import { patchNote, removeNote, smooth } from '@/lib/brainActions';
 import { fmtLong } from '@/lib/dates';
 import { tap, tick } from '@/lib/haptics';
 import { forgetMedia } from '@/lib/media';
@@ -16,11 +14,6 @@ import { continueList, indent, insertDivider, moveLines, outdent, toggleBullet, 
 import { selectAreas, uid, useStore } from '@/lib/store';
 import type { Media, Note } from '@/lib/types';
 import { font, PAGE, useTheme } from '@/theme';
-
-const TURN: { as: TurnInto; label: string }[] = [
-  { as: 'task', label: 'Task' }, { as: 'goal', label: 'Goal' }, { as: 'journal', label: 'Journal entry' },
-  { as: 'reading', label: 'Reading list' }, { as: 'spark', label: 'Spark' },
-];
 
 const webNoOutline = { outlineStyle: 'none' } as unknown as TextStyle;
 const ios = Platform.OS === 'ios';
@@ -37,7 +30,7 @@ const timeOf = (ms: number) => {
 /**
  * One note as a full page to write in (v1.26.0, user: "I much prefer the notes app in iOS, where I can type in a larger
  * page"). A big serif title line, then the body filling the screen; photos and voice notes in a toolbar that rides on
- * the keyboard; area, tags, turn into, file and delete behind ⋯. Saves as you type.
+ * the keyboard; area, tags, turn into, file and delete behind ⋯ (note-options.tsx). Saves as you type.
  * Params: `id` (open a note), or `new=1` (+ `filed=1`, `areaId`) for a fresh one, only stored once it has something in it.
  */
 export default function NotePage() {
@@ -53,7 +46,6 @@ export default function NotePage() {
   }));
   const [{ title, body }, setParts] = useState(() => splitNote(n?.text ?? ''));
   const [editing, setEditing] = useState(false);
-  const [details, setDetails] = useState(false);
   const titleRef = useRef<TextInputInstance>(null);
   const bodyRef = useRef<TextInputInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -186,7 +178,7 @@ export default function NotePage() {
           {...(Platform.OS === 'web' ? { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() } : {})}>
         {n ? <GlassIconButton icon={n.pinned ? 'pin' : 'pin-outline'} label={n.pinned ? 'Pinned. Tap to unpin' : 'Pin note'} onPress={togglePin} on={!!n.pinned} /> : null}
         {n && (title || body) ? <GlassIconButton icon="share-outline" label="Share note" onPress={() => void share()} /> : null}
-        {n ? <GlassIconButton icon="ellipsis-horizontal" label="Note options" onPress={() => { done(); setDetails(true); }} /> : null}
+        {n ? <GlassIconButton icon="ellipsis-horizontal" label="Note options" onPress={() => { done(); router.push({ pathname: '/note-options', params: { id } }); }} /> : null}
         {editing ? (
           <Pressable onPress={done} accessibilityRole="button" accessibilityLabel="Done" hitSlop={6}
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: t.ember, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
@@ -273,13 +265,6 @@ export default function NotePage() {
         </View>
       </View>
 
-      {details && n ? (
-        <Modal visible transparent animationType="fade" onRequestClose={() => setDetails(false)} statusBarTranslucent>
-          <Sheet inModal title="Note" onClose={() => setDetails(false)}>
-            <Details n={n} onGone={() => { setDetails(false); leave(); }} />
-          </Sheet>
-        </Modal>
-      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -333,53 +318,4 @@ function openBecame(n: Note) {
   else if (b.kind === 'entry') router.push({ pathname: '/entry', params: { id: b.id } });
   else if (b.kind === 'read') router.push({ pathname: '/read', params: { id: b.id } });
   else router.push('/goals');
-}
-
-/** Behind ⋯: life area, tags, turn it into something, file or back to the inbox, delete. */
-function Details({ n, onGone }: { n: Note; onGone: () => void }) {
-  const areas = useStore(useShallow(selectAreas));
-  const [tag, setTag] = useState('');
-  const addTag = () => {
-    const x = tag.trim().replace(/^#/, '').toLowerCase().replace(/\s+/g, '-');
-    if (x && !(n.tags ?? []).includes(x)) patchNote(n.id, { tags: [...(n.tags ?? []), x] });
-    setTag('');
-  };
-  return (
-    <>
-      <Section label="Life area" gap={8}>
-        <Row wrap style={{ gap: 6 }}>
-          <Chip label="None" active={!n.areaId} onPress={() => patchNote(n.id, { areaId: null })} />
-          {areas.map((a) => <Chip key={a.id} label={a.name} color={a.color} active={n.areaId === a.id} onPress={() => patchNote(n.id, { areaId: a.id })} />)}
-        </Row>
-      </Section>
-
-      <Section label="Tags" gap={8} hint="Or type #idea anywhere in the note.">
-        {(n.tags ?? []).length ? (
-          <Row wrap style={{ gap: 6 }}>
-            {(n.tags ?? []).map((x) => (
-              <Row key={x} style={{ gap: 0 }}>
-                <T v="smallMedium">#{x}</T>
-                <RemoveX label={`Remove tag ${x}`} onPress={() => patchNote(n.id, { tags: (n.tags ?? []).filter((y) => y !== x) })} />
-              </Row>
-            ))}
-          </Row>
-        ) : null}
-        <Field value={tag} onChangeText={setTag} onSubmitEditing={addTag} onBlur={() => { if (tag.trim()) addTag(); }} returnKeyType="done" placeholder="Add a tag" accessibilityLabel="Add a tag" autoCapitalize="none" />
-      </Section>
-
-      {!n.became ? (
-        <Section label="Turn it into" gap={8} hint={n.media?.length ? 'A journal entry takes the photos and voice notes with it.' : undefined}>
-          <Row wrap style={{ gap: 6 }}>
-            {TURN.map((x) => <Chip key={x.as} label={x.label} onPress={() => { turnNote(n.id, x.as); }} />)}
-          </Row>
-        </Section>
-      ) : null}
-
-      <Row style={{ justifyContent: 'space-between' }}>
-        {!n.filed ? <Btn icon="checkmark" label="File it" onPress={() => { fileNote(n.id); onGone(); }} />
-          : <Btn kind="ghost" icon="file-tray-outline" label="Back to inbox" onPress={() => patchNote(n.id, { filed: false })} />}
-        <ConfirmBtn label="Delete" a11y="Delete note" onConfirm={() => { removeNote(n.id); onGone(); }} />
-      </Row>
-    </>
-  );
 }
