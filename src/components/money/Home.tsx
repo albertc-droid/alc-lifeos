@@ -80,6 +80,7 @@ export function Actions({ d, open }: { d: string; open: (tab: 'weather' | 'affor
     { icon: 'calendar-outline', title: 'Monthly check-in', sub: worthDue(worth, m.accounts, d) ? 'Due: type what each account holds' : 'Your accounts and net worth by month', alert: worthDue(worth, m.accounts, d), onPress: () => open('worth') },
     { icon: 'stats-chart-outline', title: 'Expense analytics', sub: 'Week by week, and where it went', onPress: () => router.push('/money-analytics') },
     { icon: 'bulb-outline', title: 'What makes you spend', sub: 'Your spending against mood and sleep', onPress: () => router.push('/money-why') },
+    { icon: 'pricetags-outline', title: 'Cost per use', sub: 'The gym, the air fryer: worth it yet?', onPress: () => router.push('/gear') },
     { icon: 'airplane-outline', title: 'Trips', sub: 'One budget for a holiday', onPress: () => router.push('/trips') },
   ];
   return (

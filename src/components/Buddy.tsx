@@ -202,6 +202,12 @@ export function useLook(a: BuddyAction): Look {
         details: [], list: a.blocks.map((b) => `${fmtRange(b.start, b.mins)}  ${b.title}${b.focus ? ' ⚡' : ''}${area(b.areaId) ? ` · ${area(b.areaId)}` : ''}`) };
     case 'start_journal':
       return { icon: 'book-outline', label: 'Journal prompt', doneLabel: 'Opened in your journal', yes: 'Write it out', title: a.prompt, editable: true, details: [] };
+    case 'add_trip':
+      return { icon: 'airplane-outline', label: 'Add a trip', doneLabel: 'Added to your trips', yes: 'Add it', title: a.name, editable: false, details: [a.from === a.to ? fmtDay(a.from) : `${fmtDay(a.from)} to ${fmtDay(a.to)}`], list: a.notes ? [a.notes] : undefined };
+    case 'experiment':
+      return { icon: 'flask-outline', label: 'Experiment', doneLabel: 'Your experiment is on', yes: 'Start it', title: a.name, editable: false, details: [`${a.days} days`, a.start === d ? 'From today' : `From ${fmtDay(a.start)}`] };
+    case 'used':
+      return { icon: 'add-circle-outline', label: 'One more use', doneLabel: 'Counted', yes: 'Count it', title: a.name, editable: false, details: a.date !== d ? [pastDayLabel(a.date, d)] : [] };
     case 'save_note':
       return { icon: 'bulb-outline', label: 'Save a note', doneLabel: 'Saved to your notes inbox', yes: 'Save it', title: a.text, editable: true, details: [area(a.areaId)].filter(Boolean) as string[] };
     case 'person': {

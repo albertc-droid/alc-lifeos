@@ -105,6 +105,10 @@ export default function TripPage() {
         {!rows.length ? <Empty text="Nothing spent on these days yet." /> : null}
       </Section>
 
+      <Section label="Good to know" gap={8}>
+        <Field multiline value={trip.notes ?? ''} onChangeText={(v) => useStore.getState().patch('trips', trip.id, { notes: v })} placeholder="Booking codes, flight times, the hotel’s address" accessibilityLabel="Trip notes" />
+      </Section>
+
       <Muted>Amounts are in your own currency. For spends abroad, type what it cost you at home.</Muted>
       <Row><ConfirmBtn label="Delete trip" confirmLabel="Tap again: your spends stay" onConfirm={() => { useStore.getState().remove('trips', trip.id); router.canGoBack() ? router.back() : router.replace('/trips'); }} /></Row>
     </Screen>
