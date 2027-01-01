@@ -5,13 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, View, type ScrollViewInstance, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { appleSheets, AppleSheetFrame } from '@/components/AppleSheet';
-import { ActionCard, BuddyFace, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
+import { ActionCard, BuddyFace, FlowText, GrowInput, Lookups, RouteLine, Thinking } from '@/components/Buddy';
 import { CoinFlip, CoinRain, EggNote, PokeFace } from '@/components/Eggs';
 import { Glass } from '@/components/Glass';
+import { Press, Rise } from '@/components/Press';
 import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { closeSheet } from '@/components/Sheet';
 import { Btn, Chip, RemoveX, Row, T } from '@/components/ui';
 import { starters, type ChatMsg } from '@/lib/buddy';
+import { flowMs } from '@/lib/flow';
 import { decide, retryBuddy, sendToBuddy, undoAction, useBuddy } from '@/lib/buddyChat';
 import { syncConfigured } from '@/lib/supabase';
 import { useJournalDay } from '@/lib/useJournalDay';
@@ -146,7 +148,7 @@ export default function BuddyChat() {
         {chat.length === 0 ? (
           <Welcome hour={hour} needsSignIn={needsSignIn} onPick={send} />
         ) : (
-          chat.map((m) => <Message key={m.id} m={m} day={day} />)
+          chat.map((m) => <Message key={m.id} m={m} day={day} fresh={m.at > openedAt} />)
         )}
         {busy ? <Thinking looking={looking} /> : null}
       </ScrollView>
@@ -200,12 +202,12 @@ export default function BuddyChat() {
           {canTalk && !text.trim() && !needsSignIn ? (
             <MicButton onPress={voice.start} disabled={busy} label="Talk to Buddy" />
           ) : (
-          <Pressable onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
+          <Press to={0.88} onPress={() => send()} disabled={!text.trim() || busy || needsSignIn} accessibilityRole="button" accessibilityLabel="Send"
             aria-disabled={!text.trim() || busy || needsSignIn}
             style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
               backgroundColor: t.ink, opacity: !text.trim() || busy || needsSignIn ? 0.3 : pressed ? 0.8 : 1 })}>
             <Ionicons name="arrow-up" size={20} color={t.onInk} />
-          </Pressable>
+          </Press>
           )}
         </Row>
         )}
@@ -270,23 +272,24 @@ function Welcome({ hour, needsSignIn, onPick }: { hour: number; needsSignIn: boo
   );
 }
 
-function Message({ m, day }: { m: ChatMsg; day: string }) {
+/** `fresh`: arrived while the chat is open, so it comes in with movement; older ones are just there. */
+function Message({ m, day, fresh }: { m: ChatMsg; day: string; fresh: boolean }) {
   const t = useTheme();
   if (m.role === 'user') {
     return (
-      <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.block, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
+      <Rise off={!fresh} from={16} style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: t.block, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 14, paddingVertical: 9 }}>
         {m.voice ? (
           <Row style={{ gap: 6, alignItems: 'flex-start' }}>
             <Ionicons name="mic" size={13} color={t.mute} style={{ marginTop: 5 }} accessibilityLabel="Said aloud" />
             <T selectable style={{ flexShrink: 1 }}>{m.text}</T>
           </Row>
         ) : <T selectable>{m.text}</T>}
-      </View>
+      </Rise>
     );
   }
   if (m.error) {
     return (
-      <View style={{ gap: 8, padding: 14, borderRadius: radius.l, backgroundColor: t.block }}>
+      <Rise off={!fresh} style={{ gap: 8, padding: 14, borderRadius: radius.l, backgroundColor: t.block }}>
         <Row style={{ gap: 8, alignItems: 'flex-start' }}>
           <Ionicons name="alert-circle-outline" size={18} color={t.ember} style={{ marginTop: 1 }} />
           <T v="small" style={{ flex: 1 }}>{m.error}</T>
@@ -295,23 +298,25 @@ function Message({ m, day }: { m: ChatMsg; day: string }) {
           <Btn small kind="ghost" label="Try again" icon="refresh" onPress={() => void retryBuddy(day)} />
           {/sign in|Settings/i.test(m.error) ? <Btn small kind="quiet" label="Open Settings" onPress={() => router.push('/settings')} /> : null}
         </Row>
-      </View>
+      </Rise>
     );
   }
+  // What comes with a new reply (cards, links) rises in just after its words.
+  const after = fresh && m.text ? Math.min(flowMs(m.text), 700) : 0;
   return (
     <View style={{ gap: 10 }}>
       {m.text ? (
         <Row style={{ alignItems: 'flex-start', gap: 10 }}>
           <BuddyFace size={26} />
-          <T selectable style={{ flex: 1, lineHeight: 23 }}>{m.text}</T>
+          <FlowText text={m.text} flow={fresh} />
         </Row>
       ) : null}
       {m.coin ? <View style={{ marginLeft: 36, alignItems: 'flex-start' }}><CoinFlip side={m.coin} at={m.at} /></View> : null}
-      {m.lookups?.length ? <View style={{ marginLeft: 36 }}><Lookups items={m.lookups} /></View> : null}
-      {m.actions?.map((a) => (
-        <View key={a.id} style={{ marginLeft: 36 }}>
+      {m.lookups?.length ? <Rise off={!fresh} delay={after} style={{ marginLeft: 36 }}><Lookups items={m.lookups} /></Rise> : null}
+      {m.actions?.map((a, i) => (
+        <Rise key={a.id} off={!fresh} delay={after + i * 90} style={{ marginLeft: 36 }}>
           <ActionCard item={a} onDecide={(yes, edited) => decide(m.id, a.id, yes, day, edited)} onUndo={() => undoAction(m.id, a.id)} />
-        </View>
+        </Rise>
       ))}
       {m.open ? (
         <View style={{ marginLeft: 36, alignItems: 'flex-start' }}>

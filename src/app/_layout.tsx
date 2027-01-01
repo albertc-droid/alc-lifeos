@@ -11,7 +11,7 @@ import { EBGaramond_600SemiBold } from '@expo-google-fonts/eb-garamond/600SemiBo
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { Appearance, AppState, ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { startClock } from '@/lib/clock';
 import { configureNotifications } from '@/lib/notifications';
@@ -29,7 +29,7 @@ import { fixTelosEscapes, keepRepeats, startRepeats, useStore } from '@/lib/stor
 import { startReminders, startReminderTaps } from '@/lib/reminderSync';
 import { startSync } from '@/lib/sync';
 import { startWidgets } from '@/lib/widgets';
-import { type, useTheme } from '@/theme';
+import { type, useEvening, useTheme } from '@/theme';
 
 configureNotifications();
 startClock();
@@ -62,6 +62,9 @@ export default function RootLayout() {
   }, [hydrated]);
   const ready = hydrated && (fontsLoaded || !!fontError || enough);
   const path = usePathname();
+  // Pop-ups: Apple's own sheets on the iPhone, glass ones elsewhere. The + menu keeps growing out of its button.
+  const popup = appleSheets ? appleSheet(t) : sheet;
+  const popupHalf = appleSheets ? appleSheet(t, [0.6, 1]) : sheet;
 
   // iPhone only: a line in the phone's log for each page, so the simulator check can see where Buddy is.
   useEffect(() => motionNote(`${ready ? 'ready' : 'loading'} at ${path} (data ${hydrated ? 'in' : 'waiting'}, fonts ${fontsLoaded ? 'in' : fontError ? 'failed' : 'waiting'})`),
@@ -80,6 +83,14 @@ export default function RootLayout() {
 
   // A tapped reminder opens its task or page (v1.44.0); once the screens are up, so a tap that started Buddy works too.
   useEffect(() => (ready ? startReminderTaps() : undefined), [ready]);
+
+  // iPhone: what iOS draws itself (the clock, its tab bar, the keyboard) follows Buddy's light or dark too, also when
+  // evening mode darkens Buddy on a phone that is still set to light.
+  const evening = useEvening();
+  const appearance = useStore((s) => s.settings.appearance ?? 'system');
+  useEffect(() => {
+    if (Platform.OS === 'ios') Appearance.setColorScheme(evening ? 'dark' : appearance === 'system' ? 'unspecified' : appearance);
+  }, [evening, appearance]);
 
   // Keep the page behind the app (overscroll, sheet backdrops) on the active ground colour.
   useEffect(() => {
@@ -132,18 +143,18 @@ export default function RootLayout() {
           <Stack.Screen name="read" />
           <Stack.Screen name="focus" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="checkin" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
-          <Stack.Screen name="task" options={appleSheets ? appleSheet(t) : sheet} />
-          <Stack.Screen name="capture" options={sheet} />
+          <Stack.Screen name="task" options={popup} />
+          <Stack.Screen name="capture" options={popup} />
           <Stack.Screen name="add" options={sheet} />
-          <Stack.Screen name="buddy" options={appleSheets ? appleSheet(t) : sheet} />
-          <Stack.Screen name="block" options={sheet} />
-          <Stack.Screen name="spend" options={sheet} />
-          <Stack.Screen name="split" options={sheet} />
-          <Stack.Screen name="spare" options={sheet} />
-          <Stack.Screen name="dump" options={sheet} />
-          <Stack.Screen name="money-pot" options={sheet} />
-          <Stack.Screen name="money-budget" options={sheet} />
-          <Stack.Screen name="shortcuts" options={sheet} />
+          <Stack.Screen name="buddy" options={popup} />
+          <Stack.Screen name="block" options={popup} />
+          <Stack.Screen name="spend" options={popup} />
+          <Stack.Screen name="split" options={popup} />
+          <Stack.Screen name="spare" options={popupHalf} />
+          <Stack.Screen name="dump" options={popup} />
+          <Stack.Screen name="money-pot" options={popup} />
+          <Stack.Screen name="money-budget" options={popup} />
+          <Stack.Screen name="shortcuts" options={popup} />
           <Stack.Screen name="search" options={searchSheet} />
         </Stack>
       ) : null}

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { Animated, Image, Linking, Platform, Pressable, Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import type { ActionItem, BuddyAction, LookupDone } from '@/lib/buddy';
@@ -11,6 +11,8 @@ import { outcomeOf } from '@/lib/decisions';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
 import { today, useStore } from '@/lib/store';
+import { flowPace, flowParts, flowWords, FLOW_TICK } from '@/lib/flow';
+import { isStill } from '@/lib/still';
 import { fmtRange } from '@/lib/time';
 import { nextDue, repeatText } from '@/lib/repeat';
 import { withClock } from '@/lib/timeWords';
@@ -18,6 +20,7 @@ import { useMood } from '@/lib/useMood';
 import { useOutfit } from '@/lib/useOutfit';
 import { font, radius, type, useTheme } from '@/theme';
 import { BuddyArt } from './BuddyArt';
+import { Rise } from './Press';
 import { Btn, Row, T, Tag, type IconName } from './ui';
 
 const MARK = require('../../assets/buddy-mark.png');
@@ -33,23 +36,68 @@ export function BuddyFace({ size = 32 }: { size?: number }) {
 /** "Thinking…" with a little dot animation; "Looking up “…”" while Buddy searches online (v1.24.0). */
 export function Thinking({ looking }: { looking?: string | null }) {
   const t = useTheme();
-  const [n, setN] = useState(1);
-  useEffect(() => {
-    const id = setInterval(() => setN((x) => (x % 3) + 1), 450);
-    return () => clearInterval(id);
-  }, []);
   return (
+    <Rise>
     <Row style={{ gap: 10, alignItems: 'flex-start' }} >
       <BuddyFace size={26} />
       {looking ? (
         <Row style={{ gap: 6, flex: 1, alignItems: 'flex-start', paddingTop: 3 }}>
           <Ionicons name="globe-outline" size={15} color={t.mute} style={{ marginTop: 1 }} />
-          <T v="small" c="mute" style={{ flex: 1 }} accessibilityLabel={`Buddy is looking up ${looking}`}>{`Looking up “${looking}”${'.'.repeat(n)}`}</T>
+          <T v="small" c="mute" style={{ flex: 1 }} accessibilityLabel={`Buddy is looking up ${looking}`}>{`Looking up “${looking}”`}</T>
+          <Dots />
         </Row>
       ) : (
-        <T v="small" c="mute" style={{ paddingTop: 3 }} accessibilityLabel="Buddy is thinking">{`Thinking${'.'.repeat(n)}`}</T>
+        <Row style={{ gap: 7, paddingTop: 3 }}>
+          <T v="small" c="mute" accessibilityLabel="Buddy is thinking">Thinking</T>
+          <Dots />
+        </Row>
       )}
     </Row>
+    </Rise>
+  );
+}
+
+/** Three dots that swell one after the other while Buddy is busy. */
+function Dots() {
+  const t = useTheme();
+  const [v] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (isStill()) return;
+    const a = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1100, easing: (x) => x, useNativeDriver: Platform.OS !== 'web' }));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  const looks = useMemo(() => [0, 1, 2].map((i) => {
+    const at = 0.12 + i * 0.18;
+    const swell = (rest: number, top: number) => v.interpolate({ inputRange: [0, at, at + 0.16, at + 0.36, 1], outputRange: [rest, rest, top, rest, rest] });
+    return { opacity: swell(0.35, 1), transform: [{ translateY: swell(0, -3) }] };
+  }), [v]);
+  return (
+    <Row style={{ gap: 4, height: 20 }}>
+      {looks.map((look, i) => <Animated.View key={i} style={[{ width: 5, height: 5, borderRadius: 2.5, backgroundColor: t.mute }, look]} />)}
+    </Row>
+  );
+}
+
+/** A reply's words. A new one flows in word by word with a soft edge (src/lib/flow.ts); an old one is just there. */
+export function FlowText({ text, flow }: { text: string; flow: boolean }) {
+  const t = useTheme();
+  const words = useMemo(() => flowWords(text), [text]);
+  const [n, setN] = useState(() => (flow && !isStill() ? 0 : Infinity));
+  const going = n < words.length + 3; // three more steps, so the last words finish fading in
+  useEffect(() => {
+    if (!going) return;
+    const id = setInterval(() => setN((x) => x + flowPace(words.length)), FLOW_TICK);
+    return () => clearInterval(id);
+  }, [going, words]);
+  if (!going) return <T selectable style={{ flex: 1, lineHeight: 23 }}>{text}</T>;
+  const p = flowParts(words, n);
+  return (
+    <Text accessibilityLabel={text} style={[type.body, { color: t.ink, flex: 1, lineHeight: 23 }]}>
+      {p.solid}
+      {p.edge.map((e, i) => <Text key={i} style={{ color: t.ink + e.alpha }}>{e.text}</Text>)}
+      <Text style={{ color: 'transparent' }}>{p.hidden}</Text>
+    </Text>
   );
 }
 

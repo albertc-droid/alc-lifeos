@@ -106,6 +106,7 @@ export default function Capture() {
   return (
     <Sheet
       title="Capture"
+      unsaved={!!text.trim()}
       footer={
         <Row style={{ justifyContent: 'space-between' }}>
           {kind === 'task' ? (

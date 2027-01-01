@@ -13,13 +13,14 @@ import type { Theme } from '@/theme';
  * glass sheets (transparent modals that fade in).
  *
  * A screen that uses it needs both: `appleSheet(t)` as its options in the root layout, and `<AppleSheetFrame>` around
- * what it draws (`<Sheet apple>` does that).
+ * what it draws (`<Sheet>` does that).
  */
 export const appleSheets = Platform.OS === 'ios' && !Platform.isPad;
 
-export const appleSheet = (t: Theme) => ({
+/** `heights`: where it can rest, as parts of the full height. A short one without typing can start lower and be pulled up. */
+export const appleSheet = (t: Theme, heights: number[] = [1]) => ({
   presentation: 'formSheet' as const,
-  sheetAllowedDetents: [1],
+  sheetAllowedDetents: heights,
   sheetGrabberVisible: true,
   // Solid, not see-through: search's clear glass card was hard to read over a page (v1.33.1).
   contentStyle: { backgroundColor: t.glass.solid },

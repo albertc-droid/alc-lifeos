@@ -36,7 +36,7 @@ export default function PotSheet() {
     );
   }
   return (
-    <Sheet title="New pocket" onClose={close}>
+    <Sheet title="New pocket" onClose={close} unsaved={!!(name.trim() || target.trim() || by.trim())}>
       <Field value={name} onChangeText={setName} placeholder="Name, e.g. Emergency fund" accessibilityLabel="Pocket name" autoFocus big />
       <Row>
         <View style={{ flex: 1 }}><Field value={target} onChangeText={setTarget} placeholder="Target (optional)" keyboardType="decimal-pad" accessibilityLabel="Pocket target" /></View>

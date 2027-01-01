@@ -9,6 +9,10 @@ import { Platform } from 'react-native';
 const on = Platform.OS !== 'web';
 const safe = (p: () => Promise<void>) => { if (!on) return; try { p().catch(() => {}); } catch { /* no haptics here */ } };
 
-export const tick = () => safe(() => Haptics.selectionAsync());
-export const tap = () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+let spent = 0; // a buzz already given for what's about to happen
+const free = () => { const yes = Date.now() - spent > 500; spent = 0; return yes; };
+export const tick = () => { if (free()) safe(() => Haptics.selectionAsync()); };
+export const tap = () => { if (free()) safe(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)); };
+/** The tap for a tick that shows first and is saved a moment later (v1.66.0), so saving it doesn't buzz again. */
+export const tapEarly = () => { spent = 0; tap(); spent = Date.now(); };
 export const success = () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));

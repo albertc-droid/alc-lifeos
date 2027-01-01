@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.66.0 (2027-01-01)
+- **Every pop-up on iPhone slides up and closes with a flick** now: quick capture, log a spend, split a bill, budgets, pockets, time blocks, brain dump. “Got a few minutes?” opens halfway; pull it up for more. Anything you’ve typed and not saved makes the sheet spring back instead of closing.
+- **Everything you touch moves a little.** Buttons and pills dip under your finger, ticks pop, a ticked task is crossed out before it leaves the list, switches slide, sections unfold and progress bars grow.
+- **Buddy’s replies flow in** word by word, your own messages rise into place, and his cards follow.
+- Evening mode on an iPhone set to light: the clock, the tab bar and the keyboard go dark too.
+- If your phone is set to **Reduce Motion**, things simply appear.
+
 ## 1.65.0 (2026-12-31)
 - **Smoother pop-ups on iPhone.** The task editor and Buddy’s chat are now Apple’s own sheets: they slide up, follow your finger, and close with a flick down. The rest follow once these two feel right.
 - **A flick can’t lose your typing.** If a task has changes you haven’t saved, the sheet springs back. **Cancel** or the × still close it.

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useScrollToTop } from 'expo-router';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
   KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
@@ -10,12 +10,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { create } from 'zustand';
 import { progressText } from '@/lib/checklist';
 import { dueLabel } from '@/lib/dates';
-import { tick } from '@/lib/haptics';
+import { tapEarly, tick } from '@/lib/haptics';
 import { repeatText } from '@/lib/repeat';
+import { settle } from '@/lib/settle';
+import { isStill } from '@/lib/still';
 import { withClock } from '@/lib/timeWords';
 import type { Area, Goal, Task } from '@/lib/types';
 import { font, PAGE, radius, type, useTheme, useWide, type Theme } from '@/theme';
 import { Glass } from './Glass';
+import { Press, Rise, useOnOff } from './Press';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
 type Ink = 'ink' | 'ink2' | 'mute' | 'faint' | 'ember' | 'onInk' | 'ground';
@@ -222,15 +225,20 @@ export function Toggle({ label, meta, open, onToggle, children }: {
   label: string; meta?: string; open: boolean; onToggle: () => void; children?: ReactNode;
 }) {
   const t = useTheme();
+  const turn = useOnOff(open);
+  const rotate = useMemo(() => turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] }), [turn]);
+  const [first] = useState(open); // open from the start: nothing to unfold
   return (
     <View style={{ gap: 6 }}>
-      <Pressable onPress={onToggle} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open}
+      <Press to={0.985} onPress={() => { settle(); onToggle(); }} accessibilityRole="button" accessibilityLabel={label} aria-expanded={open}
         style={({ pressed }) => [s.toggle, pressed && { backgroundColor: t.selected }]}>
-        <Ionicons name={open ? 'chevron-down' : 'chevron-forward'} size={14} color={t.mute} />
+        <Animated.View style={{ transform: [{ rotate }] }}>
+          <Ionicons name="chevron-forward" size={14} color={t.mute} />
+        </Animated.View>
         <T v="label" c="mute">{label}</T>
         {meta ? <T v="meta" c="faint" style={{ marginLeft: 'auto' }}>{meta}</T> : null}
-      </Pressable>
-      {open ? children : null}
+      </Press>
+      {open ? <Rise off={first} from={-6} style={{ gap: 6 }}>{children}</Rise> : null}
     </View>
   );
 }
@@ -244,7 +252,7 @@ export function Btn({ label, onPress, kind = 'primary', icon, small, disabled, a
   const fill = kind === 'primary';
   const fg = fill ? t.onInk : kind === 'danger' ? t.ember : kind === 'quiet' ? t.mute : t.ink;
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={a11y ?? (label || undefined)}
       aria-disabled={!!disabled}
@@ -261,7 +269,7 @@ export function Btn({ label, onPress, kind = 'primary', icon, small, disabled, a
     >
       {icon ? <Ionicons name={icon} size={small ? 16 : 18} color={fg} /> : null}
       {label ? <Text style={[small ? type.smallMedium : type.bodyMedium, { color: fg }]}>{label}</Text> : null}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -274,7 +282,7 @@ export function GlassIconButton({ icon, label, onPress, on }: { icon: IconName; 
   const t = useTheme();
   const toggle = on === undefined ? {} : { 'aria-pressed': on };
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} {...toggle}>
+    <Press to={0.9} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} {...toggle}>
       {on ? (
         <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
           backgroundColor: t.ember + (t.dark ? '33' : '1F'), borderWidth: 1.5, borderColor: t.ember }}>
@@ -285,7 +293,7 @@ export function GlassIconButton({ icon, label, onPress, on }: { icon: IconName; 
           <Ionicons name={icon} size={20} color={t.ink} />
         </Glass>
       )}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -344,8 +352,9 @@ export function Chip({ label, active, onPress, color, count, accessibilityRole =
   label: string; active?: boolean; onPress: () => void; color?: string; count?: number; accessibilityRole?: 'button' | 'checkbox';
 }) {
   const t = useTheme();
+  const fill = useOnOff(!!active);
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={count !== undefined ? `${label}, ${count}` : label}
@@ -353,13 +362,15 @@ export function Chip({ label, active, onPress, color, count, accessibilityRole =
       aria-selected={accessibilityRole === 'checkbox' ? undefined : !!active}
       style={({ pressed }) => [s.chip, { maxWidth: '100%' }, {
         borderColor: active ? t.ink : t.field,
-        backgroundColor: active ? t.ink : pressed ? t.selected : t.ground,
+        backgroundColor: pressed && !active ? t.selected : t.ground,
       }]}
     >
+      {/* The ink fades in and out behind the words, rather than switching. */}
+      <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius.pill, backgroundColor: t.ink, opacity: fill }} />
       {color ? <View style={[s.dot, { backgroundColor: color }]} /> : null}
       <Text style={[type.smallMedium, { color: active ? t.onInk : t.ink, flexShrink: 1 }]} numberOfLines={1}>{label}</Text>
       {count !== undefined ? <Text style={[type.small, { color: active ? t.onInk : t.mute, opacity: active ? 0.75 : 1 }]}>{count}</Text> : null}
-    </Pressable>
+    </Press>
   );
 }
 
@@ -368,13 +379,31 @@ export function Segmented<V extends string>({ value, options, onChange, label }:
   value: V; options: { value: V; label: string }[]; onChange: (v: V) => void; label: string;
 }) {
   const t = useTheme();
+  const at = Math.max(0, options.findIndex((o) => o.value === value));
+  // The raised part is one piece that slides to the choice. Until the width is known it isn't drawn.
+  const [w, setW] = useState(0);
+  const step = w ? (w - 6 - 2 * (options.length - 1)) / options.length + 2 : 0;
+  const [x] = useState(() => new Animated.Value(at));
+  const shown = useRef(at);
+  const slide = useMemo(() => Animated.multiply(x, step), [x, step]); // built once: rebuilt nodes can lose a running spring
+  useEffect(() => {
+    if (shown.current === at) return;
+    shown.current = at;
+    if (isStill()) x.setValue(at);
+    else Animated.spring(x, { toValue: at, speed: 18, bounciness: 4, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [at, x]);
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[s.segment, { backgroundColor: t.block }]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[s.segment, { backgroundColor: t.block }]}>
+      {step ? (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 3, bottom: 3, left: 3, width: step - 2, borderRadius: 8, backgroundColor: t.ground,
+          shadowColor: '#000', shadowOpacity: t.dark ? 0 : 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, borderWidth: t.dark ? 1 : 0, borderColor: t.field,
+          transform: [{ translateX: slide }] }} />
+      ) : null}
       {options.map((o) => {
         const on = o.value === value;
         return (
           <Pressable key={o.value} onPress={() => { if (!on) tick(); onChange(o.value); }} accessibilityRole="radio" aria-checked={on}
-            style={[s.segmentItem, on && { backgroundColor: t.ground, shadowColor: '#000', shadowOpacity: t.dark ? 0 : 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, borderWidth: t.dark ? 1 : 0, borderColor: t.field }]}>
+            style={s.segmentItem}>
             <Text style={[on ? type.smallSemi : type.smallMedium, { color: on ? t.ink : t.mute }]}>{o.label}</Text>
           </Pressable>
         );
@@ -390,21 +419,38 @@ export function Row({ children, style, wrap }: { children: ReactNode; style?: St
 /** Square Notion checkbox with a 44 pt hit area. */
 export function Check({ done, onPress, label }: { done: boolean; onPress: () => void; label: string; color?: string }) {
   const t = useTheme();
+  const on = useOnOff(done, true);
+  const pop = useMemo(() => ({
+    opacity: on.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+    transform: [{ scale: on.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+  }), [on]);
   return (
-    <Pressable onPress={onPress} hitSlop={6} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={label} style={s.checkHit}>
-      <View style={[s.check, done ? { backgroundColor: t.ink, borderColor: t.ink } : { borderColor: t.box }]}>
-        {done ? <Ionicons name="checkmark" size={13} color={t.onInk} /> : null}
+    <Press to={0.86} onPress={onPress} hitSlop={6} accessibilityRole="checkbox" aria-checked={done} accessibilityLabel={label} style={s.checkHit}>
+      <View style={[s.check, { borderColor: t.box }]}>
+        {/* The ticked box pops up over the empty one. */}
+        <Animated.View style={[s.check, { position: 'absolute', top: -1.5, left: -1.5, backgroundColor: t.ink, borderColor: t.ink }, pop]}>
+          <Ionicons name="checkmark" size={13} color={t.onInk} />
+        </Animated.View>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
 export function Progress({ value }: { value: number; color?: string }) {
   const t = useTheme();
-  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  const part = Math.max(0, Math.min(1, value));
+  const pct = Math.round(part * 100);
+  // A full-length bar slid along inside the track, so its round end stays round while it grows.
+  const [w, setW] = useState(0);
+  const [v] = useState(() => new Animated.Value(part));
+  const slide = useMemo(() => v.interpolate({ inputRange: [0, 1], outputRange: [-w, 0] }), [v, w]);
+  useEffect(() => {
+    if (isStill()) v.setValue(part);
+    else Animated.timing(v, { toValue: part, duration: 420, easing: (x) => 1 - (1 - x) ** 3, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [part, v]);
   return (
-    <View style={[s.track, { backgroundColor: t.line }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
-      <View style={[s.fill, { width: `${pct}%`, backgroundColor: t.ink }]} />
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[s.track, { backgroundColor: t.line }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: pct }}>
+      <Animated.View style={[s.fill, w ? { width: w, transform: [{ translateX: slide }] } : { width: `${pct}%` }, { backgroundColor: t.ink }]} />
     </View>
   );
 }
@@ -443,31 +489,44 @@ export function Scale({ value, onChange, labels, name }: { value?: number; onCha
         const v = i + 1;
         const on = value === v;
         return (
-          <Pressable
+          <Press
             key={l} onPress={() => { if (!on) tick(); onChange(v); }} accessibilityRole="button" aria-selected={on}
             accessibilityLabel={name ? `${name}: ${l}` : l}
             style={({ pressed }) => [s.scale, { borderColor: on ? t.ink : t.field, backgroundColor: on ? t.ink : pressed ? t.selected : 'transparent' }]}
           >
             <Text style={[on ? type.smallSemi : type.small, { color: on ? t.onInk : t.ink2, fontSize: 13 }]} numberOfLines={1}>{l}</Text>
-          </Pressable>
+          </Press>
         );
       })}
     </Row>
   );
 }
 
+/** How long a fresh tick is shown before its row moves on. */
+const TICK_SHOWN_MS = 260;
+
 /** Task line: square checkbox, title, one meta line ("Yesterday · Money · High"). Overdue meta is ember. */
 export function TaskRow({ task, area, goal, today, onToggle, last }: { task: Task; area?: Area; goal?: Goal; today: string; onToggle: () => void; last?: boolean }) {
   const t = useTheme();
   const due = task.due ? dueLabel(task.due, today) : null;
-  const late = !!due?.late && !task.done;
+  // Ticking: the box pops and the line is struck first, then it's saved and the row leaves, so the tick is seen.
+  const [ticking, setTicking] = useState(false);
+  const done = task.done || ticking;
+  const toggle = () => {
+    if (ticking) return;
+    if (task.done || isStill()) { settle(); onToggle(); return; }
+    tapEarly();
+    setTicking(true);
+    setTimeout(() => { settle(); onToggle(); setTicking(false); }, TICK_SHOWN_MS);
+  };
+  const late = !!due?.late && !done;
   const meta = [task.waitingOn && !task.done ? `⧗ Waiting on ${task.waitingOn}` : null, due ? withClock(due.text, task.time, due.late) : null, task.items?.length && !task.done ? `☑ ${progressText(task.items)}` : null, task.repeat && !task.done ? `↻ ${repeatText(task.repeat)}` : null, area?.name, task.priority === 1 ? 'High' : null, goal ? `↳ ${goal.title}` : null].filter(Boolean).join(' · ');
   return (
     <View style={[s.taskRow, { borderBottomColor: t.lineSoft, borderBottomWidth: last ? 0 : 1 }]}>
-      <Check done={task.done} onPress={onToggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} />
+      <Check done={done} onPress={toggle} label={`Mark ${task.title} ${task.done ? 'not done' : 'done'}`} />
       <Pressable style={{ flex: 1, paddingVertical: 8, gap: 2 }} accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`}
         onPress={() => router.push({ pathname: '/task', params: { id: task.id } })}>
-        <Text style={[type.body, { color: task.done ? t.faint : t.ink, textDecorationLine: task.done ? 'line-through' : 'none' }]}>
+        <Text style={[type.body, { color: done ? t.faint : t.ink, textDecorationLine: done ? 'line-through' : 'none' }]}>
           {task.title}
         </Text>
         {meta ? <Text style={[late ? type.metaMedium : type.meta, { color: late ? t.ember : t.mute }]} numberOfLines={1}>{meta}</Text> : null}
@@ -480,10 +539,10 @@ export function TaskRow({ task, area, goal, today, onToggle, last }: { task: Tas
 export function RemoveX({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable hitSlop={6} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+    <Press to={0.86} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name="close" size={18} color={t.faint} />
-    </Pressable>
+    </Press>
   );
 }
 

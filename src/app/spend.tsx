@@ -17,7 +17,7 @@ export default function SpendSheet() {
   const [cat, setCat] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Sheet title={busy ? 'Receipt' : 'Log a spend'} onClose={() => closeSheet()}>
+    <Sheet title={busy ? 'Receipt' : 'Log a spend'} onClose={() => closeSheet()} unsaved={busy}>
       {busy ? null : (
         <>
           <QuickSpend d={today()} categoryId={cat} autoFocus={receipt !== '1'} />

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { useBuddy } from '@/lib/buddyStore';
+import { useStore, type Settings } from '@/lib/store';
 
 /**
  * Only in the iPhone simulator check's build (EXPO_PUBLIC_SIM_CHECK, .github/workflows/ios-sim-check.yml): once the
@@ -19,24 +20,36 @@ const chat = () => useBuddy.setState({
   })),
 });
 
+const say = (text: string) => useBuddy.setState((s) => ({ chat: [...s.chat, { id: `new${Date.now()}`, role: 'buddy' as const, at: Date.now(), text }] }));
+const look = (settings: Partial<Settings>) => useStore.getState().setSettings(settings);
+
 const STEPS: [string, () => void][] = [
-  ['start', () => {}],
+  ['daylight', () => look({ eveningFrom: null, appearance: 'light' })],
   ['goals', () => router.navigate('/goals')],
-  ['hub', () => router.navigate('/hub')],
-  ['today', () => router.navigate('/')],
   ['search', () => router.push('/search')],
   ['search closed', () => router.back()],
   ['add menu', () => router.push('/add')],
   ['menu to task sheet', () => router.replace('/task')],
   ['task sheet closed', () => router.back()],
-  ['buddy sheet', () => router.push('/buddy')],
-  ['buddy sheet to memory page', () => router.replace('/memory' as Href)],
-  ['back to today', () => router.back()],
+  ['capture sheet', () => router.push('/capture')],
+  ['capture to spend sheet', () => router.replace('/spend')],
+  ['spend to split sheet', () => router.replace('/split')],
+  ['split to budgets sheet', () => router.replace('/money-budget')],
+  ['budgets to pocket sheet', () => router.replace('/money-pot')],
+  ['pocket to block sheet', () => router.replace('/block')],
+  ['block to dump sheet', () => router.replace('/dump')],
+  ['dump to half sheet', () => router.replace('/spare')],
+  ['half sheet closed', () => router.back()],
+  ['dark', () => look({ appearance: 'dark' })],
   ['buddy sheet with a chat', () => { chat(); router.push('/buddy'); }],
-  ['buddy sheet closed', () => router.back()],
+  ['a reply flows in', () => say('You did two of three tasks today, and the week looks calm. '.repeat(3))],
+  ['buddy sheet to memory page', () => router.replace('/memory' as Href)],
+  ['back to goals', () => router.back()],
+  ['settings', () => router.push('/settings')],
+  ['settings closed', () => router.back()],
   ['filled task sheet', () => router.push({ pathname: '/task', params: { title: 'Call the bank fri 3pm' } })],
   ['filled task sheet closed', () => router.back()],
-  ['done', () => {}],
+  ['done', () => look({ appearance: 'system' })],
 ];
 const SETTLE = 60_000; // GitHub's Macs are busy just after the simulator starts: a picture then takes 10 to 25 s, later 1 s
 const EVERY = 6000; // time for each move to finish and be photographed
