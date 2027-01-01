@@ -24,7 +24,7 @@ export function Sheet({ title, children, footer, unsaved, onClose = () => closeS
   const insets = useSafeAreaInsets();
 
   // Escape closes the sheet on the web (keyboard users, desktop). Listens once: leaving a text box on the same press can
-  // redraw the sheet, and a listener swapped at that moment missed the key (v1.68.2).
+  // redraw the sheet, and a listener swapped at that moment missed the key (v1.69.1).
   const shut = useRef(onClose);
   shut.current = onClose;
   useEffect(() => {

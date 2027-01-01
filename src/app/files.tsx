@@ -8,7 +8,7 @@ import { DriveStorage } from '@/components/DriveStorage';
 import { DRIVE_RETURN } from '@/lib/drive';
 import { refreshDrive, useDrive } from '@/lib/driveStore';
 import { canScan, fromList } from '@/lib/filePick';
-import { deleteFolder, flushFileUploads, newFolder, renameItem, retryUploads, tidyDrive, useFileError, useFileUploads, usePendingCount, useSending, useStorageUse } from '@/lib/fileStore';
+import { deleteFolder, flushFileUploads, newFolder, renameItem, retryUploads, tidyDrive, useFileError, useFileUploads, usePendingCount, useSending, useSendsAlone, useStorageUse } from '@/lib/fileStore';
 import { childrenOf, folderPath, totals, usageText } from '@/lib/files';
 import { selectFiles, useStore } from '@/lib/store';
 import { useSyncStatus } from '@/lib/sync';
@@ -35,6 +35,7 @@ export default function FilesPage() {
   const upErr = useFileError((s) => s.error);
   const pending = usePendingCount();
   const sending = useSending((s) => !!s.now);
+  const alone = useSendsAlone();
   const originals = useFileUploads((s) => !!s.originals);
   const signedOut = useSyncStatus((s) => s.status === 'signed-out' || s.status === 'off');
   const [again, setAgain] = useState(0);
@@ -129,7 +130,7 @@ export default function FilesPage() {
         ) : null}
         {busy || note ? <Muted>{note}</Muted> : null}
         <UploadBar />
-        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : ' Keep Buddy open for big ones. If it\'s interrupted, it carries on by itself later.'}`}</Muted>
+        {pending ? <Muted>{`${pending} ${pending === 1 ? 'file is' : 'files are'} still uploading from this phone.${upErr ? ` ${upErr}` : alone ? ' Your iPhone sends them by itself, so you can leave Buddy or lock the phone. Just don\'t swipe Buddy away in the app switcher: that pauses it until you open him again.' : ' Keep Buddy open for big ones. If it\'s interrupted, it carries on by itself later.'}`}</Muted>
           : upErr && !note ? <Muted>{upErr}</Muted> : web && sending ? <Muted>Keep this tab open until it's done.</Muted> : null}
         {pending && upErr && !sending ? <Row><Btn small kind="ghost" icon="refresh" label="Try again" a11y="Try the upload again" onPress={retryUploads} /></Row> : null}
         {web && !signedOut ? (

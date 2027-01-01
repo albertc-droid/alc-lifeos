@@ -85,6 +85,15 @@ export async function stage(p: Picked, id: string, ext: string): Promise<string 
   return uri;
 }
 
+/** Where the copy is now: iOS can give the app's folder another address after a reinstall. Null when it's gone. */
+export function stillAt(uri: string): string | null {
+  try {
+    if (new File(uri).exists) return uri;
+    const here = new File(folder('files-up'), uri.slice(uri.lastIndexOf('/') + 1));
+    return here.exists ? here.uri : null;
+  } catch { return null; }
+}
+
 export async function bodyOf(_p: Picked | null, local: string | null): Promise<Blob | ArrayBuffer | null> {
   if (!local) return null;
   const bytes = await new File(local).bytes();

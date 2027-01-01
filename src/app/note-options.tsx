@@ -11,7 +11,7 @@ const TURN: { as: TurnInto; label: string }[] = [
   { as: 'reading', label: 'Reading list' }, { as: 'spark', label: 'Spark' },
 ];
 
-/** Behind ⋯ on a note (its own sheet since v1.68.2): life area, tags, turn it into something, file or back to the inbox, delete. */
+/** Behind ⋯ on a note (its own sheet since v1.69.1): life area, tags, turn it into something, file or back to the inbox, delete. */
 export default function NoteOptions() {
   const { id = '' } = useLocalSearchParams<{ id?: string }>();
   const nav = useNavigation();
