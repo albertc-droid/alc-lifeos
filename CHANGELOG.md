@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.69.3 (2027-01-01)
+- **The People tile on the Hub opens your whole list again.** When someone’s birthday was close or a catch-up was due, it jumped straight to that person every time, so you couldn’t get to anyone else. They now have their own button on the tile.
+- **Trips** works the same way: the tile opens all your trips, and the current one is on the button.
+
 ## 1.69.2 (2027-01-01)
 - **iPhone uploads can't get stuck behind something else any more.** If another part of Buddy froze while starting up, an upload could wait for ever without a word. Uploads now have a line of their own, and so does adding a file.
 - **The iPhone needs one reinstall for this.** Android and the website stay as they were.
