@@ -12,11 +12,12 @@ export const closeSheet = (fallback: '/' | '/tasks' | '/time' = '/') => (router.
 /**
  * Glass sheet over a dimmed page (route presented as a transparent modal).
  * Phones: bottom sheet. Wide screens: centred dialog.
- * `apple` (v1.65.0): on the iPhone it's Apple's own sheet instead; the route needs `appleSheet(t)` in the root layout.
- * `unsaved`: with `apple`, a pull down springs back rather than losing what was typed.
+ * iPhone (v1.65.0 two, v1.68.0 all): Apple's own sheet instead; the route's options come from `sheetOptions` in the root
+ * layout. `inModal`: drawn inside a React Native Modal rather than as a route, so it stays the glass sheet.
+ * `unsaved`: a pull down springs back rather than losing what was typed.
  */
-export function Sheet({ title, children, footer, apple, unsaved, onClose = () => closeSheet() }: {
-  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void; apple?: boolean; unsaved?: boolean;
+export function Sheet({ title, children, footer, inModal, unsaved, onClose = () => closeSheet() }: {
+  title: string; children: ReactNode; footer?: ReactNode; onClose?: () => void; inModal?: boolean; unsaved?: boolean;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -30,7 +31,7 @@ export function Sheet({ title, children, footer, apple, unsaved, onClose = () =>
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
-  if (apple && appleSheets) {
+  if (appleSheets && !inModal) {
     return (
       <AppleSheetFrame hold={unsaved}>
         <View collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 22, paddingRight: 10, paddingTop: 18, paddingBottom: 4 }}>

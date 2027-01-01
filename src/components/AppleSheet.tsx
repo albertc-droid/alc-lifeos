@@ -1,5 +1,4 @@
 import { useNavigation, useRoute } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Dimensions, Keyboard, Platform, View, type KeyboardEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,13 +12,14 @@ import type { Theme } from '@/theme';
  * glass sheets (transparent modals that fade in).
  *
  * A screen that uses it needs both: `appleSheet(t)` as its options in the root layout, and `<AppleSheetFrame>` around
- * what it draws (`<Sheet apple>` does that).
+ * what it draws (`<Sheet>` does that).
  */
 export const appleSheets = Platform.OS === 'ios' && !Platform.isPad;
 
-export const appleSheet = (t: Theme) => ({
+/** `heights`: where it can rest, as parts of the full height. A short one without typing can start lower and be pulled up. */
+export const appleSheet = (t: Theme, heights: number[] = [1]) => ({
   presentation: 'formSheet' as const,
-  sheetAllowedDetents: [1],
+  sheetAllowedDetents: heights,
   sheetGrabberVisible: true,
   // Solid, not see-through: search's clear glass card was hard to read over a page (v1.33.1).
   contentStyle: { backgroundColor: t.glass.solid },
@@ -61,7 +61,6 @@ export function AppleSheetFrame({ children, hold = false }: { children: ReactNod
   return (
     <View collapsable={false} style={{ flex: 1, paddingTop: page ? insets.top : 0, paddingBottom: room || Math.max(insets.bottom - 8, 0) }}>
       <View collapsable={false} style={{ height: 0 }} />
-      {page ? null : <StatusBar style="light" />}
       {children}
     </View>
   );
