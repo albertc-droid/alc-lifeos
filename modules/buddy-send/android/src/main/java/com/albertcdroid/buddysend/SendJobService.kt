@@ -47,7 +47,9 @@ class SendJobService : JobService() {
 
   /** From Wi-Fi to mobile data, or back: go on over the new one. */
   override fun onNetworkChanged(params: JobParameters) {
+    val before = network
     network = params.network
-    Uploads.cutRequest()
+    // Also called when only something about the same network changed: then the request under way is fine.
+    if (before != params.network) Uploads.cutRequest()
   }
 }

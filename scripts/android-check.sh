@@ -15,7 +15,7 @@ shot() { adb exec-out screencap -p > "shots/$API-$1.png" || true; }
 # Do the bytes keep coming? $1 = what is going on, $2 = seconds
 coming() { local a b; a=$(got); sleep "$2"; b=$(got); say "$1: $a then $b bytes, $2 s apart"; [ "$b" -gt "$a" ]; }
 
-node scripts/pretend-google.mjs 8199 204800 > google.log 2>&1 & GOOGLE=$!
+node scripts/pretend-google.mjs 8199 163840 > google.log 2>&1 & GOOGLE=$!
 adb root > /dev/null 2>&1; adb wait-for-device
 # 13: with every permission; newer: as after a fresh install, where nobody allowed notifications.
 if [ "$API" -lt 34 ]; then adb install -g "$APK"; else adb install "$APK"; fi || bad "could not install"
@@ -43,9 +43,18 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 # Swipe Buddy away in the app switcher.
 read -r W H < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
 adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4; shot 3-recents
-adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/20)) 200; sleep 4; shot 4-swiped
-adb shell dumpsys activity recents | grep -q "Recent #.*$ID" && say "still in the app switcher, so the swipe proves nothing" || say "swiped away"
+inlist() { adb shell dumpsys activity recents | grep -q "Recent #.*$ID"; }
+# The first swipe may only close a tip that Android shows over the app switcher.
+for _ in 1 2 3; do adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/20)) 200; sleep 4; inlist || break; done
+shot 4-swiped
+inlist && bad "could not swipe Buddy away, so that was not tested" || say "swiped away"
 coming "swiped away" 20 || bad "the upload stopped when Buddy was swiped away"
+
+# Android 14 and newer stop a long upload after a while and let it go on later: pretend that time is up.
+if [ "$API" -ge 34 ]; then
+  adb shell cmd jobscheduler timeout "$ID" 7201; sleep 45
+  coming "time was up, and it went on" 20 || bad "the upload did not go on after Android's time limit"
+fi
 
 # What Android does when it runs out of memory.
 P=$(pid); [ -n "$P" ] && adb shell kill -9 $P; sleep 40
