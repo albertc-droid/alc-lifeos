@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { visit } from '@/components/LittleBuddy';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
@@ -71,6 +72,8 @@ const EVERY = 6000; // time for each move to finish and be photographed
 
 export function SimTour() {
   useEffect(() => {
+    // Android's check (android-check.yml) is only about uploads: no walk.
+    if (Platform.OS === 'android') { void simUpload('carry on').then(() => simUpload('start')); return; }
     let i = 0;
     const step = () => {
       const [name, run] = STEPS[i++];

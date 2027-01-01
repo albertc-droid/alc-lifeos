@@ -9,6 +9,11 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **A short pull still opens search**, as before. You feel a second, firmer tap once the pull is long enough for Buddy.
 - If your phone is set to **Reduce Motion**, he simply stands there while it syncs.
 
+## 1.74.0 (2027-01-01)
+- **Uploads carry on without Buddy on Android too (with Google Drive).** Add a video, then leave Buddy, lock the phone or switch apps: the phone keeps sending it by itself. A small notification shows how far it is.
+- **Lost the connection?** It goes on from where it was once you’re back online.
+- **Android needs one reinstall for this** (install the new version over the old one). The iPhone and the website stay as they were.
+
 ## 1.72.0 (2027-01-01)
 Seven new things in the toy box. No rush.
 - **Snap anything.** **+ → Snap anything**: a photo or screenshot of a poster, a booking, a parking sign or a warranty card becomes a reminder, a trip, a renewal, a spend or a note. You tick what’s right, then tap **Keep**.
