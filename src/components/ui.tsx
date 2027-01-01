@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useScrollToTop } from 'expo-router';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import {
   Animated,
   KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
@@ -89,12 +89,14 @@ function usePullToSearch(on: boolean) {
   };
 }
 
-export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, children }: {
+export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, scroller: given, children }: {
   eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
   /** A button that stays at the bottom of the page, under the thumb (Money's Log a spend). */
   float?: ReactNode;
   /** When this changes (the next card of a guide), the page goes back to its top. */
   topOn?: string | number;
+  /** The page's scroll view, for a page that scrolls by itself (the Hub, while a tile is dragged near an edge). */
+  scroller?: RefObject<ScrollViewInstance | null>;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -104,7 +106,8 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
   const pullOn = Platform.OS === 'ios' && !back;
   const pull = usePullToSearch(pullOn);
   // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
-  const scroller = useRef<ScrollViewInstance>(null);
+  const own = useRef<ScrollViewInstance>(null);
+  const scroller = given ?? own;
   useScrollToTop(scroller);
   const shownFor = useRef(topOn);
   useEffect(() => {
