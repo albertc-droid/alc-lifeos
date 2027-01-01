@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.77.0 (2027-01-01)
+- **Buddy’s tab bar fills the width of the screen**, like Apple’s: bigger tabs, sitting a little lower on iPhone.
+- The **+** now floats above the bar, under Buddy and search.
+- **A crisper tap** on Buddy’s tab bar: felt the moment you touch it, and on each tab as you slide.
+
 ## 1.74.0 (2027-01-01)
 - **Uploads carry on without Buddy on Android too (with Google Drive).** Add a video, then leave Buddy, lock the phone or switch apps: the phone keeps sending it by itself. A small notification shows how far it is.
 - **Lost the connection?** It goes on from where it was once you’re back online.

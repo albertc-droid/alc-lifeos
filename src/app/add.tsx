@@ -9,6 +9,7 @@ import { isMac, Kbd, keyLabel, useShortcutsOn } from '@/components/Shortcuts';
 import type { IconName } from '@/components/ui';
 import { tick } from '@/lib/haptics';
 import { PLUS_ROWS, plusHref, type PlusItem } from '@/lib/plusMenu';
+import { BAR_H, barBottom } from '@/lib/tabPill';
 import { today } from '@/lib/store';
 import { font, radius, useTheme, useWide } from '@/theme';
 
@@ -86,7 +87,7 @@ export default function AddMenu() {
         flex: 1, justifyContent: wide ? 'center' : 'flex-end', alignItems: wide ? 'center' : 'flex-end',
         paddingHorizontal: 12, paddingTop: insets.top + 12,
         // Just above the tab bar (the bar is 62 tall and sits 8 above the safe area), like Slack's.
-        paddingBottom: wide ? 24 : Math.max(insets.bottom, 12) + 8 + 62 + 12,
+        paddingBottom: wide ? 24 : barBottom(insets.bottom, Platform.OS === 'ios') + BAR_H + 12,
       }}>
         <Animated.View style={[{ width: '100%', maxWidth: 420 }, card]}>
           <Glass strong radius={28} style={{ padding: 10 }}>
