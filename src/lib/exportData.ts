@@ -28,7 +28,7 @@ export function readableHtml(t: Tables, today: string): string {
     ['Why', live(t, 'telos').flatMap((x) => (['mission', 'goals', 'problems', 'strategies', 'challenges', 'beliefs', 'wisdom'] as const).filter((k) => x[k]).map((k) => `${k.toUpperCase()}: ${x[k]}`))],
     ['Life areas', live(t, 'areas').map((x) => `${x.name}: ${x.score}/10, aiming for ${x.target ?? 8}`)],
     ['Goals', live(t, 'goals').map((x) => join(x.title, x.status, x.why, x.milestones.map((m) => `${m.done ? '☑' : '☐'} ${m.title}`).join(', ')))],
-    ['Tasks', newest(live(t, 'tasks'), (x) => x.doneAt ?? x.due ?? '').map((x) => join(`${x.done ? '☑' : '☐'} ${x.title}`, x.due, x.waitingOn && `waiting on ${x.waitingOn}`, x.notes, x.items?.map((i) => `${i.done ? '☑' : '☐'} ${i.title}`).join(', ')))],
+    ['Tasks', newest(live(t, 'tasks'), (x) => x.doneAt ?? x.due ?? '').map((x) => join(`${x.done ? '☑' : '☐'} ${x.title}`, x.due, x.waitingOn && `waiting on ${x.waitingOn}`, x.promisedTo && `promised ${x.promisedTo}`, x.notes, x.items?.map((i) => `${i.done ? '☑' : '☐'} ${i.title}`).join(', ')))],
     ['Habits', live(t, 'habits').map((x) => `${x.name}: done on ${Object.keys(x.log).sort().reverse().join(', ') || 'no days yet'}`)],
     ['Journal', newest(live(t, 'entries'), (x) => x.date).map((x) => join(x.date, x.title, x.body, x.answers?.filter((a) => a.a.trim()).map((a) => `${a.q} ${a.a}`).join(' / '), x.feelings?.join(', ')))],
     ['Daily check-ins', newest(live(t, 'journal'), (x) => x.date).map((x) => join(x.date, x.mood ? `mood ${x.mood}/5` : '', x.energy ? `energy ${x.energy}/5` : '', x.win, x.grateful, x.notes)).filter((l) => l.includes('·'))],

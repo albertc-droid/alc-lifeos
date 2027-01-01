@@ -168,6 +168,7 @@ export const useStore = create<State>()(
           ...(p.time ? { time: p.time } : {}),
           ...(p.repeat ? { repeat: p.repeat } : {}),
           ...(p.waitingOn ? { waitingOn: p.waitingOn } : {}),
+          ...(p.promisedTo ? { promisedTo: p.promisedTo } : {}),
           priority: p.priority !== 2 ? p.priority : (extra?.priority ?? 2),
         };
         get().upsert('tasks', t);
@@ -334,7 +335,7 @@ export function sortTasks(list: Task[]): Task[] {
   );
 }
 
-export type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'waiting' | 'all' | 'done';
+export type TaskFilter = 'today' | 'upcoming' | 'inbox' | 'waiting' | 'promised' | 'all' | 'done';
 
 export function filterTasks(list: Task[], f: TaskFilter, d = today()): Task[] {
   switch (f) {
@@ -342,6 +343,7 @@ export function filterTasks(list: Task[], f: TaskFilter, d = today()): Task[] {
     case 'upcoming': return sortTasks(list.filter((t) => !t.done && t.due && t.due > d && t.due <= addDays(d, 14)));
     case 'inbox': return sortTasks(list.filter((t) => !t.done && !t.due));
     case 'waiting': return sortTasks(list.filter((t) => !t.done && !!t.waitingOn));
+    case 'promised': return sortTasks(list.filter((t) => !t.done && !!t.promisedTo));
     case 'all': return sortTasks(list.filter((t) => !t.done));
     case 'done': return [...list.filter((t) => t.done)].sort((a, b) => (b.doneAt ?? '').localeCompare(a.doneAt ?? '') || b.updatedAt - a.updatedAt);
   }

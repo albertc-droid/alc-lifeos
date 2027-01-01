@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { closeSheet, Sheet } from '@/components/Sheet';
 import { Btn, Check, Chip, ConfirmBtn, Field, Muted, RemoveX, Row, T } from '@/components/ui';
 import { addItems, progressText, splitItems } from '@/lib/checklist';
-import { chaseDay } from '@/lib/waiting';
+import { chaseDay, promiseDay } from '@/lib/waiting';
 import { tap, tick } from '@/lib/haptics';
 import { addDays, dueLabel, isValidYmd } from '@/lib/dates';
 import { remindersSupported } from '@/lib/notifications';
@@ -62,10 +62,12 @@ export default function TaskEditor() {
     close();
   };
   // Waiting on someone (v1.61.0): the day is then when to chase them, so one is filled in.
-  const [waitingOn, setWaitingOn] = useState(existing?.waitingOn ?? typed?.waitingOn ?? '');
-  const typeWaiting = (v: string) => {
-    setWaitingOn(v);
-    if (v.trim() && !due) { setDue(chaseDay(d)); setDayFromTime(false); }
+  // One name, and whose move it is: theirs (waiting) or mine (a promise, v1.67.0).
+  const [mine, setMine] = useState(!!(existing?.promisedTo ?? typed?.promisedTo));
+  const [who, setWho] = useState(existing?.waitingOn ?? existing?.promisedTo ?? typed?.waitingOn ?? typed?.promisedTo ?? '');
+  const typeWho = (v: string) => {
+    setWho(v);
+    if (v.trim() && !due) { setDue(mine ? promiseDay(d) : chaseDay(d)); setDayFromTime(false); }
   };
 
   // The checklist (v1.61.0). On a task that already exists, ticks and new lines are kept at once, so Cancel can't lose a shop.
@@ -101,7 +103,7 @@ export default function TaskEditor() {
   const buzzOn = useStore((s) => s.settings.taskReminders !== false);
   const close = () => closeSheet('/tasks');
   // Anything typed or picked that Save hasn't kept yet (checklist lines on an existing task are kept at once).
-  const draft = JSON.stringify([title, notes, areaId, goalId, due, time, priority, energy, repeat, often, waitingOn, line, existing ? 0 : items]);
+  const draft = JSON.stringify([title, notes, areaId, goalId, due, time, priority, energy, repeat, often, who, mine, line, existing ? 0 : items]);
   const [opened] = useState(draft);
 
   const save = () => {
@@ -110,7 +112,8 @@ export default function TaskEditor() {
       ...(existing ?? { id: uid(), done: false, createdAt: Date.now(), updatedAt: Date.now() }),
       title: title.trim(), notes: notes.trim() || undefined, areaId, goalId, due: due || null, time: due ? clock : null, priority, energy,
       repeat: due ? rhythm : null,
-      waitingOn: waitingOn.trim() || null,
+      waitingOn: !mine && who.trim() ? who.trim() : null,
+      promisedTo: mine && who.trim() ? who.trim() : null,
       items: line.trim() ? addItems(items, splitItems(line), uid) : items,
       // Snoozed or moved for this round, and only the title or notes changed now: its usual day and time stay remembered.
       usual: existing?.usual && existing.due === due && (existing.time ?? null) === clock && repeatText(rhythm) === repeatText(existing.repeat) ? existing.usual : null,
@@ -159,11 +162,15 @@ export default function TaskEditor() {
         </Row>
       </Prop>
 
-      <Prop label={waitingOn.trim() ? 'Waiting on · the date is when to chase' : 'Waiting on'}>
-        <Field value={waitingOn} onChangeText={typeWaiting} placeholder="Nobody. Or type a name" accessibilityLabel="Waiting on" />
+      <Prop label={!who.trim() ? 'Anyone else in this?' : mine ? `You promised ${who.trim()}` : 'Waiting on · the date is when to chase'}>
+        <Row wrap>
+          <Chip label="Waiting on them" active={!mine} onPress={() => setMine(false)} />
+          <Chip label="I promised them" active={mine} onPress={() => setMine(true)} />
+        </Row>
+        <Field value={who} onChangeText={typeWho} placeholder="Nobody. Or type a name" accessibilityLabel={mine ? 'Promised to' : 'Waiting on'} />
       </Prop>
 
-      <Prop label={waitingOn.trim() ? 'Chase on' : 'Due'}>
+      <Prop label={!mine && who.trim() ? 'Chase on' : 'Due'}>
         <Row wrap>
           <Chip label="None" active={!due} onPress={() => { pickDue(''); setTime(''); setRepeat(null); setOften(''); }} />
           <Chip label="Today" active={due === d} onPress={() => pickDue(d)} />

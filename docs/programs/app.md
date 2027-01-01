@@ -202,6 +202,12 @@ Phones only; the website has none. **Settings → App lock** (`lockOn`, `lockAft
 - `useLock.locked` stops the talk link starting the mic behind the lock. Widgets and notifications are not covered.
 - The simulator check (`EXPO_PUBLIC_SIM_CHECK`) runs with the lock on and notes `lock check: …` in the phone log. Since v1.65.0 the cover goes after 20 s there (the simulator's Face ID never answers), so the pictures show the screens; and while locked, any keyboard that tries to open is dismissed (its suggestions showed hidden text).
 
+## Promises and Send to Buddy (v1.67.0)
+Tests: `tests/promises.test.ts`. No database, server or native change.
+- **Promises:** `Task.promisedTo`, the other side of `waitingOn`. `promiseSaid` (`src/lib/waiting.ts`): "I told/promised X I'd…", "promised X …", "I owe X …" (money left alone). Day defaults to tomorrow with the morning buzz "You promised X: …". Typed anywhere; `add_task.promised_to`; their own words win over a model's `waiting_on`; `leftoverPromiseCalls` for models that only answer. Tasks filter **Promises** (key P). Task editor: one name field with **Waiting on them / I promised them**.
+- **Between you two** on a person's page: open promises and waiting items matching their full or first name.
+- **Send to Buddy:** an iPhone Shortcut opens `lifeos://capture?from=share&text=…`. `src/app/+native-intent.tsx` takes the text from the raw link (`src/lib/share.ts`), because the router's params are decoded twice (a link with `%20` broke). Capture starts on Note (a link → reading list), keeps line breaks and #words (`addNote` `verbatim`), and saves only on a tap. Steps in Settings → Send to Buddy. Text and links only. Android would need a native share target (not built).
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

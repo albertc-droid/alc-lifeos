@@ -4,6 +4,12 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.67.0 (2027-01-01)
+- **Promises.** Tell Buddy “I told Leo I’d send the photos” or “I owe Sam the report”, or type it in any task box. It gets a day (tomorrow, if you didn’t name one) and reminds you. **Tasks → Promises** lists them all.
+- **Between you two.** A person’s page shows what you promised them and what you’re waiting on from them.
+- **Send to Buddy (iPhone).** Share a link or message from any app and it opens in Buddy ready to save. Set up once: **Settings → Send to Buddy → Show me how**.
+- No reinstall needed if the phone already has 1.62.0.
+
 ## 1.65.0 (2026-12-31)
 - **Smoother pop-ups on iPhone.** The task editor and Buddy’s chat are now Apple’s own sheets: they slide up, follow your finger, and close with a flick down. The rest follow once these two feel right.
 - **A flick can’t lose your typing.** If a task has changes you haven’t saved, the sheet springs back. **Cancel** or the × still close it.

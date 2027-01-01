@@ -12,8 +12,8 @@ export const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configu
 // ---------- notes ----------
 
 /** One line (or more) into the Inbox. "#work" files nothing yet but remembers the area; other #words become tags. */
-export function addNote(input: string, media: Media[] = [], opts: { filed?: boolean; areaId?: string | null } = {}): Note | null {
-  const p = parseNoteLine(input, selectAreas(useStore.getState()));
+export function addNote(input: string, media: Media[] = [], opts: { filed?: boolean; areaId?: string | null; /** Shared in from elsewhere: kept word for word, no tags read out of it */ verbatim?: boolean } = {}): Note | null {
+  const p = opts.verbatim ? { text: input.trim(), areaId: null, tags: [] as string[] } : parseNoteLine(input, selectAreas(useStore.getState()));
   if (!p.text && !media.length) return null;
   // From the Notes tab (v1.24.1): straight into your notes, in the area you're looking at unless the line names one.
   const n: Note = {

@@ -6,7 +6,7 @@
 //   at 3pm, 15:30, in 20 minutes -> a time: the phone buzzes then (v1.44.0)
 import { addDays, isValidYmd, toDate } from './dates.ts';
 import { findRepeat, startRepeat, withoutRepeat } from './repeat.ts';
-import { chaseDay, waitingSaid } from './waiting.ts';
+import { chaseDay, dropDangling, promiseDay, promiseSaid, waitingSaid } from './waiting.ts';
 import { findTime, REMIND_ME, settleTime, toClock, withoutRemindMe, withoutTime } from './timeWords.ts';
 import type { Area, Priority, Repeat } from './types.ts';
 
@@ -21,6 +21,8 @@ export interface Parsed {
   repeat?: Repeat;
   /** "Waiting on Leo: the photos" (v1.61.0): who; `due` is then the day to chase */
   waitingOn?: string;
+  /** "I told Leo I'd send the photos" (v1.67.0): who they promised */
+  promisedTo?: string;
 }
 
 export interface QuickAddOptions {
@@ -52,10 +54,17 @@ export function parseQuickAdd(input: string, areas: Pick<Area, 'id' | 'name'>[],
     // The rest of the line is read as usual ("the photos friday #work"); with no day, Buddy brings it back in a few.
     const rest = parseLine(waiting.rest, areas, today, { ...opts, due: null });
     const due = rest.due ?? chaseDay(today);
-    return { ...rest, title: rest.title.charAt(0).toUpperCase() + rest.title.slice(1), due, time: rest.time ?? opts.remindAt ?? null, waitingOn: waiting.who };
+    return { ...rest, title: cap(dropDangling(rest.title)), due, time: rest.time ?? opts.remindAt ?? null, waitingOn: waiting.who };
+  }
+  const promise = promiseSaid(input);
+  if (promise) {
+    const rest = parseLine(promise.rest, areas, today, { ...opts, due: null });
+    return { ...rest, title: cap(dropDangling(rest.title)), due: rest.due ?? promiseDay(today), time: rest.time ?? opts.remindAt ?? null, promisedTo: promise.who };
   }
   return parseLine(input, areas, today, opts);
 }
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function parseLine(input: string, areas: Pick<Area, 'id' | 'name'>[], today: string, opts: QuickAddOptions): Parsed {
   let text = ` ${input} `;
