@@ -209,7 +209,7 @@ function TabPill({ routes, index, onPick, iconFor }: {
         const u = at(e.nativeEvent.pageX);
         lastTab.current = nearestTab(u, n);
         setHover(lastTab.current);
-        tap(); // felt as the finger lands (v1.70.0), so letting go is quiet
+        tap(); // felt as the finger lands (v1.73.0), so letting go is quiet
         if (!still) {
           spring(lift, 1, { speed: 22, bounciness: 4 }).start();
           spring(x, u, { speed: 24, bounciness: 2 }).start(); // glide to the finger instead of jumping

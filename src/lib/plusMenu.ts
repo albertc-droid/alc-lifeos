@@ -8,7 +8,7 @@
  */
 import type { ShortcutAction } from './shortcuts.ts';
 
-export type PlusId = 'task' | 'note' | 'entry' | 'focus' | 'capture' | 'dump';
+export type PlusId = 'task' | 'note' | 'entry' | 'focus' | 'capture' | 'dump' | 'snap';
 
 export interface PlusItem {
   id: PlusId;
@@ -23,6 +23,7 @@ export interface PlusItem {
 export const PLUS_ROWS: PlusItem[] = [
   { id: 'capture', title: 'Quick capture', sub: 'One line, sort it later', icon: 'flash-outline', shortcut: 'capture' },
   { id: 'dump', title: 'Brain dump', sub: 'Say it all, then pick what to keep', icon: 'mic-outline' },
+  { id: 'snap', title: 'Snap anything', sub: 'A photo or screenshot, sorted for you', icon: 'scan-outline' },
   { id: 'task', title: 'Task', sub: 'Something to do, with a day and details', icon: 'checkbox-outline', shortcut: 'task' },
   { id: 'note', title: 'Note', sub: 'A full page to write on', icon: 'create-outline', shortcut: 'note' },
   { id: 'entry', title: 'Journal', sub: 'Write about today', icon: 'book-outline', shortcut: 'entry' },
@@ -38,5 +39,6 @@ export function plusHref(id: PlusId, day: string): string | { pathname: string; 
     case 'focus': return '/focus';
     case 'capture': return '/capture';
     case 'dump': return '/dump';
+    case 'snap': return '/snap';
   }
 }

@@ -59,7 +59,7 @@ test('shortcuts: typing targets, labels and the list', () => {
 test('+ menu: rows lead to the same pages as their keyboard shortcuts', async () => {
   const { PLUS_ROWS, plusHref } = await import('../src/lib/plusMenu.ts');
   // Quick capture is the top row (v1.38.1), in the same style as the rest.
-  assert.deepEqual(PLUS_ROWS.map((x) => x.id), ['capture', 'dump', 'task', 'note', 'entry', 'focus']);
+  assert.deepEqual(PLUS_ROWS.map((x) => x.id), ['capture', 'dump', 'snap', 'task', 'note', 'entry', 'focus']);
   for (const x of PLUS_ROWS) {
     if (x.shortcut) assert.ok(SHORTCUTS.some((s) => s.action === x.shortcut), x.id);
   }

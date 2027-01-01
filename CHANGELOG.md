@@ -4,10 +4,22 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
-## 1.70.0 (2027-01-01)
+## 1.73.0 (2027-01-01)
 - **Buddy’s tab bar fills the width of the screen**, like Apple’s: bigger tabs, sitting a little lower on iPhone.
 - The **+** now floats above the bar, under Buddy and search.
 - **A crisper tap** on Buddy’s tab bar: felt the moment you touch it, and on each tab as you slide.
+
+## 1.72.0 (2027-01-01)
+Seven new things in the toy box. No rush.
+- **Snap anything.** **+ → Snap anything**: a photo or screenshot of a poster, a booking, a parking sign or a warranty card becomes a reminder, a trip, a renewal, a spend or a note. You tick what’s right, then tap **Keep**.
+- **Experiments.** Change one thing for two weeks (**Hub → Experiments**, or tell Buddy “start an experiment: no coffee after 2pm”). Say yes or no each day, then see your mood, energy, sleep, steps and spending before and during. Keep it, drop it, or can’t tell.
+- **Before you meet.** “Dinner with Sam” in your day plan or phone calendar brings back what you last talked about, what you promised and who owes whom: on Today, and as a buzz an hour before. The buzz never shows amounts.
+- **Do it or bury it.** Push a task back five times and Buddy asks: 10 minutes now, something smaller, or a tiny funeral. Search “graveyard” to visit, or to dig one up.
+- **Price in hours.** **Can I afford it?** also says how long you’d work for it. It uses the last salary you logged; change that in **Money → Settings**.
+- **Cost per use.** **Money → Actions → Cost per use**: the gym at Rp 150.000 a visit, until you go again. Tell Buddy “used the gym”, or count a habit’s ticks.
+- **Rough days.** Check in as **Rough** and Today shrinks to one must-do and one kind thing. Everything that can wait moves to tomorrow in one tap.
+- **Trips** have a place for booking codes and flight times.
+- No reinstall needed if the phone already has the newest one.
 
 ## 1.69.2 (2027-01-01)
 - **iPhone uploads can't get stuck behind something else any more.** If another part of Buddy froze while starting up, an upload could wait for ever without a word. Uploads now have a line of their own, and so does adding a file.

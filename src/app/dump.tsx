@@ -1,12 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { LayoutAnimation, Platform, Pressable, View } from 'react-native';
-import { BuddyFace, Thinking, useLook } from '@/components/Buddy';
+import { LayoutAnimation, Platform, View } from 'react-native';
+import { BuddyFace, Thinking } from '@/components/Buddy';
+import { ActionRow, DraftLine } from '@/components/DraftLine';
 import { closeSheet, Sheet } from '@/components/Sheet';
-import { Btn, Field, Muted, Row, Tag, T } from '@/components/ui';
+import { Btn, Field, Muted, Row, T } from '@/components/ui';
 import { MicButton, useVoice, VoiceBar, voiceBusy } from '@/components/Voice';
 import { askAI } from '@/lib/ai';
-import type { BuddyAction, Undo } from '@/lib/buddy';
+import type { Undo } from '@/lib/buddy';
 import { actionData, applyAction, runUndo } from '@/lib/buddyChat';
 import { useBuddy } from '@/lib/buddyStore';
 import { pad } from '@/lib/dates';
@@ -20,7 +20,6 @@ import { supabase, syncConfigured } from '@/lib/supabase';
 import { useSyncStatus } from '@/lib/sync';
 import { useJournalDay } from '@/lib/useJournalDay';
 import { voiceAllowed } from '@/lib/voiceText';
-import { radius, useTheme } from '@/theme';
 
 const soft = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); };
 
@@ -51,7 +50,6 @@ async function sortDump(text: string): Promise<{ drafts: DumpDraft[]; plain: boo
  * rest. One Undo takes it all back.
  */
 export default function Dump() {
-  const t = useTheme();
   const text = useDump((s) => s.text);
   const setText = useDump((s) => s.set);
   const { day } = useJournalDay();
@@ -146,28 +144,5 @@ export default function Dump() {
 function DraftRow({ draft, on, onToggle }: { draft: DumpDraft; on: boolean; onToggle: () => void }) {
   return draft.action
     ? <ActionRow action={draft.action} on={on} onToggle={onToggle} />
-    : <Line icon="book-outline" label="Journal entry" title={draft.body ?? ''} details={[]} on={on} onToggle={onToggle} />;
-}
-
-function ActionRow({ action, on, onToggle }: { action: BuddyAction; on: boolean; onToggle: () => void }) {
-  const look = useLook(action);
-  return <Line icon={look.icon} label={look.label} title={look.title ?? ''} details={look.details} on={on} onToggle={onToggle} />;
-}
-
-function Line({ icon, label, title, details, on, onToggle }: { icon: React.ComponentProps<typeof Ionicons>['name']; label: string; title: string; details: string[]; on: boolean; onToggle: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable onPress={onToggle} accessibilityRole="checkbox" aria-checked={on} accessibilityLabel={`${label}: ${title}`}
-      style={({ pressed }) => ({ flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: t.field, borderRadius: radius.l, padding: 12, opacity: pressed ? 0.7 : on ? 1 : 0.5 })}>
-      <Ionicons name={on ? 'checkbox' : 'square-outline'} size={22} color={on ? t.ink : t.mute} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Row style={{ gap: 6 }}>
-          <Ionicons name={icon} size={14} color={t.ember} />
-          <T v="label" c="mute">{label}</T>
-        </Row>
-        {title ? <T v="body">{title}</T> : null}
-        {details.length ? <Row wrap style={{ gap: 6 }}>{details.map((x) => <Tag key={x} label={x} />)}</Row> : null}
-      </View>
-    </Pressable>
-  );
+    : <DraftLine icon="book-outline" label="Journal entry" title={draft.body ?? ''} details={[]} on={on} onToggle={onToggle} />;
 }

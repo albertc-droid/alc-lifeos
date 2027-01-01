@@ -6,6 +6,7 @@ import {
   accountKind, addMonths, budgetStatus, daysInMonth, LIQUID, monthOf, moneyOrDefault, nextDue, parseAmount, potSaved, fmtMoney, type MoneyData,
 } from './money.ts';
 import type { Bill, Spend } from './types.ts';
+import { workRate, workText } from './workHours.ts';
 
 // ---------- the question ----------
 
@@ -120,6 +121,8 @@ export interface Afford {
   /** The day bills and everyday spending are counted to: payday, or 30 days on */
   until: string;
   budget: { name: string; left: number } | null;
+  /** The price in hours of their own work (v1.72.0): "11 hours"; null when there's no pay to go on */
+  work: string | null;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -241,7 +244,8 @@ export function canAfford(d: MoneyData, item: string, price: number, today: stri
     const room = pay && salary ? salary - billsUntil(d.bills, addDays(pay, 30), pay) - day * 30 : 0;
     verdict = room > 0 && price <= free + room ? 'payday' : 'no';
   }
-  return { verdict, item, price, asOf, have, card, owe, bills, everyday, pockets, free, payday: pay, until, budget };
+  const rate = workRate(m, salary);
+  return { verdict, item, price, asOf, have, card, owe, bills, everyday, pockets, free, payday: pay, until, budget, work: rate ? workText(price, rate) : null };
 }
 
 // ---------- in words ----------
@@ -268,6 +272,7 @@ export interface AffordLine { label: string; value: string; total?: boolean }
 /** The sums behind it, top to bottom. */
 export function affordLines(a: Afford, f: (n: number) => string): AffordLine[] {
   const L: AffordLine[] = [{ label: a.item ? a.item.charAt(0).toUpperCase() + a.item.slice(1) : 'Price', value: f(a.price) }];
+  if (a.work) L.push({ label: 'In hours of your work', value: a.work });
   if (a.asOf) {
     L.push({ label: 'In your accounts', value: f(a.have) });
     if (a.card > 0) L.push({ label: 'Credit card to pay', value: f(-a.card) });
