@@ -12,7 +12,9 @@ import UIKit
 /// what is waiting, trying again) is in src/lib/handover.ts, which asks Google how much arrived rather than trusting
 /// that it heard every event, because Buddy may not have been running when the upload ended.
 public final class BuddyUploadModule: Module {
-  private static let queue = DispatchQueue(label: "buddy.upload", qos: .utility)
+  /// Our own line for everything below. Without `.runOnQueue`, Expo runs a function on one line shared by all its
+  /// modules, one at a time: with the fonts stuck in front, `running` never answered and uploads waited for ever (v1.69.2).
+  private static let queue = DispatchQueue(label: "buddy.upload", qos: .userInitiated)
 
   public func definition() -> ModuleDefinition {
     Name("BuddyUpload")
@@ -26,6 +28,7 @@ public final class BuddyUploadModule: Module {
     AsyncFunction("running") { (promise: Promise) in
       PhoneUploads.shared.running { promise.resolve($0) }
     }
+    .runOnQueue(Self.queue)
 
     /// Hand over a file from byte `from` to its end.
     AsyncFunction("send") { (job: UploadJob) in
@@ -36,6 +39,7 @@ public final class BuddyUploadModule: Module {
     AsyncFunction("cancel") { (id: String, promise: Promise) in
       PhoneUploads.shared.cancel(id) { promise.resolve() }
     }
+    .runOnQueue(Self.queue)
 
     /// Ask for a little more time (about half a minute) if Buddy is left while files are still being handed over.
     AsyncFunction("holdOn") { (on: Bool) in
