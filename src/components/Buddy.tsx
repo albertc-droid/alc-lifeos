@@ -258,7 +258,7 @@ export function ActionCard({ item, onDecide, onUndo }: { item: ActionItem; onDec
           <GrowInput value={text} onChangeText={setText} accessibilityLabel={`${look.label}: text`} min={(titleStyle.lineHeight ?? 22) + 4} max={160}
             style={[titleStyle, { color: t.ink, paddingVertical: 2 }, webNoOutline]} />
         ) : (
-          <Text style={[titleStyle, { color: pending ? t.ink : t.ink2 }]}>{item.status === 'done' ? text || look.title : look.title}</Text>
+          <Text style={[titleStyle, { color: pending ? t.ink : t.ink2 }]}>{item.status === 'done' && !(item.action.kind === 'add_reading' && item.action.already) ? text || look.title : look.title}</Text>
         )
       ) : null}
       {look.list?.length ? (
