@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -160,7 +159,8 @@ export function SearchButton({ size }: { size: number }) {
 /**
  * The phone tab bar (v1.18.0, after WhatsApp's): the selection pill slides between tabs on a soft spring. Press and it
  * lifts into a clear glass lens that follows the finger, magnifies the icon under it and ticks on each tab; let go and
- * it springs into the nearest tab and opens it. A quick tap does the same in one smooth move. Reduce Motion: no lens.
+ * it springs into the nearest tab and opens it. A quick tap does the same in one smooth move. A light tap is felt on
+ * touch and on each new tab under the finger. Reduce Motion: no lens.
  */
 function TabPill({ routes, index, onPick, iconFor }: {
   routes: BottomTabBarProps['state']['routes']; index: number; onPick: (i: number) => void; iconFor: (name: string, focused: boolean) => IconName;
@@ -194,7 +194,7 @@ function TabPill({ routes, index, onPick, iconFor }: {
 
   const over = (u: number) => {
     const i = nearestTab(u, n);
-    if (i !== lastTab.current) { lastTab.current = i; setHover(i); Haptics.selectionAsync().catch(() => {}); }
+    if (i !== lastTab.current) { lastTab.current = i; setHover(i); tap(); }
   };
 
   const pan = useMemo(() => {
@@ -207,8 +207,9 @@ function TabPill({ routes, index, onPick, iconFor }: {
         dragging.current = true;
         measure();
         const u = at(e.nativeEvent.pageX);
-        lastTab.current = index;
-        setHover(nearestTab(u, n));
+        lastTab.current = nearestTab(u, n);
+        setHover(lastTab.current);
+        tap(); // felt as the finger lands (v1.70.0), so letting go is quiet
         if (!still) {
           spring(lift, 1, { speed: 22, bounciness: 4 }).start();
           spring(x, u, { speed: 24, bounciness: 2 }).start(); // glide to the finger instead of jumping
@@ -229,7 +230,6 @@ function TabPill({ routes, index, onPick, iconFor }: {
           spring(x, i, { speed: 14, bounciness: 8 }).start(); // settles with a little wobble, like a drop
           spring(lift, 0, { speed: 12, bounciness: 2, delay: 90 }).start();
         }
-        if (i !== index) Haptics.selectionAsync().catch(() => {});
         onPick(i);
       },
       onResponderTerminate: () => {

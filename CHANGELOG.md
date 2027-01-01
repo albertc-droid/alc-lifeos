@@ -7,6 +7,7 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 ## 1.70.0 (2027-01-01)
 - **Buddy’s tab bar fills the width of the screen**, like Apple’s: bigger tabs, sitting a little lower on iPhone.
 - The **+** now floats above the bar, under Buddy and search.
+- **A crisper tap** on Buddy’s tab bar: felt the moment you touch it, and on each tab as you slide.
 
 ## 1.69.1 (2027-01-01)
 - **The ⋯ panel on a note** now slides up and closes with a flick too, like the other pop-ups on iPhone. A tag you were still typing is kept when you close it.
