@@ -1,22 +1,23 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { LayoutAnimation, Platform, Pressable, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, Platform, type ScrollViewInstance } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { markDone } from '@/components/Drift';
 import { renewNow } from '@/components/Renewals';
 import { uploadInto } from '@/components/Files';
+import { HubBoard, stopArranging, useArranging, type Tile } from '@/components/HubBoard';
 import { useMoney, useMoneyFmt } from '@/components/Money';
+import { Rise } from '@/components/Press';
 import { openBuddy } from '@/components/NavBar';
 import { useDayItems, useNowMinute, useNowMs } from '@/components/Time';
-import { GlassIconButton, Screen, T, type IconName } from '@/components/ui';
+import { Btn, GlassIconButton, Screen } from '@/components/ui';
 import { inboxNotes } from '@/lib/brain';
 import { useClock } from '@/lib/clock';
 import { addDays, fmtLong } from '@/lib/dates';
 import { EVENING_ENDS } from '@/lib/evening';
-import { success, tick } from '@/lib/haptics';
+import { success, tap } from '@/lib/haptics';
 import { healthLine, healthToday } from '@/lib/health';
-import { hubOrder, togglePin, type HubId } from '@/lib/hub';
+import { hubOrder, togglePin, type HubArrangement, type HubId } from '@/lib/hub';
 import { checkInWritten, journalStreak } from '@/lib/journal';
 import { budgetStatus, fmtMonth } from '@/lib/money';
 import { defaultMonth } from '@/lib/recap';
@@ -30,143 +31,67 @@ import { fmtSize, totals } from '@/lib/files';
 import { usePendingCount } from '@/lib/fileStore';
 import { dueReviews, outcomeLine, reviewStatus, statusLine } from '@/lib/decisions';
 import { fmtMins, fmtTime, focusState, nowNext, planDue, runningFocus } from '@/lib/time';
-import { radius, type, useEvening, useTheme, useWide } from '@/theme';
-import { Badge, badgeKey } from '@/components/Shortcuts';
-import type { ShortcutAction } from '@/lib/shortcuts';
+import { useEvening, useTheme, useWide } from '@/theme';
 
 const PREFS_ID = 'main';
-const GAP = 10;
-const native = Platform.OS !== 'web';
-const smooth = () => { if (native) LayoutAnimation.configureNext(LayoutAnimation.create(240, 'easeInEaseOut', 'opacity')); };
-
-interface Tile {
-  id: HubId;
-  title: string;
-  icon: IconName;
-  /** Accent for the icon disc */
-  color: string;
-  /** The live line: what's going on there right now */
-  glance: string;
-  /** A second, quieter line (pinned tiles show it) */
-  more?: string;
-  /** Something worth a look (ember dot) */
-  alert?: boolean;
-  open: () => void;
-  action?: { label: string; icon: IconName; run: () => void };
-}
 
 /**
- * The Hub (v1.23.0): hub and spoke. Every part of Buddy as a live tile with one quick action; tap a tile to open it,
- * hold one to pin it to the top (up to four, synced). Pinned tiles are bigger and show a second line.
+ * The Hub (v1.23.0): hub and spoke. Every part of Buddy as a live tile with one quick action; tap a tile to open it, hold
+ * one to arrange them (v1.73.0): drag it anywhere, up into the top rows to pin it (up to four). Synced. Pinned tiles are
+ * bigger and show a second line. The tiles and the dragging are in src/components/HubBoard.tsx.
  */
 export default function Hub() {
+  const t = useTheme();
   const wide = useWide();
   const evening = useEvening();
   const hour = useClock((s) => s.hour);
   const d = evening && hour < EVENING_ENDS ? addDays(today(), -1) : today();
   const tiles = useTiles(d);
   const pinnedPref = useStore((s) => s.prefs?.[PREFS_ID]?.hubPinned);
-  const { pinned, rest } = hubOrder(pinnedPref);
+  const restPref = useStore((s) => s.prefs?.[PREFS_ID]?.hubRest);
+  const order = useMemo(() => hubOrder(pinnedPref, restPref), [pinnedPref, restPref]);
+  const arranging = useArranging((s) => s.on);
   const [note, setNote] = useState<string | null>(null);
-  const [rowW, setRowW] = useState(0);
-  const cols = wide ? 3 : 2;
-  const byId = (id: HubId) => tiles.find((x) => x.id === id)!;
+  const scroller = useRef<ScrollViewInstance>(null);
+  const name = (id: HubId) => tiles.find((x) => x.id === id)!.title;
 
-  const pin = (id: HubId) => {
-    const r = togglePin(pinnedPref, id);
-    smooth(); success();
+  const save = (o: HubArrangement) => {
     const cur = useStore.getState().prefs?.[PREFS_ID];
-    useStore.getState().upsert('prefs', { ...(cur ?? { id: PREFS_ID, updatedAt: 0 }), hubPinned: r.pinned });
-    const name = byId(id).title;
-    setNote(r.did === 'pinned' ? `${name} pinned to the top${r.dropped ? `; ${byId(r.dropped).title} made room` : ''}.` : `${name} unpinned.`);
+    useStore.getState().upsert('prefs', { ...(cur ?? { id: PREFS_ID, updatedAt: 0 }), hubPinned: o.pinned, hubRest: o.rest });
+    setNote(null);
+  };
+  const pin = (id: HubId) => {
+    const r = togglePin(order, id);
+    save(r); success();
+    setNote(r.did === 'pinned' ? r.dropped ? `${name(id)} pinned; ${name(r.dropped)} made room.` : `${name(id)} pinned to the top.` : `${name(id)} unpinned.`);
   };
 
+  // Leaving the Hub, Escape on the website and Back on Android all mean Done.
+  useFocusEffect(useCallback(() => () => stopArranging(), []));
+  useEffect(() => {
+    if (!arranging) { setNote(null); return; }
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { stopArranging(); return true; });
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') stopArranging(); };
+    if (Platform.OS === 'web') window.addEventListener('keydown', esc);
+    return () => { back.remove(); if (Platform.OS === 'web') window.removeEventListener('keydown', esc); };
+  }, [arranging]);
+
   return (
-    <Screen eyebrow={fmtLong(d)} title="Hub" sub="Everything in one place. Hold a tile to pin it."
+    <Screen eyebrow={fmtLong(d)} title="Hub" scroller={scroller}
+      sub={note ?? (arranging ? 'Drag tiles around. Up top is pinned.' : 'All in one place. Hold a tile to move it.')}
       right={wide ? undefined : (
         <GlassIconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
-      )}>
-      {pinned.length ? (
-        <View style={{ gap: 10 }} accessibilityLabel="Pinned">
-          {pinned.map((id) => <TileView key={id} tile={byId(id)} big pinned onPin={() => pin(id)} />)}
-        </View>
-      ) : null}
-      {note ? <T v="small" c="mute" accessibilityRole="text">{note}</T> : null}
-      {/* v1.24.3 (user: tiles side by side should match, rows may differ): a wrapped row stretches its tiles to the
-          tallest one in that row; exact column widths from the measured row, so an odd last tile stays one column wide. */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} onLayout={(e) => setRowW(e.nativeEvent.layout.width)}>
-        {rest.map((id) => (
-          <View key={id} style={{ width: rowW ? Math.floor((rowW - GAP * (cols - 1)) / cols) : wide ? '31.9%' : '48.5%' }}>
-            <TileView tile={byId(id)} onPin={() => pin(id)} />
-          </View>
-        ))}
-      </View>
+      )}
+      float={arranging ? (
+        // Just above the tab bar on phones, so it's under the thumb however far down the page is.
+        <Rise style={{ marginBottom: wide ? 0 : 110, borderRadius: 999, backgroundColor: t.ground }}>
+          <Btn label="Done" icon="checkmark" a11y="Done arranging" onPress={() => { tap(); stopArranging(); }} />
+        </Rise>
+      ) : undefined}>
+      <HubBoard tiles={tiles} order={order} cols={wide ? 3 : 2} onOrder={save} onPin={pin} scroller={scroller} />
     </Screen>
   );
 }
-
-const glanceStyle = [type.small, { fontSize: 13, lineHeight: 18 }];
-
-function TileView({ tile, big, pinned, onPin }: { tile: Tile; big?: boolean; pinned?: boolean; onPin: () => void }) {
-  const t = useTheme();
-  const disc = (
-    <View style={{ width: big ? 40 : 34, height: big ? 40 : 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: `${tile.color}${t.dark ? '33' : '1F'}` }}>
-      <Ionicons name={tile.icon} size={big ? 20 : 17} color={tile.color} />
-      {tile.alert ? <View style={{ position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: 5, backgroundColor: t.ember, borderWidth: 2, borderColor: t.block }} /> : null}
-    </View>
-  );
-  const action = tile.action ? (
-    <Pressable onPress={() => { tick(); tile.action!.run(); }} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${tile.title}: ${tile.action.label}`}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: big ? 'center' : 'flex-start', maxWidth: big ? 180 : '100%', paddingHorizontal: 11, minHeight: 32, borderRadius: 16,
-        backgroundColor: pressed ? t.selected : t.ground, borderWidth: 1, borderColor: t.field })}>
-      <Ionicons name={tile.action.icon} size={14} color={t.ink} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.smallMedium, { color: t.ink, fontSize: 13, flexShrink: 1 }]}>{tile.action.label}</Text>
-    </Pressable>
-  ) : null;
-  const words: ReactNode = (
-    <View style={{ flex: big ? 1 : undefined, gap: 2 }}>
-      <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.smallSemi, { color: t.ink }]}>{tile.title}</Text>
-      <Text numberOfLines={big ? 1 : 2} maxFontSizeMultiplier={1.3} style={[glanceStyle, { color: tile.alert ? t.ink : t.ink2 }]}>{tile.glance}</Text>
-      {big && tile.more ? <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.meta, { color: t.mute }]}>{tile.more}</Text> : null}
-    </View>
-  );
-  return (
-    <Pressable onPress={tile.open} onLongPress={onPin} delayLongPress={380}
-      accessibilityRole="button" accessibilityLabel={`${tile.title}. ${tile.glance}${pinned ? '. Pinned' : ''}`}
-      accessibilityHint={pinned ? 'Hold to unpin' : 'Hold to pin to the top'}
-      accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: pinned ? 'Unpin' : 'Pin to the top' }]}
-      onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'longpress' ? onPin() : tile.open())}
-      style={({ pressed }) => ({
-        backgroundColor: t.block, borderRadius: radius.xl - 4, padding: big ? 14 : 12, gap: big ? 0 : 10, minHeight: big ? 72 : 128, flex: big ? undefined : 1,
-        flexDirection: big ? 'row' : 'column', alignItems: big ? 'center' : 'stretch',
-        transform: [{ scale: pressed ? 0.98 : 1 }], opacity: pressed ? 0.92 : 1,
-        borderWidth: pinned ? 1 : 0, borderColor: t.field,
-      })}>
-      {big ? (
-        <>
-          {disc}
-          <View style={{ width: 12 }} />
-          {words}
-          {action ? <View style={{ marginLeft: 10 }}>{action}</View> : <Ionicons name="chevron-forward" size={16} color={t.faint} />}
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            {disc}
-            <Ionicons name="chevron-forward" size={14} color={t.faint} style={{ marginTop: 2 }} />
-          </View>
-          {words}
-          {/* Sits at the bottom when the tile is stretched to match its neighbour. */}
-          {action ? <View style={{ marginTop: 'auto' }}>{action}</View> : null}
-        </>
-      )}
-      {TILE_KEY[tile.id] ? <Badge k={badgeKey(TILE_KEY[tile.id]!)} /> : null}
-    </Pressable>
-  );
-}
-
-/** Tiles whose page has a keyboard shortcut: its key shows as a badge while Ctrl (⌘) is held (website, v1.30.0). */
-const TILE_KEY: Partial<Record<HubId, ShortcutAction>> = { time: 'time', notes: 'notes', money: 'money', people: 'people', buddy: 'buddy', settings: 'settings' };
 
 /** Every tile with its live line and quick action, for the day `d`. */
 function useTiles(d: string): Tile[] {

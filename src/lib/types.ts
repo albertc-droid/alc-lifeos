@@ -579,10 +579,12 @@ export interface Read extends Base {
   createdAt: number;
 }
 
-/** Synced preferences: record `main` (v1.23.0) has the hub's pinned tiles. */
+/** Synced preferences: record `main` (v1.23.0) has the hub's pinned tiles and their order. */
 export interface Prefs extends Base {
   /** Hub tile ids pinned to the top, in order */
   hubPinned?: string[];
+  /** The Hub's other tiles in the user's own order (v1.73.0). Missing = the usual order. */
+  hubRest?: string[];
   /** Records `egg-…` (v1.57.0): the day that easter egg was found */
   foundOn?: string;
   /** Record `recap` (v1.56.0): the latest month (YYYY-MM) whose recap was opened or put away */
