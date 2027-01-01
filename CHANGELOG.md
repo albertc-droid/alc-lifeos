@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.72.0 (2027-01-01)
+- **Uploads carry on without Buddy on Android too (with Google Drive).** Add a video, then leave Buddy, lock the phone or switch apps: the phone keeps sending it by itself. A small notification shows how far it is.
+- **Lost the connection?** It goes on from where it was once you’re back online.
+- **Android needs one reinstall for this** (install the new version over the old one). The iPhone and the website stay as they were.
+
 ## 1.69.2 (2027-01-01)
 - **iPhone uploads can't get stuck behind something else any more.** If another part of Buddy froze while starting up, an upload could wait for ever without a word. Uploads now have a line of their own, and so does adding a file.
 - **The iPhone needs one reinstall for this.** Android and the website stay as they were.

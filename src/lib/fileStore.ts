@@ -34,7 +34,7 @@ interface UploadState {
   sessions?: Record<ID, UploadSession>;
   /** Photos from the library go up untouched instead of as smaller copies */
   originals?: boolean;
-  /** Set (to the app's version) while a file is being handed to the iPhone; still set on the next start = that closed Buddy */
+  /** Set (to the app's version) while a file is being handed to the phone; still set on the next start = that closed Buddy */
   phoneTry?: string | null;
   /** The version in which that happened: it sends files itself instead */
   phoneOff?: string | null;
@@ -83,11 +83,11 @@ function setSession(id: ID, session: UploadSession | null): void {
   });
 }
 
-// ---------- the iPhone sends them itself (v1.69.0) ----------
+// ---------- the phone sends them itself (iPhone v1.69.0, Android v1.72.0) ----------
 
 const hand = phone ? handover(phone) : null;
 const phoneSends = (s: UploadState) => !!hand && s.phoneOff !== APP_VERSION;
-/** Whether files go up by themselves, also with Buddy in the background (iPhone with Google Drive). */
+/** Whether files go up by themselves, also with Buddy in the background (phones with Google Drive). */
 export function useSendsAlone(): boolean {
   const on = useFileUploads(phoneSends);
   return useDrive((d) => d.connected) && on;
@@ -98,7 +98,7 @@ phone?.onSent(safe);
 phone?.onEnd(safe);
 
 let looked = false;
-/** Once per start: did handing a file to the iPhone close Buddy last time? Then not again in this version. */
+/** Once per start: did handing a file to the phone close Buddy last time? Then not again in this version. */
 function lookBack(): void {
   if (looked || !hand) return;
   looked = true;
@@ -127,7 +127,7 @@ async function newUrl(item: FileItem, size: number, keep: boolean): Promise<stri
 type Handed = { id: string } | { url: string };
 const handing = new Map<ID, Promise<Handed>>();
 let turn: Promise<unknown> = Promise.resolve();
-/** Announce a file to Google and give it to the iPhone; one file at a time, and never the same one twice at once. */
+/** Announce a file to Google and give it to the phone; one file at a time, and never the same one twice at once. */
 function handOne(item: FileItem, local: string, size: number): Promise<Handed> {
   const busy = handing.get(item.id);
   if (busy) return busy;
@@ -155,7 +155,7 @@ function handOne(item: FileItem, local: string, size: number): Promise<Handed> {
 
 const handed = new Set<ID>();
 let handingAll = false;
-/** Give the iPhone everything that's waiting, so all of it goes up when Buddy is left, not only the first file. */
+/** Give the phone everything that's waiting, so all of it goes up when Buddy is left, not only the first file. */
 async function handAll(): Promise<void> {
   if (handingAll || !phoneSends(useFileUploads.getState())) return;
   handingAll = true;
@@ -182,7 +182,7 @@ function sizeOf(local: string): number {
   try { const s = sourceOf(null, local); s?.close?.(); return s?.size ?? 0; } catch { return 0; }
 }
 
-/** One file, sent by the iPhone. Throws PhoneGaveUp when Buddy should send it himself. */
+/** One file, sent by the phone. Throws PhoneGaveUp when Buddy should send it himself. */
 async function byPhone(item: FileItem, local: string, size: number): Promise<string> {
   for (let again = 0; ; again += 1) {
     try {
@@ -357,7 +357,7 @@ async function add(picked: Picked[], parent: ID | null): Promise<AddResult> {
 }
 
 let flushing: Promise<void> | null = null;
-/** The record Buddy is sending himself right now (not the ones the iPhone sends). */
+/** The record Buddy is sending himself right now (not the ones the phone sends). */
 let current: ID | null = null;
 /** Mark it, so a file that closes Buddy is noticed on the next start. In the background iOS may close him any time. */
 function sendingHere(id: ID): void {
@@ -421,7 +421,7 @@ export function flushFileUploads(): Promise<void> {
         useFileUploads.setState((s) => { const pending = { ...s.pending }; delete pending[id]; return { pending }; });
       };
       if (!rec || rec.deleted) {
-        // The iPhone may have sent it meanwhile, or be at it: don't leave it behind in Drive.
+        // The phone may have sent it meanwhile, or be at it: don't leave it behind in Drive.
         if (connected && useFileUploads.getState().sessions?.[id]) {
           try {
             await phone?.cancel(id);

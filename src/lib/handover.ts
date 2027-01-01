@@ -1,4 +1,4 @@
-// Handing an upload to the iPhone itself (v1.69.0), so it carries on while Buddy is in the background, the phone is
+// Handing an upload to the phone itself (iPhone v1.69.0, Android v1.72.0), so it carries on while Buddy is in the background, the phone is
 // locked, or iOS has closed him (modules/buddy-upload). Pure: the phone's part, fetch and the clock are handed in, so
 // Node can test it.
 //
@@ -12,7 +12,7 @@ export interface PhoneSent { id: string; sent: number; total: number }
 /** status 0 = it never got an answer (stopped, or given up on) */
 export interface PhoneEnd { id: string; status: number; body: string }
 
-/** What the iPhone can do for us (phoneUpload.ios.ts); null everywhere else. */
+/** What the phone can do for us (phoneUpload.native.ts); null on the website. */
 export interface Phone {
   running(): Promise<PhoneSent[]>;
   send(job: PhoneJob): Promise<void>;

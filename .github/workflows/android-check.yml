@@ -1,0 +1,90 @@
+# Runs Buddy on Android emulators and proves that an upload carries on without him (modules/buddy-send, v1.72.0): left,
+# without a connection for a while, screen off, swiped away and killed. The test itself is scripts/android-check.sh.
+#
+# Two Androids, because they do it in two ways: 14 and newer with an upload job, 13 and older with a service.
+# Only on pull requests that touch our native parts or the upload code, and with the "Run workflow" button.
+name: Android upload check
+
+on:
+  pull_request:
+    paths:
+      - 'modules/**'
+      - 'patches/**'
+      - 'package-lock.json'
+      - 'src/lib/phoneUpload*'
+      - 'src/lib/simUpload*'
+      - 'src/lib/handover.ts'
+      - 'src/lib/fileStore.ts'
+      - 'src/lib/filePick*'
+      - 'scripts/android-check.sh'
+      - 'scripts/pretend-google.mjs'
+      - '.github/workflows/android-check.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  droid-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_SIM_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Let this test build talk to the pretend Google (plain http)
+        run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' android/app/src/main/AndroidManifest.xml
+          grep -q usesCleartextTraffic android/app/src/main/AndroidManifest.xml
+      - name: Build for the emulator
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+
+  droid:
+    needs: droid-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 36]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+      - name: Start an Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | $SDK/sdkmanager --install "$IMG" emulator platform-tools > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          echo no | $SDK/avdmanager create avd -n phone -k "$IMG" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
+          timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emulator.log; exit 1; }
+          sleep 15
+      - name: Upload with Buddy open, left, offline, swiped away and killed
+        run: scripts/android-check.sh app-release.apk ${{ matrix.api }}

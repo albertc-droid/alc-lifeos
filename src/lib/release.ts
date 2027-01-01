@@ -1,6 +1,6 @@
 // What's new in this version, in one line, for the "Buddy was updated" note. Update it with every version bump
 // (tests fail if `version` doesn't match app.json). Plain words, under ~70 characters.
 export const RELEASE = {
-  version: '1.69.2',
-  note: 'iPhone uploads can’t get stuck behind something else any more.',
+  version: '1.72.0',
+  note: 'Android keeps uploading to Drive after you leave Buddy.',
 };

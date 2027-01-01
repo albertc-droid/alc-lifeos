@@ -1,0 +1,6 @@
+{
+  "name": "buddy-send",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android: hands files to the phone to upload, so they carry on while Buddy is in the background or closed (v1.72.0). Used from src/lib/phoneUpload.native.ts. The iPhone's is modules/buddy-upload; kept apart so a change here never asks for an iPhone reinstall."
+}
