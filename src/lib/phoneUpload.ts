@@ -1,4 +1,4 @@
 import type { Phone } from './handover';
 
-/** Only the iPhone can carry on with an upload by itself (phoneUpload.ios.ts). */
+/** Only phones can carry on with an upload by themselves (phoneUpload.native.ts). */
 export const phone: Phone | null = null;

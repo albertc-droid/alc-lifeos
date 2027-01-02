@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import { useArranging } from '@/components/HubBoard';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
 import { useStore, type Settings } from '@/lib/store';
@@ -27,6 +29,8 @@ const look = (settings: Partial<Settings>) => useStore.getState().setSettings(se
 const STEPS: [string, () => void][] = [
   ['daylight', () => look({ eveningFrom: null, appearance: 'light' })],
   ['goals', () => router.navigate('/goals')],
+  ['hub', () => router.navigate('/hub')],
+  ['hub arranging', () => { useArranging.setState({ on: true }); useStore.getState().upsert('prefs', { id: 'main', updatedAt: 0, hubPinned: ['money', 'time'], hubRest: ['files', 'notes', 'habits'] }); }],
   ['search', () => router.push('/search')],
   ['search closed', () => router.back()],
   ['add menu', () => router.push('/add')],
@@ -69,6 +73,8 @@ const EVERY = 6000; // time for each move to finish and be photographed
 
 export function SimTour() {
   useEffect(() => {
+    // Android's check (android-check.yml) is only about uploads: no walk.
+    if (Platform.OS === 'android') { void simUpload('carry on').then(() => simUpload('start')); return; }
     let i = 0;
     const step = () => {
       const [name, run] = STEPS[i++];
