@@ -2,6 +2,12 @@
 
 _Proposed 2026-11-30, **built 2026-11-30 (commit `f9f9668`)**. Mockups: [LifeOS redesign canvas](https://claude.ai/artifact/WoeomhEj6pyKxMhd6LGnTx) (Today morning/light, Today evening/dark, Review/light, Today on desktop)._
 
+## Little Buddy (v1.79.0)
+- After the user's recording of the crab in Claude's app, but his own character: the icon's blob as pixels (3 points each), googly eyes, arms and two feet. Drawn, not pictures.
+- Hangs by his hands from under the clock and stretches a little with the pull; falls in 190 ms, lands with a squash and a light tap, acts at 110–170 ms a drawing (jerky on purpose, like a sprite; everything that travels is smooth), crouches, leaps out as the gap closes in 300 ms.
+- **The gap (76 points)** is held by moving the scroll view down by whatever its own spring-back takes away, on the native driver, switched on while the finger is still down and the page is lower than the gap, so nothing jumps. The scroll view is moved, not its content, because a view that changes size while animated jolts (see Search window).
+- The magnifier fades out as his feet appear and stays away while he's in. Reduce Motion: he stands there, no falling or leaping.
+
 ## Seven more (v1.72.0)
 - **Rough day:** the page gets shorter, not sadder. Plain sections, no progress, no counts, no planning nudges; the way out is always on the page.
 - **Headstone** (`components/Stuck.tsx`): a rounded stone with the task's name on a strip of grass, warm grey in light and dark; it rises in (`Rise`, off with Reduce Motion). Jokes are about the task, never about the user.
