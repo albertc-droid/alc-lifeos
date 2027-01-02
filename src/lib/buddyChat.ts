@@ -24,6 +24,7 @@ import { fmtMoney } from './money';
 import { spareAsk, spareIdeas, spareReply } from './spare';
 import { experimentSaid } from './experiment';
 import { gearLine, gearState, usedSaid } from './gear';
+import { routineSaid, routinesIn, sizeText } from './routines';
 import { spareData } from './spareData';
 import { moneyWeather, SKY_NAME, weatherAsk, weatherHeadline, weatherTip } from './weather';
 import { givesAway, hasPrivate, privateFactSaid, sameFact } from './facts';
@@ -105,6 +106,8 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   if (trial) { answerExperiment(trial, day); return; }
   const used = usedSaid(msg, Object.values(useStore.getState().gear ?? {}));
   if (used) { answerUsed(used.gear.id, used.yesterday ? addDays(today(), -1) : today(), day); return; }
+  const ritual = routineSaid(msg, routinesIn(useStore.getState().prefs));
+  if (ritual) { answerRoutine(ritual); return; }
   const past = historyAsk(msg, today());
   if (past && answerHistory(past)) return;
   await runBuddy(day);
@@ -225,6 +228,16 @@ function answerExperiment(p: { name: string; days: number; start: string }, day:
     actions: [{ id: uid(), name: 'save_note', input: {}, action, status: 'done', auto: true, undo }],
     open: { label: 'See the experiment', path: '/experiments' },
   });
+}
+
+/** "Start my morning" (v1.81.0): the app opens it by itself, so it works on every AI route and offline. */
+function answerRoutine(x: NonNullable<ReturnType<typeof routineSaid>>): void {
+  tap();
+  const brief = '[Note from the app: it offered to start one of their routines.]';
+  if ('missing' in x) { say(`You don’t have ${x.missing === 'morning' ? 'a morning' : 'an evening'} routine yet. Want to make one? I’ve got a starter you can bend.`, { brief, open: { label: 'Make a routine', path: '/routines' } }); return; }
+  const r = useStore.getState().prefs[x.id]?.routine;
+  if (!r?.steps.length) { say('That one has no steps yet.', { brief, open: { label: 'Add steps', path: '/routine', params: { id: x.id } } }); return; }
+  say(`${r.name}: ${sizeText(r.steps)}. First up: ${r.steps[0].title}. Ready when you are.`, { brief, open: { label: 'Start', path: '/routine-run', params: { id: x.id } } });
 }
 
 /** "Used the air fryer" (v1.72.0): one more use of something they track. No AI is asked, and none hears the price. */

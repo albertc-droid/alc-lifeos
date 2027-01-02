@@ -1,7 +1,7 @@
 // What Buddy has on right now (easter eggs, v1.57.0).
 import { useClock } from './clock';
 import { useEggs } from './eggStore';
-import { allFound, EGGS, eggRecord, outfitNow, type EggData, type EggId } from './eggs';
+import { allFound, EGGS, eggRecord, outfitNow, PRIZES, type EggData, type WearId } from './eggs';
 import { today, useStore } from './store';
 
 type State = ReturnType<typeof useStore.getState>;
@@ -13,7 +13,9 @@ export const eggData = (s: State, hour: number): EggData => ({
 
 export const foundSet = (prefs: State['prefs']) => new Set<string>(EGGS.map((e) => e.id).filter((id) => { const r = prefs?.[eggRecord(id)]; return !!r && !r.deleted; }));
 
-export function useOutfit(): { outfit: EggId | null; golden: boolean } {
+export const prizeSet = (prefs: State['prefs']) => new Set<string>(PRIZES.map((e) => e.id).filter((id) => { const r = prefs?.[eggRecord(id)]; return !!r && !r.deleted; }));
+
+export function useOutfit(): { outfit: WearId | null; golden: boolean } {
   const hour = useClock((s) => s.hour);
   const moustache = useEggs((s) => s.moustache);
   // Strings and booleans out of the selectors, so faces only redraw when what he wears changes.

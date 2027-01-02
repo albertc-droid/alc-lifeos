@@ -4,6 +4,16 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.81.0 (2027-01-02)
+Five new things in the toy box. No rush, as always.
+- **Field missions.** Every few days a sealed envelope turns up on Today. Break the seal: one tiny thing to do in real life, often from your own Buddy (“Get a message to Sam”). Don’t fancy it? Swap it once, or leave it shut. Finished missions raise your agent rank, and Buddy dresses up for it.
+- **Bet against Buddy.** On Mondays he predicts your week from the last four (“You’ll finish 6 tasks at most”). Prove him wrong and he wears the cone of shame.
+- **Buddy’s museum.** Your firsts, your records and a few things the curator can’t explain. It fills itself. Empty plinths come with a hint.
+- **Time machine.** Any past day on one page: what you wrote, who you saw, what got done, what you spent, your photos. Or tap **Surprise me**.
+- **Routines.** Say “start my morning” and Buddy walks you through it one step at a time, with timers. A step named like one of your habits ticks it too.
+- You’ll find them all on the **Hub**, and in search.
+- No reinstall needed if the phone already has the newest one.
+
 ## 1.80.0 (2027-01-02)
 - **Restore from a backup.** **Settings → Download my stuff → Restore from a backup**: pick a full backup and Buddy shows what it would bring back before touching anything. Things you deleted can come back, older versions only if you ask, and nothing you made since is removed. One tap undoes it all.
 - **Trips in other money.** On a trip, pick the currency and type once what it’s worth. Then “1200 yen ramen” logs in your own money and shows both, in the spend box, on a receipt photo, in a split bill, or told to Buddy.

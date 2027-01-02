@@ -2,7 +2,12 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Platform, type ScrollViewInstance } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
+import { useBetData } from '@/components/Bets';
 import { markDone } from '@/components/Drift';
+import { startRoutine } from '@/components/Routines';
+import { betNow, betWeeks, score } from '@/lib/bets';
+import { doneMissions, missionLog, missionNow, rankOf } from '@/lib/missions';
+import { offered, routinesIn, sizeText } from '@/lib/routines';
 import { renewNow } from '@/components/Renewals';
 import { uploadInto } from '@/components/Files';
 import { HubBoard, stopArranging, useArranging, type Tile } from '@/components/HubBoard';
@@ -119,6 +124,17 @@ function useTiles(d: string): Tile[] {
   const allTests = useStore(useShallow(selectExperiments));
   const test = liveExperiments(allTests, d)[0];
   const testPhase = test ? phaseOf(test, d) : null;
+  const prefs = useStore(useShallow((s) => s.prefs));
+  const routines = routinesIn(prefs);
+  const nextRoutine = offered(routines, useEvening() ? 'evening' : 'morning', d);
+  const missions = missionLog(prefs);
+  const mission = missionNow(missions, d);
+  const missionsDone = doneMissions(missions).length;
+  const betData = useBetData();
+  const bet = betNow(prefs, betData, d);
+  const betsSoFar = betWeeks(prefs, betData, d);
+  const thisBet = betsSoFar.find((w) => !w.over);
+  const tally = score(betsSoFar);
   const filesUp = usePendingCount();
   const m = useMoney();
   const entries = useStore((s) => s.entries);
@@ -208,6 +224,13 @@ function useTiles(d: string): Tile[] {
       action: topD ? { label: 'Done', icon: 'checkmark', run: () => markDone(topD, d) } : drift.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/drift') },
     }),
     tile({
+      id: 'routines', title: 'Routines', icon: 'list-outline', color: '#0D9488',
+      glance: nextRoutine ? `${nextRoutine.r.name}: ${sizeText(nextRoutine.r.steps)}` : routines.length ? 'Done for now. Nice.' : 'A few steps, one at a time',
+      more: routines.length > 1 ? `${routines.length} routines` : undefined,
+      open: () => router.push('/routines'),
+      action: nextRoutine ? { label: 'Start', icon: 'play', run: () => startRoutine(nextRoutine.id) } : routines.length ? undefined : { label: 'Add', icon: 'add', run: () => router.push('/routines') },
+    }),
+    tile({
       id: 'renewals', title: 'Renewals', icon: 'shield-checkmark-outline', color: '#0EA5E9', alert: lateR > 0,
       glance: topR ? `${topR.asset.name}: ${statusText(topR.date, topR.asset.kind, d).toLowerCase()}`
         : nextR ? `Next: ${nextR.asset.name}, ${statusText(nextR.date, nextR.asset.kind, d).toLowerCase()}` : 'Insurance, road tax, passport dates',
@@ -271,6 +294,27 @@ function useTiles(d: string): Tile[] {
       id: 'experiments', title: 'Experiments', icon: 'flask-outline', color: '#10B981', alert: testPhase === 'over',
       glance: !test ? (allTests.length ? `${allTests.length} done. Try another?` : 'Change one thing for two weeks') : testPhase === 'over' ? `${test.name}: what’s the verdict?` : testPhase === 'ahead' ? `${test.name}, starting soon` : `${test.name} · day ${dayOf(test, d)} of ${test.days}`,
       open: () => router.push('/experiments'),
+    }),
+    tile({
+      id: 'missions', title: 'Field missions', icon: 'finger-print-outline', color: '#B4472B', alert: mission?.show === 'envelope',
+      glance: mission?.show === 'envelope' ? 'A sealed envelope is waiting' : mission?.show === 'open' ? `On now: ${mission.x.m.name}` : missionsDone ? `${rankOf(missionsDone).name} · ${missionsDone} done` : 'The next envelope is on its way',
+      open: () => router.push('/missions'),
+    }),
+    tile({
+      id: 'bets', title: 'Bet against Buddy', icon: 'dice-outline', color: '#7C3AED', alert: bet?.show === 'result',
+      glance: bet?.show === 'result' ? 'The result is in' : bet?.show === 'offer' ? 'He thinks he knows your week' : thisBet ? `This week: you ${thisBet.you}, Buddy ${thisBet.him}` : tally.you + tally.him ? `You ${tally.you}, Buddy ${tally.him}` : 'Prove him wrong',
+      open: () => router.push('/bets'),
+    }),
+    tile({
+      id: 'museum', title: 'Museum', icon: 'color-palette-outline', color: '#C9A05A',
+      glance: 'Your firsts, records and oddities',
+      open: () => router.push('/museum'),
+    }),
+    tile({
+      id: 'machine', title: 'Time machine', icon: 'planet-outline', color: '#4F46E5',
+      glance: 'Any past day on one page',
+      open: () => router.push('/time-machine'),
+      action: { label: 'Surprise me', icon: 'shuffle-outline', run: () => router.push({ pathname: '/time-machine', params: { random: '1' } }) },
     }),
     tile({
       id: 'review', title: due ? 'Plan your week' : 'Weekly review', icon: due ? 'calendar-outline' : 'stats-chart-outline', color: '#3B82F6', alert: !!due,

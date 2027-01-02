@@ -1423,7 +1423,7 @@ export interface ChatMsg {
   /** Buddy flipped a coin (easter egg, v1.57.0): drawn under the reply */
   coin?: 'heads' | 'tails';
   /** A page the app's own answer points to (v1.53.0): a button under it (never sent to the model) */
-  open?: { label: string; path: '/spare' | '/money' | '/experiments' | '/gear' | '/trips' | '/trip' | '/routines' | '/routine' | '/missions' | '/museum' | '/time-machine'; params?: Record<string, string> };
+  open?: { label: string; path: '/spare' | '/money' | '/experiments' | '/gear' | '/trips' | '/trip' | '/routines' | '/routine' | '/routine-run'; params?: Record<string, string> };
   /** Which brain and model really answered this reply (v1.25.1), shown on top of the chat (never sent to the model). */
   route?: Route;
   /** Online lookups made for this reply (v1.24.0): shown under it with their sources; the answers go back into the history. */

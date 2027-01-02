@@ -7,7 +7,7 @@ import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useClock } from '@/lib/clock';
 import { clearNews, findEgg, rain, rollMoustache, useEggs } from '@/lib/eggStore';
-import { earned, eggOf, isPayday } from '@/lib/eggs';
+import { earned, isPayday, wearOf } from '@/lib/eggs';
 import { tap, tick } from '@/lib/haptics';
 import { today, useStore } from '@/lib/store';
 import { useMood } from '@/lib/useMood';
@@ -184,7 +184,7 @@ export function EggNote({ inSheet }: { inSheet?: boolean }) {
     return () => clearTimeout(id);
   }, [news, y]);
   if (!news.length) return null;
-  const what = news.length > 1 ? `${news.length} new finds` : eggOf(news[0])?.name ?? '';
+  const what = news.length > 1 ? `${news.length} new finds` : wearOf(news[0])?.name ?? '';
   const open = () => { clearNews(); if (inSheet) router.replace('/wardrobe'); else router.push('/wardrobe'); };
   return (
     <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 84, alignItems: 'center',
