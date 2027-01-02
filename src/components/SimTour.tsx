@@ -3,6 +3,7 @@ import { router, type Href } from 'expo-router';
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { visit } from '@/components/LittleBuddy';
+import { useArranging } from '@/components/HubBoard';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
 import { useStore, type Settings } from '@/lib/store';
@@ -30,6 +31,8 @@ const STEPS: [string, () => void][] = [
   ['daylight', () => look({ eveningFrom: null, appearance: 'light' })],
   ['goals', () => router.navigate('/goals')],
   ['little buddy drops in', () => visit()],
+  ['hub', () => router.navigate('/hub')],
+  ['hub arranging', () => { useArranging.setState({ on: true }); useStore.getState().upsert('prefs', { id: 'main', updatedAt: 0, hubPinned: ['money', 'time'], hubRest: ['files', 'notes', 'habits'] }); }],
   ['search', () => router.push('/search')],
   ['search closed', () => router.back()],
   ['add menu', () => router.push('/add')],
