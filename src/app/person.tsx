@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Avatar, logCatchUp } from '@/components/People';
 import { GrowInput } from '@/components/Buddy';
-import { Btn, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T, TaskRow } from '@/components/ui';
+import { Btn, Callout, Chip, ConfirmBtn, Empty, Field, Muted, RemoveX, Row, Screen, Section, T, TaskRow } from '@/components/ui';
 import { between } from '@/lib/waiting';
 import { useShallow } from 'zustand/react/shallow';
 import { fmtDay } from '@/lib/dates';
-import { BOXES, CADENCES, editEntry, entries, latest, onceText, removeEntry, setOnce, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
+import { BIRTHDAY_AHEAD, birthdayTask, BOXES, CADENCES, editEntry, entries, latest, onceText, removeEntry, setOnce, sortedJots, fmtAgo, fmtBirthday, KINDS, lastCatchUp, nextBirthday, parseBirthday, RELATIONS } from '@/lib/people';
+import { tick } from '@/lib/haptics';
 import { fmtDate } from '@/lib/renewals';
 import { selectTasks, sortTasks, today, uid, useStore } from '@/lib/store';
 import type { BoxKey, Jot, Person } from '@/lib/types';
@@ -99,6 +100,8 @@ export default function PersonPage() {
   return (
     <Screen eyebrow={[p.relation ?? 'Person', latest(p, 'job')].filter(Boolean).join(' · ')} title={p.name} back sub={`Last catch-up ${fmtAgo(lastCatchUp(p), d)}`}
       right={<Avatar person={p} size={44} />}>
+      {nb && nb.inDays <= BIRTHDAY_AHEAD * 2 ? <BirthdaySoon p={p} date={nb.date} inDays={nb.inDays} d={d} /> : null}
+
       <Section label="Little notes" gap={8} hint="Anything small: their coffee order, the dog's name, what they're worried about.">
         <AddLine placeholder="Add a little note" label={`Add a note about ${p.name}`} onAdd={(text) => add(text)} />
         {sortedJots(p).map((j) => <EntryRow key={j.id} entry={j} today={d} what="note" onEdit={(v) => change((c) => editEntry(c, j.id, v))} onRemove={() => change((c) => removeEntry(c, j.id))} />)}
@@ -161,6 +164,33 @@ export default function PersonPage() {
         <ConfirmBtn label={`Remove ${p.name}`} a11y={`Remove ${p.name}`} onConfirm={() => { useStore.getState().remove('people', p.id); router.back(); }} />
       </View>
     </Screen>
+  );
+}
+
+/** Their birthday is close (v1.80.0): the gift ideas saved all year, each one tap from being a task in time for it. */
+function BirthdaySoon({ p, date, inDays, d }: { p: Person; date: string; inDays: number; d: string }) {
+  const tasks = useStore(useShallow(selectTasks));
+  const ideas = entries(p, 'gifts').filter((e) => e.text.trim()).slice(0, 4);
+  const has = (title: string) => tasks.some((x) => x.title === title && (!x.due || x.due >= d || !x.done));
+  const plan = (gift?: string) => {
+    const x = birthdayTask(p.name, date, d, gift);
+    tick();
+    useStore.getState().upsert('tasks', { id: uid(), title: x.title, due: x.due, priority: 2, done: false, createdAt: Date.now(), updatedAt: Date.now() });
+  };
+  const row = (gift?: string) => {
+    const title = birthdayTask(p.name, date, d, gift).title;
+    return has(title) ? <Muted key={gift ?? ''}>{`✓ On your list: ${title}`}</Muted>
+      : <Btn key={gift ?? ''} small kind="ghost" icon={gift ? 'gift-outline' : 'calendar-outline'} label={gift ? gift.replace(/\s+/g, ' ').slice(0, 40) : 'Plan something'} a11y={`Add a task: ${title}`} onPress={() => plan(gift)} />;
+  };
+  return (
+    <Callout icon="gift-outline">
+      <T v="bodyMedium">{inDays === 0 ? `It’s ${p.name}’s birthday today.` : inDays === 1 ? 'Birthday tomorrow.' : `Birthday in ${inDays} days.`}</T>
+      <T v="small" c="ink2">{inDays === 0 ? 'Go on, call them.' : ideas.length ? 'Your gift ideas. Tap one to make it a task in time.' : 'No gift ideas saved yet. Add them under The details whenever they drop a hint.'}</T>
+      <View style={{ alignItems: 'flex-start', gap: 6, marginTop: 4 }}>
+        {inDays ? ideas.map((e) => row(e.text.trim())) : null}
+        {inDays ? row() : null}
+      </View>
+    </Callout>
   );
 }
 

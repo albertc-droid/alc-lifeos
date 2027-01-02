@@ -45,6 +45,8 @@ export function readableHtml(t: Tables, today: string): string {
     ['Net worth by month', newest(live(t, 'worth'), (x) => x.month).map((x) => join(x.month, ...Object.entries(x.values).map(([id, v]) => `${money?.accounts?.find((a) => a.id === id)?.name ?? id}: ${f(v)}`)))],
     ['Trips', live(t, 'trips').map((x) => join(x.name, `${x.from} to ${x.to}`, x.budget ? `budget ${f(x.budget)}` : '', x.notes))],
     ['Experiments', newest(live(t, 'experiments'), (x) => x.start).map((x) => join(x.name, `${x.start}, ${x.days} days`, `stuck to it ${Object.values(x.checks ?? {}).filter((v) => v === 'yes').length} of ${Object.keys(x.checks ?? {}).length} days`, x.verdict && `verdict: ${x.verdict.pick}`))],
+    ['Routines', live(t, 'prefs').filter((x) => x.routine).map((x) => join(x.routine!.name, x.routine!.steps.map((s) => `${s.title}${s.mins ? ` (${s.mins} min)` : ''}`).join(', '), `done ${Object.keys(x.routine!.log ?? {}).length} times`))],
+    ['Field missions done', live(t, 'prefs').filter((x) => x.mission?.state === 'done').map((x) => join(x.mission!.doneOn, x.mission!.name, x.mission!.brief))],
     ['Cost per use', live(t, 'gear').map((x) => join(x.name, `${f(x.price)}${x.every ? ` every ${x.every}` : ''}`, `since ${x.since}`, `${Object.values(x.log ?? {}).reduce((n, v) => n + v, 0)} uses logged`))],
     ['Decisions', newest(live(t, 'decisions'), (x) => x.date).map((x) => join(x.date, x.title, x.why, x.expect, x.review && `turned out ${x.review.outcome.replace('_', ' ')} ${x.review.note ?? ''}`))],
     ['Drift', live(t, 'drift').map((x) => `${x.name}: ${x.log.join(', ') || 'never'}`)],

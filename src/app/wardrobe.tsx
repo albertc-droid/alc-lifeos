@@ -3,17 +3,18 @@ import { View } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import { BODY, BuddyArt, VIEW } from '@/components/BuddyArt';
 import { Coin, CoinRain, PokeFace } from '@/components/Eggs';
-import { Btn, Muted, Row, Screen, T } from '@/components/ui';
+import { Btn, Muted, Row, Screen, Section, T } from '@/components/ui';
 import { rain, wear } from '@/lib/eggStore';
-import { allFound, EGGS, type Egg } from '@/lib/eggs';
+import { allFound, EGGS, PRIZES, type Egg, type WearId } from '@/lib/eggs';
 import { tap, tick } from '@/lib/haptics';
 import { useStore } from '@/lib/store';
-import { foundSet, useOutfit } from '@/lib/useOutfit';
+import { foundSet, prizeSet, useOutfit } from '@/lib/useOutfit';
 import { radius, useTheme } from '@/theme';
 
 /** Buddy's wardrobe (v1.57.0): the hidden shelf of everything found. */
 export default function Wardrobe() {
   const found = useStore(useShallow((s) => [...foundSet(s.prefs)]));
+  const prizes = new Set(useStore(useShallow((s) => [...prizeSet(s.prefs)])));
   const golden = useStore((s) => !!s.settings.golden);
   const { outfit } = useOutfit();
   const got = new Set(found);
@@ -29,13 +30,19 @@ export default function Wardrobe() {
           {EGGS.map((e) => <Tile key={e.id} egg={e} found={got.has(e.id)} on={outfit === e.id} />)}
         </Row>
         <GoldenTile unlocked={all} on={golden} />
+        <Section label="Earned" gap={10} hint="From field missions, and from beating Buddy at his own bet.">
+          <Row wrap style={{ gap: 10, alignItems: 'stretch' }}>
+            {PRIZES.map((e) => <Tile key={e.id} egg={e} found={prizes.has(e.id)} on={outfit === e.id} />)}
+          </Row>
+        </Section>
       </Screen>
       <CoinRain />
     </>
   );
 }
 
-function Tile({ egg, found, on }: { egg: Egg; found: boolean; on: boolean }) {
+type Thing = Omit<Egg, 'id'> & { id: WearId };
+function Tile({ egg, found, on }: { egg: Thing; found: boolean; on: boolean }) {
   const t = useTheme();
   return (
     <View accessibilityLabel={found ? `${egg.name}: ${egg.how}` : `Not found yet. ${egg.hint}`}
@@ -52,7 +59,7 @@ function Tile({ egg, found, on }: { egg: Egg; found: boolean; on: boolean }) {
   );
 }
 
-function Preview({ egg }: { egg: Egg }) {
+function Preview({ egg }: { egg: Thing }) {
   if (egg.id === 'coin') return <View style={{ height: 72, justifyContent: 'center' }}><Coin size={52} letter="H" /></View>;
   if (egg.id === 'payday') return <View style={{ height: 72, justifyContent: 'center' }}><Row style={{ gap: 2 }}><Coin size={24} /><Coin size={36} /><Coin size={24} /></Row></View>;
   return <BuddyArt size={72} mood={egg.id === 'tickle' ? 'cheery' : 'calm'} outfit={egg.wear ? egg.id : null} look={egg.id === 'eyes' ? { x: -0.9, y: 0.5 } : null} />;

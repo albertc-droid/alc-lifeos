@@ -383,6 +383,8 @@ export interface Spend extends Base {
   via?: 'screen';
   /** A split bill (v1.49.0): `amount` is then my share only */
   split?: SpendSplit | null;
+  /** What was paid there, when it was in another currency (v1.80.0); `amount` is always money from home */
+  abroad?: { amount: number; currency: string } | null;
   /** Left out of the trip whose days it falls on (Trip mode, v1.61.0) */
   noTrip?: boolean;
 }
@@ -394,6 +396,9 @@ export interface Trip extends Base {
   from: string;
   to: string;
   budget?: number | null;
+  /** The money used there (v1.80.0): an ISO code, and what one of it is worth in money from home */
+  currency?: string | null;
+  rate?: number | null;
   /** Booking codes, flight times, the hotel's address (v1.72.0) */
   notes?: string;
   createdAt: number;
@@ -623,12 +628,53 @@ export interface Read extends Base {
   createdAt: number;
 }
 
+/** One step of a routine (v1.81.0); with minutes it runs a timer. */
+export interface RoutineStep { id: ID; title: string; mins?: number | null }
+/** A routine (v1.81.0): steps done one after the other. Kept in `prefs`, one record each (`routine-…`). */
+export interface Routine {
+  name: string;
+  steps: RoutineStep[];
+  /** When Today offers it */
+  part: 'morning' | 'evening' | 'any';
+  /** Days it was finished → minutes it took */
+  log: Record<string, number>;
+  createdAt: number;
+}
+
+/** A field mission (v1.81.0). Kept in `prefs`, one record each (`mission-<the day it was opened>`). */
+export interface Mission {
+  /** Which one, so it doesn't come back soon; 'none' = the envelope was left shut */
+  key: string;
+  name: string;
+  brief: string;
+  /** Where its button goes */
+  go?: { label: string; path: string } | null;
+  state: 'open' | 'done' | 'passed';
+  doneOn?: string | null;
+  /** Swapped once already */
+  swapped?: boolean;
+  /** The person or task it's about, to notice by itself that it's done */
+  ref?: { kind: 'person' | 'task' | 'letter' | 'experiment' | 'decision' | 'fact' | 'gear'; id?: ID } | null;
+  /** ms, when it was opened */
+  at: number;
+}
+
+/** One of Buddy's predictions for a week (v1.81.0). Spending: he wins by reaching the line; the rest: you win by passing it. */
+export interface Wager { kind: 'spend' | 'habit' | 'tasks' | 'checkins' | 'focus' | 'steps'; id?: ID; name: string; line: number }
+/** A week's bet with Buddy. Kept in `prefs` (`bet-<Monday>`). */
+export interface Bet { week: string; wagers: Wager[]; at: number; /** The result has been looked at */ seen?: boolean; /** "Not this week" */ no?: boolean }
+
 /** Synced preferences: record `main` (v1.23.0) has the hub's pinned tiles and their order. */
 export interface Prefs extends Base {
   /** Hub tile ids pinned to the top, in order */
   hubPinned?: string[];
   /** The Hub's other tiles in the user's own order (v1.78.0). Missing = the usual order. */
   hubRest?: string[];
+  routine?: Routine;
+  mission?: Mission;
+  bet?: Bet;
+  /** Record `museum` (v1.81.0): exhibits already seen */
+  museumSeen?: string[];
   /** Records `egg-…` (v1.57.0): the day that easter egg was found */
   foundOn?: string;
   /** Record `recap` (v1.56.0): the latest month (YYYY-MM) whose recap was opened or put away */

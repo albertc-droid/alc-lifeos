@@ -13,9 +13,10 @@ import { tick } from '@/lib/haptics';
 import { fmtMoney, parseAmount } from '@/lib/money';
 import { addSpend } from '@/lib/moneyActions';
 import { alreadyLogged, draftFrom, type Draft } from '@/lib/receipt';
+import { fmtPaid, receiptHome } from '@/lib/abroad';
 import { setSplitDraft } from '@/lib/splitDraft';
 import { canSnap, keepReceipt, pickReceipt, readReceipt, type Photo } from '@/lib/receiptRead';
-import { selectSpends, today, useStore } from '@/lib/store';
+import { selectSpends, selectTrips, today, useStore } from '@/lib/store';
 import { radius, useTheme } from '@/theme';
 
 const smooth = () => { if (Platform.OS !== 'web') LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity')); };
@@ -43,7 +44,7 @@ export function Receipt({ auto, onBusy }: { auto?: boolean; onBusy: (busy: boole
       const empty = draftFrom({ receipt: false, shop: '', total: '', currency: '', date: '', what: '', category: '' }, m.categories, m.currency, today());
       try {
         const { read, by } = await readReceipt(photo);
-        if (mine === run.current) go({ at: 'check', photo, draft: draftFrom(read, m.categories, m.currency, today()), by });
+        if (mine === run.current) go({ at: 'check', photo, draft: receiptHome(draftFrom(read, m.categories, m.currency, today()), selectTrips(useStore.getState()), today(), m.currency), by });
       } catch (e) {
         if (mine === run.current) go({ at: 'check', photo, draft: empty, msg: e instanceof Error ? e.message : 'Couldn’t read it.' });
       }
@@ -110,6 +111,7 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
   const d = today();
   const spends = useStore(useShallow(selectSpends));
   const keep = useStore((s) => !!s.settings.keepReceipts);
+  const was = draft.was ?? null;
   const [amount, setAmount] = useState(draft.amount === null ? '' : String(draft.amount));
   const [note, setNote] = useState(draft.note);
   const [cat, setCat] = useState(draft.categoryId);
@@ -124,7 +126,7 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
 
   const log = () => {
     if (!ready) return;
-    const r = addSpend({ amount: n, categoryId: cat, note: note.trim(), date: when });
+    const r = addSpend({ amount: n, categoryId: cat, note: note.trim(), date: when, abroad: was && n === draft.amount ? was : null });
     if (keep) void keepReceipt(photo, note.trim(), when).catch(() => false);
     onLogged(`Logged ${fmtMoney(n, m.currency)}${note.trim() ? ` · ${note.trim()}` : ''}${when !== d ? ` · ${pastDayLabel(when, d)}` : ''}${r.driftName ? ` · ${r.driftName} reset in Drift` : ''}`, r.undo);
   };
@@ -148,7 +150,8 @@ function Check({ photo, draft, msg, by, onAgain, onCancel, onLogged }: {
       {msg ? <Muted style={{ color: t.ember }}>{msg}</Muted>
         : draft.amount === null ? <Muted style={{ color: t.ember }}>The total wasn’t readable. Type it in.</Muted>
         : <Muted>{`Check the amount: ${n === null ? '–' : fmtMoney(n, m.currency)}.${by ? ` Read by ${by}.` : ''}`}</Muted>}
-      {draft.foreign ? <Muted style={{ color: t.ember }}>{`This receipt is in ${draft.foreign}. The amount isn’t converted, so change it to ${m.currency}.`}</Muted> : null}
+      {was ? <Muted>{`${fmtPaid(was)} on the receipt, converted at your trip’s rate.`}</Muted>
+        : draft.foreign ? <Muted style={{ color: t.ember }}>{`This receipt is in ${draft.foreign}. The amount isn’t converted, so change it to ${m.currency}.`}</Muted> : null}
       {draft.items?.length ? <Muted>{`${draft.items.length} ${draft.items.length === 1 ? 'item' : 'items'} read. Tap Split it to share them out.`}</Muted> : null}
       {twin ? <Muted style={{ color: t.ember }}>{`You already logged ${fmtMoney(twin.amount, m.currency)}${twin.note ? ` for ${twin.note}` : ''} (${pastDayLabel(twin.date, d).toLowerCase()}). Is this the same one?`}</Muted> : null}
 

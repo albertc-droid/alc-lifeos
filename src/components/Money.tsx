@@ -10,7 +10,8 @@ import {
 import { decideWant, logSpendText, payBillNow, runAutoBills, smooth, toggleNoSpend } from '@/lib/moneyActions';
 import { tick } from '@/lib/haptics';
 import { equalParts, openDebts, owedTotal, splitSaid } from '@/lib/split';
-import { selectBills, selectSpends, selectWants, selectWorth, useStore } from '@/lib/store';
+import { convertLine, curOf, fmtPaid, needsRate, ratedTrips } from '@/lib/abroad';
+import { selectBills, selectSpends, selectTrips, selectWants, selectWorth, useStore } from '@/lib/store';
 import type { MoneyCategory } from '@/lib/types';
 import { useTheme } from '@/theme';
 import { Btn, Chip, Field, GlassIconButton, Muted, Progress, Row, Section, T, type IconName } from './ui';
@@ -47,33 +48,38 @@ export function CatIcon({ cat }: { cat?: MoneyCategory }) {
 }
 
 /** One-line spend logger: "12.50 lunch #food". Shows what it understood, then a quiet "Logged" line. */
-export function QuickSpend({ d, categoryId, onLogged, autoFocus }: { d: string; categoryId?: string | null; onLogged?: () => void; autoFocus?: boolean }) {
+export function QuickSpend({ d, categoryId, onLogged, autoFocus, bare }: { d: string; categoryId?: string | null; onLogged?: () => void; autoFocus?: boolean; /** On a trip: a plain number is in this currency */ bare?: string | null }) {
   const m = useMoney();
-  const [text, setText] = useState('');
+  const trips = useStore(useShallow(selectTrips));
+  const [line, setText] = useState('');
+  const there = convertLine(line, trips, d, m.currency, bare);
+  const noRate = needsRate(line, there, m.currency);
+  const text = there.text;
+  const rated = ratedTrips(trips, d)[0];
   const [done, setDone] = useState('');
   const shared = splitSaid(text);
   const came = shared ? null : typedIncome(text);
   const p = parseSpend(shared ? shared.rest : came ?? text, m.categories, d);
   const cat = m.categories.find((c) => c.id === (p.categoryId ?? categoryId ?? 'other'));
   const log = () => {
-    const got = logSpendText(text, d, categoryId);
+    const got = logSpendText(line, d, categoryId, bare);
     if (!got) return;
     const s = got.spend;
     setText('');
-    setDone(s.split ? `Logged your share ${fmtMoney(s.amount, m.currency)} of ${fmtMoney(s.split.total, m.currency)} · split with ${s.split.shares.map((x) => x.name).join(', ')}` : got.income ? `Logged money in: ${fmtMoney(s.amount, m.currency)}${s.note ? ` · ${s.note}` : ''}` : `Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}${got.driftName ? ` · ${got.driftName} reset in Drift` : ''}`);
+    setDone(s.split ? `Logged your share ${fmtMoney(s.amount, m.currency)} of ${fmtMoney(s.split.total, m.currency)} · split with ${s.split.shares.map((x) => x.name).join(', ')}` : got.income ? `Logged money in: ${fmtMoney(s.amount, m.currency)}${s.note ? ` · ${s.note}` : ''}` : `Logged ${fmtMoney(s.amount, m.currency)} · ${m.categories.find((c) => c.id === s.categoryId)?.name ?? 'Other'}${s.note ? ` · ${s.note}` : ''}${s.abroad ? ` · was ${fmtPaid(s.abroad)}` : ''}${got.driftName ? ` · ${got.driftName} reset in Drift` : ''}`);
     onLogged?.();
   };
   return (
     <View style={{ gap: 6 }}>
       <Row>
         <View style={{ flex: 1 }}>
-          <Field value={text} onChangeText={(v) => { setText(v); setDone(''); }} onSubmitEditing={log} returnKeyType="done" autoFocus={autoFocus} {...(autoFocus ? { submitBehavior: 'submit' as const, blurOnSubmit: false } : null)}
-            placeholder="12.50 lunch #food" accessibilityLabel="Log a spend" />
+          <Field value={line} onChangeText={(v) => { setText(v); setDone(''); }} onSubmitEditing={log} returnKeyType="done" autoFocus={autoFocus} {...(autoFocus ? { submitBehavior: 'submit' as const, blurOnSubmit: false } : null)}
+            placeholder={rated ? `1200 ${rated.currency!.toLowerCase()} lunch` : '12.50 lunch #food'} accessibilityLabel="Log a spend" />
         </View>
-        <Btn label="Log" icon="add" onPress={log} disabled={p.amount === null} />
+        <Btn label="Log" icon="add" onPress={log} disabled={p.amount === null || !!noRate} />
       </Row>
       {text.trim() ? (
-        <Muted>{p.amount === null ? 'Add an amount, e.g. 12.50' : shared ? `${fmtMoney(p.amount, m.currency)} split ${shared.names.length + 1} ways with ${shared.names.join(', ')} · your share ${fmtMoney(equalParts(p.amount, shared.names.length + 1, m.currency)[0], m.currency)}` : `${came !== null ? 'Money in · ' : ''}${fmtMoney(p.amount, m.currency)}${came !== null ? '' : ` · ${cat?.name ?? 'Other'}`}${p.note ? ` · ${p.note}` : ''}${p.date !== d ? ' · yesterday' : ''}`}</Muted>
+        <Muted>{noRate ? `Buddy doesn’t know the ${curOf(noRate)?.name ?? noRate} rate yet. Set it on a trip (Hub → Trips), or type what it cost in ${m.currency}.` : p.amount === null ? 'Add an amount, e.g. 12.50' : shared ? `${fmtMoney(p.amount, m.currency)} split ${shared.names.length + 1} ways with ${shared.names.join(', ')} · your share ${fmtMoney(equalParts(p.amount, shared.names.length + 1, m.currency)[0], m.currency)}` : `${came !== null ? 'Money in · ' : ''}${fmtMoney(p.amount, m.currency)}${came !== null ? '' : ` · ${cat?.name ?? 'Other'}`}${p.note ? ` · ${p.note}` : ''}${p.date !== d ? ' · yesterday' : ''}${there.paid.length ? ` · was ${there.paid.map((x) => fmtPaid(x.was)).join(' + ')}` : ''}`}</Muted>
       ) : done ? <Muted>{done}</Muted> : null}
     </View>
   );

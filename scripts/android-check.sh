@@ -44,8 +44,8 @@ adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; sleep 2
 read -r W H < <(adb shell wm size | tail -1 | grep -oE '[0-9]+x[0-9]+' | tr 'x' ' ')
 adb shell input keyevent KEYCODE_APP_SWITCH; sleep 4; shot 3-recents
 inlist() { adb shell dumpsys activity recents | grep -q "Recent #.*$ID"; }
-# The first swipe may only close a tip that Android shows over the app switcher.
-for _ in 1 2 3; do adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/20)) 200; sleep 4; inlist || break; done
+# The first swipe may only close a tip that Android shows over the app switcher, and a busy emulator can miss a few more.
+for MS in 200 200 120 300 150 250; do adb shell input swipe $((W/2)) $((H/2)) $((W/2)) $((H/20)) "$MS"; sleep 4; inlist || break; done
 shot 4-swiped
 inlist && bad "could not swipe Buddy away, so that was not tested" || say "swiped away"
 coming "swiped away" 20 || bad "the upload stopped when Buddy was swiped away"

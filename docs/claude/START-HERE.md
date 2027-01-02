@@ -12,7 +12,7 @@ The user is **not an engineer and not fluent in code**. In every reply:
 
 ## Reading order for every chat
 1. This file.
-2. `claude/STATUS.md`: what exists, what's next, open questions.
+2. `claude/STATUS.md`: what exists, what's next, open questions. (`claude/STATUS-ARCHIVE.md` is the full history: search it when needed, don't read it through.)
 3. The `programs/` doc for whatever the task touches:
    - `programs/app.md`: the Expo app (screens, data model, sync, coach, how to run, verify and ship).
    - `programs/design.md`: the look (Notion × Stoic × Liquid Glass, same on iOS, Android and desktop): tokens, glass, nav, sheets, UI kit. **Any UI work follows it.**
@@ -23,7 +23,7 @@ The user is **not an engineer and not fluent in code**. In every reply:
 The docs are the source of truth. If memory notes disagree with them, the docs win.
 
 ## Where the docs live
-The same seven docs exist in two places, kept identical:
+The same docs exist in two places, kept identical:
 - the claude.ai **Project "LifeOS"** (`claude/…`, `programs/…`), read by chats in the Project;
 - the repo, under **`docs/claude/…` and `docs/programs/…`**, read by any Claude Code session in the repo (the root `CLAUDE.md` points here), so nothing needs attaching by hand.
 
@@ -43,7 +43,7 @@ The same seven docs exist in two places, kept identical:
 - UI uses the tokens and kit in `programs/design.md`; screen-reader state uses `aria-*` props (React Native Web ignores `accessibilityState`).
 
 ## Handoff (do this before ending any chat that changed code, the server, a decision or the plan)
-1. Update `claude/STATUS.md`: what was done (with date), what's next in order, open questions.
+1. Update `claude/STATUS.md`: what was done (with date), what's next in order, open questions. **Keep it under about 15 KB**: move the oldest release to `claude/STATUS-ARCHIVE.md` (its last section says how).
 2. Update the `programs/` doc(s) for every area touched (files, data model, behaviour).
 3. Append any new decision to `claude/DECISIONS.md` (date, decision, why).
 4. **Write the changed docs to both places**: the Project and the repo's `docs/` (same content).
