@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { visit } from '@/components/LittleBuddy';
 import { useArranging } from '@/components/HubBoard';
+import { startRoutine } from '@/components/Routines';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
 import { today, useStore, type Settings } from '@/lib/store';
@@ -62,7 +63,13 @@ const STEPS: [string, () => void][] = [
   ['snap closed', () => router.back()],
   ['experiments', () => router.push('/experiments' as Href)],
   ['experiments to cost per use', () => router.replace('/gear' as Href)],
-  ['cost per use closed', () => router.back()],
+  ['cost per use to museum', () => router.replace('/museum' as Href)],
+  ['museum to time machine', () => router.replace('/time-machine' as Href)],
+  ['time machine to missions', () => router.replace('/missions' as Href)],
+  ['missions to bets', () => router.replace('/bets' as Href)],
+  ['bets to routines', () => router.replace('/routines' as Href)],
+  ['a routine running', () => { useStore.getState().upsert('prefs', { id: 'routine-sim', updatedAt: 0, routine: { name: 'Morning', part: 'morning', log: {}, createdAt: 1, steps: [{ id: 'a', title: 'Stretch', mins: 5 }, { id: 'b', title: 'Shower' }] } }); startRoutine('routine-sim', true); }],
+  ['routine closed', () => router.back()],
   ['a note', () => { useStore.getState().upsert('notes', { id: 'simnote', text: 'Ideas for spring\nPaint the balcony, plant basil.', areaId: null, tags: ['home'], filed: false, media: [], createdAt: Date.now(), updatedAt: Date.now() }); router.push({ pathname: '/note', params: { id: 'simnote' } }); }],
   ['note options sheet', () => router.push({ pathname: '/note-options', params: { id: 'simnote' } })],
   ['note and options closed', () => router.dismiss(2)],

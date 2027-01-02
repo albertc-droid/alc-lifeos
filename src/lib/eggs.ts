@@ -35,9 +35,22 @@ export const EGGS: Egg[] = [
   { id: 'nightcap', name: 'Nightcap', hint: 'Be polite at bedtime.', how: 'Tell him “good night”.', wear: true },
 ];
 
+/** Outfits that are earned, not found (v1.81.0): field missions and beating Buddy at his own bet. Golden Buddy doesn't need them. */
+export type PrizeId = 'explorer' | 'detective' | 'captain' | 'astro' | 'cone';
+/** Everything he can have on or have found. */
+export type WearId = EggId | PrizeId;
+export const PRIZES: (Omit<Egg, 'id'> & { id: PrizeId })[] = [
+  { id: 'explorer', name: 'Scout hat', hint: '3 field missions.', how: 'Three field missions done.', wear: true },
+  { id: 'detective', name: 'Detective', hint: '7 field missions.', how: 'Seven field missions done.', wear: true },
+  { id: 'captain', name: 'Captain’s cap', hint: '15 field missions.', how: 'Fifteen field missions done.', wear: true },
+  { id: 'astro', name: 'Space helmet', hint: '30 field missions.', how: 'Thirty field missions done.', wear: true },
+  { id: 'cone', name: 'Cone of shame', hint: 'Beat Buddy at a weekly bet.', how: 'You won the bet. He wears the cone.', wear: true },
+];
+
 export const eggOf = (id: string): Egg | undefined => EGGS.find((e) => e.id === id);
+export const wearOf = (id: string): (Omit<Egg, 'id'> & { id: WearId }) | undefined => eggOf(id) ?? PRIZES.find((e) => e.id === id);
 /** The record in `prefs` that says an egg was found: one each, so two devices never overwrite each other's finds. */
-export const eggRecord = (id: EggId) => `egg-${id}`;
+export const eggRecord = (id: WearId) => `egg-${id}`;
 export const MOUSTACHE_ODDS = 1 / 200;
 
 // ---------- unlocked by real life ----------
@@ -93,8 +106,8 @@ export function dayOutfit(d: EggData): EggId | null {
 }
 
 /** Picked from the wardrobe or earned by saying something (for that day) beats the moustache, which beats the day's own. */
-export function outfitNow(d: EggData, chosen: { id: string; on: string } | null | undefined, moustache: boolean): EggId | null {
-  if (chosen && chosen.on === d.today) return chosen.id === 'none' ? null : eggOf(chosen.id)?.id ?? null;
+export function outfitNow(d: EggData, chosen: { id: string; on: string } | null | undefined, moustache: boolean): WearId | null {
+  if (chosen && chosen.on === d.today) return chosen.id === 'none' ? null : wearOf(chosen.id)?.id ?? null;
   return moustache ? 'mustache' : dayOutfit(d);
 }
 

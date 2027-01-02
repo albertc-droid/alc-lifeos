@@ -23,6 +23,7 @@ import { matchCategory, moneyOrDefault, moneySummary, parseAmount, readsAsIncome
 import { brainSummary, kindFromUrl, READ_KINDS } from './brain.ts';
 import { progressText, splitItems } from './checklist.ts';
 import { tripSummary, currentTrip } from './trips.ts';
+import { paidThere, type Converted, type Paid } from './abroad.ts';
 import { experimentSummary } from './experiment.ts';
 import { chaseDay, dropDangling, promiseDay, promiseSaid, waitingSaid } from './waiting.ts';
 import { findRepeat, repeatFrom, repeatText, startRepeat, withoutRepeat, type RepeatHit } from './repeat.ts';
@@ -297,7 +298,7 @@ export type BuddyAction =
   | { kind: 'start_journal'; prompt: string }
   /** driftId (v1.39.0): a drift item the spend clearly is ("haircut" → Haircut); logging it resets that item too */
   /** split (v1.49.0): a shared bill; `amount` is then their share only */
-  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null; split?: SpendSplit | null }
+  | { kind: 'log_spend'; amount: number; note: string; categoryId: string; date: string; driftId?: string | null; split?: SpendSplit | null; /** Paid in another currency (v1.80.0) */ abroad?: Paid | null }
   /** A split paid back (v1.49.0), through log_spend: no new money is logged, the debt is just closed */
   | { kind: 'split_paid'; debts: Debt[]; total: number; on: string }
   /** Money that came in (v1.43.0), through log_spend with `income`, or when their words say it */
@@ -385,6 +386,15 @@ export function linkSpendsToDrift(actions: BuddyAction[]): BuddyAction[] {
     if (taken.has(a.driftId)) { const { driftId: _, ...rest } = a; return rest; }
     taken.add(a.driftId);
     return a;
+  });
+}
+
+/** What was paid there goes with each spend that came from a converted amount (v1.80.0), whichever brain answered. */
+export function linkAbroad(actions: BuddyAction[], there: Pick<Converted, 'paid'>): BuddyAction[] {
+  if (!there.paid.length) return actions;
+  return actions.map((a) => {
+    const abroad = a.kind === 'log_spend' ? paidThere(there, a.split?.total ?? a.amount) : null;
+    return abroad ? { ...a, abroad } as BuddyAction : a;
   });
 }
 
@@ -1402,6 +1412,8 @@ export interface ChatMsg {
   actions?: ActionItem[];
   /** Shown in the chat, never sent to the model. */
   error?: string;
+  /** Their message with money from a trip turned into money from home (v1.80.0): what every AI reads instead of `text` */
+  home?: string;
   /** A quiet note under Buddy's reply, e.g. that Claude answered because the local model didn't (never sent to the model). */
   note?: string;
   /** Sent to the model in place of `text` (v1.51.0): an affordability answer holds balances no AI needs. */
@@ -1411,7 +1423,7 @@ export interface ChatMsg {
   /** Buddy flipped a coin (easter egg, v1.57.0): drawn under the reply */
   coin?: 'heads' | 'tails';
   /** A page the app's own answer points to (v1.53.0): a button under it (never sent to the model) */
-  open?: { label: string; path: '/spare' | '/money' | '/experiments' | '/gear'; params?: Record<string, string> };
+  open?: { label: string; path: '/spare' | '/money' | '/experiments' | '/gear' | '/trips' | '/trip' | '/routines' | '/routine' | '/routine-run'; params?: Record<string, string> };
   /** Which brain and model really answered this reply (v1.25.1), shown on top of the chat (never sent to the model). */
   route?: Route;
   /** Online lookups made for this reply (v1.24.0): shown under it with their sources; the answers go back into the history. */
@@ -1445,7 +1457,7 @@ export function toApiMessages(history: ChatMsg[], max = 30, opts: { local?: bool
     const looked = (sealed ? [] : m.lookups ?? []).map((l) => l.error ? `[Looked up "${l.query}": failed]` : `[Looked up "${l.query}": ${(l.answer ?? '').slice(0, 600)}]`);
     const said = sealed ? (m.role === 'user' ? '[Note from the app: they told Buddy something private here; it stays on their device.]' : '[Note from the app: this reply came from their local model and stays on their device.]')
       : m.brief ? m.brief
-      : m.voice && m.role === 'user' ? `(spoken) ${m.text.trim()}` : m.role === 'user' ? m.text.trim() : stripAppNotes(m.text);
+      : m.voice && m.role === 'user' ? `(spoken) ${(m.home ?? m.text).trim()}` : m.role === 'user' ? (m.home ?? m.text).trim() : stripAppNotes(m.text);
     const content = [...looked, said, ...notes].filter(Boolean).join('\n');
     if (!content) continue;
     const last = out[out.length - 1];

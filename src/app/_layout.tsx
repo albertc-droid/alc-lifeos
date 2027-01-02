@@ -141,6 +141,13 @@ export default function RootLayout() {
           <Stack.Screen name="letters" />
           <Stack.Screen name="experiments" />
           <Stack.Screen name="gear" />
+          <Stack.Screen name="routines" />
+          <Stack.Screen name="routine" />
+          <Stack.Screen name="missions" />
+          <Stack.Screen name="bets" />
+          <Stack.Screen name="museum" />
+          <Stack.Screen name="time-machine" />
+          <Stack.Screen name="routine-run" options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="graveyard" />
           <Stack.Screen name="time" />
           <Stack.Screen name="plan" />

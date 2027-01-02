@@ -61,7 +61,9 @@ export function ReachOutCard({ d }: { d: string }) {
           </Pressable>
           <Row wrap style={{ gap: 6, marginLeft: 42 }}>
             {KINDS.map((k) => <Chip key={k.kind} label={k.label} onPress={() => logCatchUp(r.person, k.kind, d)} />)}
-            <Chip label="+ Today" onPress={() => {
+            <Chip label={r.why === 'birthday' && r.order > 0 ? 'Plan something' : '+ Today'} onPress={() => {
+              // Ahead of time it's about the present; on the day it's the call.
+              if (r.why === 'birthday' && r.order > 0) { router.push({ pathname: '/person', params: { id: r.person.id } }); return; }
               useStore.getState().quickAdd(r.why === 'birthday' ? `Wish ${r.person.name} a happy birthday` : `Reach out to ${r.person.name}`, { due: d });
               Haptics.selectionAsync().catch(() => {});
             }} />

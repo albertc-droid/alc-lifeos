@@ -5,6 +5,7 @@ import { addDays } from './dates';
 import { addToLog, driftForSpend } from './drift';
 import { spendCategory } from './buddy';
 import { equalParts, makeSplit, splitSaid } from './split';
+import { convertLine, needsRate, paidThere } from './abroad';
 import { MONEY_ID, moneyOrDefault, monthOf, parseSpend, typedIncome, payBill, settleAutoBills, worthStart } from './money';
 import { selectBills, selectWorth, uid, useStore } from './store';
 import type { Bill, MoneySettings, Pot, Spend, Want } from './types';
@@ -27,8 +28,12 @@ export function setMoney(changes: Partial<MoneySettings>) {
  * A spend that is a drift item ("70k haircut") resets that item too (v1.39.0); `driftName` says which.
  * Money in ("+8jt salary", "50k refund") goes to its own list and comes back as `income` (v1.43.0).
  */
-export function logSpendText(text: string, today: string, categoryId?: string | null): { spend: Spend; driftName: string | null; income?: boolean } | null {
+export function logSpendText(line: string, today: string, categoryId?: string | null, bare?: string | null): { spend: Spend; driftName: string | null; income?: boolean } | null {
   const m = getMoney();
+  // On a trip (v1.80.0): "1200 yen ramen" is turned into money from home first.
+  const there = convertLine(line, Object.values(useStore.getState().trips ?? {}), today, m.currency, bare);
+  if (needsRate(line, there, m.currency)) return null;
+  const text = there.text;
   const came = typedIncome(text);
   // "300k dinner split with Sam" (v1.48.0): only my share is logged.
   const shared = splitSaid(text);
@@ -36,7 +41,7 @@ export function logSpendText(text: string, today: string, categoryId?: string | 
   if (p.amount === null) return null;
   if (shared) {
     const part = makeSplit(p.amount, shared.names, equalParts(p.amount, shared.names.length + 1, m.currency), shared.by);
-    return addSpend({ amount: part.amount, split: part.split, categoryId: p.categoryId ?? categoryId ?? spendCategory(null, p.note, m.categories), note: p.note, date: p.date });
+    return addSpend({ amount: part.amount, split: part.split, categoryId: p.categoryId ?? categoryId ?? spendCategory(null, p.note, m.categories), note: p.note, date: p.date, abroad: paidThere(there, p.amount) });
   }
   if (came !== null) {
     const x = { id: uid(), amount: p.amount, note: p.note || undefined, date: p.date, createdAt: Date.now(), updatedAt: Date.now() };
@@ -44,12 +49,12 @@ export function logSpendText(text: string, today: string, categoryId?: string | 
     useStore.getState().upsert('incomes', x);
     return { spend: { ...x, categoryId: 'other' }, driftName: null, income: true };
   }
-  return addSpend({ amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date });
+  return addSpend({ amount: p.amount, categoryId: p.categoryId ?? categoryId ?? 'other', note: p.note, date: p.date, abroad: paidThere(there, p.amount) });
 }
 
 /** Save a spend (typed, or from a receipt since v1.46.0) and reset the drift item it clearly is. `undo` takes back both. */
-export function addSpend(x: Pick<Spend, 'amount' | 'categoryId' | 'note' | 'date' | 'split'>): { spend: Spend; driftName: string | null; undo: () => void } {
-  const s: Spend = { ...x, id: uid(), createdAt: Date.now(), updatedAt: Date.now() };
+export function addSpend({ abroad, ...x }: Pick<Spend, 'amount' | 'categoryId' | 'note' | 'date' | 'split' | 'abroad'>): { spend: Spend; driftName: string | null; undo: () => void } {
+  const s: Spend = { ...x, ...(abroad ? { abroad } : {}), id: uid(), createdAt: Date.now(), updatedAt: Date.now() };
   smooth();
   const st = useStore.getState();
   st.upsert('spends', s);

@@ -10,6 +10,7 @@ import { fmtDate, kindOf, repeatLabel, whenText } from '@/lib/renewals';
 import { outcomeOf } from '@/lib/decisions';
 import { routeParts, routeText, type Route } from '@/lib/fallback';
 import { fmtMoney, moneyOrDefault, MONEY_ID } from '@/lib/money';
+import { fmtPaid } from '@/lib/abroad';
 import { today, useStore } from '@/lib/store';
 import { flowPace, flowParts, flowWords, FLOW_TICK } from '@/lib/flow';
 import { isStill } from '@/lib/still';
@@ -234,7 +235,7 @@ export function useLook(a: BuddyAction): Look {
       return { icon: sp ? 'people-outline' : 'wallet-outline', label: sp ? 'Split bill' : 'Log a spend',
         doneLabel: `${sp ? 'Share logged' : 'Logged in Money'}${resets ? `, and ${resets} reset in Drift` : ''}`, yes: 'Log it',
         title: `${fmtMoney(sp ? sp.total : a.amount, m.currency)}${a.note ? ` · ${a.note}` : ''}`, editable: false,
-        details: [cat, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[],
+        details: [cat, a.abroad ? fmtPaid(a.abroad) : null, a.date !== d ? pastDayLabel(a.date, d) : null, resets ? `Resets ${resets} in Drift` : null].filter(Boolean) as string[],
         list: !sp ? undefined : sp.by ? [`${sp.by} paid. You owe ${fmtMoney(a.amount, m.currency)}`]
           : [...sp.shares.map((x) => `${x.name} owes ${fmtMoney(x.amount, m.currency)}`), `Your share ${fmtMoney(a.amount, m.currency)}`] };
     }

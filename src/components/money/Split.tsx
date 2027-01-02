@@ -10,13 +10,14 @@ import { Btn, Chip, Field, Muted, RemoveX, Row, Section, Segmented, T } from '@/
 import { spendCategory } from '@/lib/buddy';
 import { fmtDay, pastDayLabel } from '@/lib/dates';
 import { success, tick } from '@/lib/haptics';
+import { convertLine, fmtPaid, receiptHome } from '@/lib/abroad';
 import { fmtMoney, parseAmount, parseWant } from '@/lib/money';
 import { addSpend, smooth } from '@/lib/moneyActions';
 import { alreadyLogged, draftFrom, type Draft } from '@/lib/receipt';
 import { canSnap, keepReceipt, pickReceipt, readReceipt, type Photo } from '@/lib/receiptRead';
 import { billLines, byPerson, equalParts, itemParts, makeSplit, openDebts, owedTotal, settled, shareText, sliceLine, splitLine, splitNames, unitFor, type Debt, type SplitItem } from '@/lib/split';
 import type { SplitDraft } from '@/lib/splitDraft';
-import { selectSpends, today, uid, useStore } from '@/lib/store';
+import { selectSpends, selectTrips, today, uid, useStore } from '@/lib/store';
 import type { BillLine, Spend } from '@/lib/types';
 import { radius, useTheme } from '@/theme';
 
@@ -201,6 +202,7 @@ export function SplitEditor({ spend, draft, snap, onSaved, onDirty }: { spend?: 
   const was = spend?.split ?? null;
   const spends = useStore(useShallow(selectSpends));
   const people = useStore((s) => s.people);
+  const trips = useStore(useShallow(selectTrips));
 
   const [total, setTotal] = useState(String(was?.total ?? spend?.amount ?? draft?.total ?? ''));
   const [note, setNote] = useState(spend?.note ?? draft?.note ?? '');
@@ -226,7 +228,8 @@ export function SplitEditor({ spend, draft, snap, onSaved, onDirty }: { spend?: 
   const dirty = work !== opened || !!shot || !!draft;
   useEffect(() => onDirty?.(dirty), [dirty]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fill = (read: Draft, photo: Photo) => {
+  const fill = (raw: Draft, photo: Photo) => {
+    const read = receiptHome(raw, trips, d, m.currency);
     smooth();
     setShot({ read, photo });
     setTotal(read.amount === null ? '' : String(read.amount));
@@ -268,7 +271,8 @@ export function SplitEditor({ spend, draft, snap, onSaved, onDirty }: { spend?: 
 
   const itemsSum = items.reduce((a, x) => a + x.price, 0);
   // With no total typed yet, the items are the bill.
-  const bill = parseAmount(total) ?? (mode === 'items' && !total.trim() && itemsSum > 0 ? Math.round(itemsSum * 100) / 100 : null);
+  // "1200 yen" on a trip counts as money from home.
+  const bill = parseAmount(convertLine(total, trips, d, m.currency).text) ?? (mode === 'items' && !total.trim() && itemsSum > 0 ? Math.round(itemsSum * 100) / 100 : null);
   const n = others.length + 1;
   const typed = others.map((o) => parseAmount(custom[o] ?? '') ?? 0);
   const assigned = typed.reduce((a, b) => a + b, 0);
@@ -316,6 +320,7 @@ export function SplitEditor({ spend, draft, snap, onSaved, onDirty }: { spend?: 
           <Muted>{shot.read.amount === null ? 'The total wasn’t readable. Type it in, so tax and service are counted.'
             : items.length ? `Read ${items.length} ${items.length === 1 ? 'item' : 'items'}${when !== d ? ` from ${pastDayLabel(when, d).toLowerCase()}` : ''}. Check them against the receipt.`
             : 'Read the total, but not the items. Split it equally, or add them under By item.'}</Muted>
+          {shot.read.was ? <Muted>{`${fmtPaid(shot.read.was)} on the receipt, converted at your trip’s rate.`}</Muted> : null}
           {shot.read.foreign ? <Muted style={{ color: t.ember }}>{`This receipt is in ${shot.read.foreign}. Amounts aren’t converted, so change them to ${m.currency}.`}</Muted> : null}
           {twin ? <Muted style={{ color: t.ember }}>{`You already logged ${fmtMoney(twin.amount, m.currency)}${twin.note ? ` for ${twin.note}` : ''}. To split that one, open it in Money → History → Split.`}</Muted> : null}
         </View>

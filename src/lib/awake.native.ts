@@ -6,6 +6,6 @@ import { requireOptionalNativeModule } from 'expo';
 const native = requireOptionalNativeModule<{ activate(tag: string): Promise<unknown>; deactivate(tag: string): Promise<unknown> }>('ExpoKeepAwake');
 const TAG = 'buddy-upload';
 
-export function stayAwake(on: boolean): void {
-  try { void (on ? native?.activate(TAG) : native?.deactivate(TAG))?.catch(() => undefined); } catch { /* the screen may sleep */ }
+export function stayAwake(on: boolean, tag = TAG): void {
+  try { void (on ? native?.activate(tag) : native?.deactivate(tag))?.catch(() => undefined); } catch { /* the screen may sleep */ }
 }

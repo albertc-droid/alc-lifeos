@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EGGS } from '../src/lib/eggs.ts';
+import { EGGS, PRIZES } from '../src/lib/eggs.ts';
 import { DYES, drawWear, HEAD, wears } from '../src/lib/pixelHats.ts';
 import { ACTS, actMs, COLS, draw, DROP, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt } from '../src/lib/pixel.ts';
 
+const things = [...EGGS, ...PRIZES];
 const all = [...HANG, FALL, LAND, LEAP, STAND, ...Object.values(ACTS).flat()];
 
 test('every drawing fits its box, with both eyes, a mouth and his hands not cut off', () => {
@@ -53,8 +54,8 @@ test('a short pull is search, a long one Buddy, and pushing back up changes your
 });
 
 test('everything wearable in the wardrobe has a pixel version, fully on the grid in every pose', () => {
-  for (const e of EGGS) assert.equal(wears(e.id), !!e.wear, e.id);
-  for (const e of EGGS.filter((x) => x.wear)) {
+  for (const e of things) assert.equal(wears(e.id), !!e.wear, e.id);
+  for (const e of things.filter((x) => x.wear)) {
     const count = (falling: boolean, pose = STAND.pose) => drawWear(e.id, pose, falling).join('').replace(/\./g, '').length;
     const whole = count(false);
     assert.ok(whole > 10, e.id);

@@ -148,3 +148,6 @@ export async function openSigned(url: string, f: { id: string; ext?: string; nam
     await Linking.openURL(elsewhere);
   }
 }
+
+/** The words in a picked file (v1.80.0, a backup). */
+export const readText = (p: Picked): Promise<string> => new File(p.src as string).text();

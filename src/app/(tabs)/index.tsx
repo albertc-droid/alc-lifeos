@@ -19,6 +19,9 @@ import { RoughDay, RoughEvening } from '@/components/RoughDay';
 import { MeetCard } from '@/components/Meet';
 import { ExperimentCard } from '@/components/Experiments';
 import { LetterCard } from '@/components/Letters';
+import { BetCard } from '@/components/Bets';
+import { MissionCard } from '@/components/Missions';
+import { RoutineCard } from '@/components/Routines';
 import { healthLine, healthToday } from '@/lib/health';
 import { Gaps } from '@/components/Gaps';
 import { QuickAdd } from '@/components/QuickAdd';
@@ -114,6 +117,7 @@ function Morning({ d }: { d: string }) {
       ) : undefined}
     >
       <BriefingCard d={d} />
+      <RoutineCard d={d} part="morning" />
       <RecapCard />
       <ResetCard />
       <SparkCallout date={d} />
@@ -128,6 +132,8 @@ function Morning({ d }: { d: string }) {
       <ExperimentCard d={d} />
       <DriftCard d={d} />
       <RenewalsCard d={d} />
+      <MissionCard d={d} />
+      <BetCard d={d} />
       <LookBackCard d={d} />
       <LetterCard d={d} />
       <ReachOutCard d={d} />
@@ -158,6 +164,7 @@ function Evening({ d, late }: { d: string; late: boolean }) {
     >
       <EveningQuestion d={d} j={j} />
       <JournalLink kind="evening" d={d} />
+      <RoutineCard d={d} part="evening" />
       {isRough(j) ? <RoughEvening d={d} /> : null}
       <MeetCard d={d} />
       <ExperimentCard d={d} />

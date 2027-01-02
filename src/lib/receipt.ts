@@ -33,6 +33,8 @@ export interface Draft {
   dated: boolean;
   /** The receipt's own currency, when it isn't theirs: the amount isn't converted */
   foreign: string | null;
+  /** What the receipt said, once it's been converted at a trip's rate (v1.80.0, abroad.ts) */
+  was?: { amount: number; currency: string } | null;
   /** The receipt's lines with readable prices (v1.49.0), when the server sent any */
   items?: { name: string; price: number }[];
   /** Tax, service, discount and fee lines (v1.54.0): a discount is negative */

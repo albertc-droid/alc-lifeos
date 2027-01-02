@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import { tap, tick } from '@/lib/haptics';
 import { ACTS, actMs, COLS, draw, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt, type Act, type Frame } from '@/lib/pixel';
 import { DYE_IDS, DYES, drawWear, faceFor, HEAD, isTall, wears } from '@/lib/pixelHats';
-import type { EggId } from '@/lib/eggs';
+import type { WearId } from '@/lib/eggs';
 import { isStill } from '@/lib/still';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { useMood } from '@/lib/useMood';
@@ -231,7 +231,7 @@ function Visits({ run }: { run: { current: (pulled: boolean) => Promise<void> } 
 }
 
 /** Plays the frames round and round. Only this small drawing re-renders, never the page. */
-function Sprite({ frames, body, outfit, falling }: { frames: Frame[]; body: string; outfit: EggId | null; falling: boolean }) {
+function Sprite({ frames, body, outfit, falling }: { frames: Frame[]; body: string; outfit: WearId | null; falling: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => { setI(0); }, [frames]);
   const frame = frames[i] ?? frames[0];
