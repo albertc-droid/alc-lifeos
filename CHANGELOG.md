@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.84.0 (2027-01-02)
+- **Buddy inside Claude.** Ask Claude “what should I focus on today?” or “move everything overdue to Saturday”, and it works on your real tasks. Set it up once on a computer: **Settings → Buddy in Claude** has the steps. After that it works in Claude on your phone too.
+- **What Claude can do:** see your tasks, habits, goals, big three, your Why and your life areas’ names; add, move, edit and finish tasks; tick habits; save notes.
+- **What it can’t:** delete anything, or see your journal, mood, money, people, health, files or saved notes. The database itself refuses, not just Claude.
+- **Cut it off any time** with **Disconnect** in the same place.
+- No reinstall needed if the phone already has the newest one.
+
 ## 1.83.1 (2027-01-02)
 - **A stronger tap** on Buddy’s tab bar, when you touch it and on each tab as you slide.
 

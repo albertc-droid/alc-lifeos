@@ -25,7 +25,7 @@ import { ReminderNote } from '@/components/ReminderNote';
 import { UpdatedNote } from '@/components/UpdatedNote';
 import { LockGate } from '@/components/LockGate';
 import { registerServiceWorker, setThemeColor } from '@/lib/pwa';
-import { fixTelosEscapes, keepRepeats, startRepeats, useStore } from '@/lib/store';
+import { fixTelosEscapes, keepRepeats, keepTimeZone, startRepeats, useStore } from '@/lib/store';
 import { startReminders, startReminderTaps } from '@/lib/reminderSync';
 import { startSync } from '@/lib/sync';
 import { startWidgets } from '@/lib/widgets';
@@ -75,8 +75,9 @@ export default function RootLayout() {
     fixTelosEscapes();
     startWidgets();
     startRepeats();
+    keepTimeZone();
     startReminders();
-    const back = AppState.addEventListener('change', (st) => { if (st === 'active') keepRepeats(); }); // a new day
+    const back = AppState.addEventListener('change', (st) => { if (st === 'active') { keepRepeats(); keepTimeZone(); } }); // a new day, a new country
     const stop = startSync();
     return () => { back.remove(); stop?.(); };
   }, [hydrated]);
@@ -130,6 +131,7 @@ export default function RootLayout() {
           <Stack.Screen name="decision" />
           <Stack.Screen name="memory" />
           <Stack.Screen name="wardrobe" />
+          <Stack.Screen name="oauth/consent" />
           <Stack.Screen name="money" />
           <Stack.Screen name="money-analytics" />
           <Stack.Screen name="money-liquid" />

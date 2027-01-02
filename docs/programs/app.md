@@ -268,6 +268,9 @@ Tests: `tests/toys.test.ts`. App only: no database, server or native change. **E
 - **Time machine** (`/time-machine?date=` or `?random=1`; `src/lib/timeMachine.ts`): `dayPage` gathers one day from every part; `echoes` = a month, six months, years ago. Letters never appear. Amounts follow the eye.
 - **Outfits that are earned** are `PRIZES` in `eggs.ts`, apart from the 13 `EGGS`: Golden Buddy doesn't need them.
 
+## Buddy in Claude (v1.84.0)
+Everything is in `claude-code-bridge.md` → Buddy inside Claude. In the app: Settings → Buddy in Claude, the "Allow Claude?" page (`oauth/consent`), and the `clock` record in `prefs` (time zone).
+
 ## Phone reminders (v1.44.0)
 Local notifications, phones only, no server. Three layers:
 - **`src/lib/timeWords.ts`** (pure): `findTime(text, now)` reads the one time in a line ("3pm", "3 p.m.", "15:30", "at 9", "in 20 minutes", "jam 3 sore"); null for none, two, or a range ("9-11am", which is a time block). `settleTime` gives it a day: none said = today, or tomorrow once it's gone; a bare "at 9" with 9:00 gone = 21:00; a day they said stands. `parseTime` moved here from `time.ts` (still exported there).

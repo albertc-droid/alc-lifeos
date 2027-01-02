@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { CLOCK_ID } from './connector.ts';
 import { addDays, ymd } from './dates.ts';
 import { parseQuickAdd, type QuickAddOptions } from './quickAdd.ts';
 import { DEFAULT_HEADS_UP } from './reminders.ts';
@@ -305,6 +306,15 @@ export function startRepeats() {
   // Left open past midnight: missed ones move on without a restart.
   let day = today();
   setInterval(() => { if (today() !== day) { day = today(); keepRepeats(); } }, 60_000);
+}
+
+/** Notes this device's time zone when it differs from the one saved (v1.84.0), so Claude's "today" is the user's. */
+export function keepTimeZone() {
+  const s = useStore.getState();
+  let tz: string | undefined;
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* an old browser */ }
+  if (!s.hydrated || !tz || s.prefs[CLOCK_ID]?.tz === tz) return;
+  s.upsert('prefs', { id: CLOCK_ID, tz, updatedAt: 0 });
 }
 
 // ---------- selectors (filter out soft-deleted rows) ----------

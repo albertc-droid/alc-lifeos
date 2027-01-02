@@ -677,6 +677,8 @@ export interface Prefs extends Base {
   museumSeen?: string[];
   /** Records `egg-…` (v1.57.0): the day that easter egg was found */
   foundOn?: string;
+  /** Record `clock` (v1.84.0): the time zone of the device Buddy was last opened on, so the server knows what "today" is for Claude */
+  tz?: string;
   /** Record `recap` (v1.56.0): the latest month (YYYY-MM) whose recap was opened or put away */
   recapSeen?: string;
   /** Record `reset` (v1.52.0): the last New Year reset or goals check-in (reset.ts) */
