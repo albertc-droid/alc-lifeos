@@ -21,6 +21,11 @@ Five new things in the toy box. No rush, as always.
 - **Birthdays a week ahead.** Your phone’s morning note comes seven days early too, and the person’s page shows the gift ideas you saved: tap one and it’s a task, in time.
 - No reinstall needed if the phone already has the newest one.
 
+## 1.79.0 (2027-01-01)
+- **Little Buddy (iPhone).** Pull a tab page down a long way and a tiny pixel Buddy hangs from under the clock, feet dangling. Let go and he drops in, dances, juggles or waves while everything syncs, then leaps back out. Late at night he dozes off.
+- **A short pull still opens search**, as before. You feel a second, firmer tap once the pull is long enough for Buddy.
+- If your phone is set to **Reduce Motion**, he simply stands there while it syncs.
+
 ## 1.78.0 (2027-01-01)
 - **Arrange the Hub like your iPhone’s home screen.** Hold any tile: it lifts, the others wiggle, and you can drag it wherever you like while they make room. Hold it near the top or bottom edge and the page scrolls along. Tap **Done** when you’re happy.
 - **Pinning moved in there too.** Drag a tile up into the top rows, or tap its little pin. (Holding a tile used to pin it straight away.) Four still fit; when they’re full, the last one makes room instead of the first.

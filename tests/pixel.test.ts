@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ACTS, actMs, COLS, draw, DROP, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt } from '../src/lib/pixel.ts';
+
+const all = [...HANG, FALL, LAND, LEAP, STAND, ...Object.values(ACTS).flat()];
+
+test('every drawing fits its box, with both eyes, a mouth and his hands not cut off', () => {
+  for (const { pose } of all) {
+    const g = draw(pose);
+    assert.equal(g.length, ROWS);
+    assert.ok(g.every((r) => r.length === COLS && /^[.BWK]+$/.test(r)));
+    const n = (c: string) => g.join('').split(c).length - 1;
+    assert.ok(n('K') >= 4, 'pupils or shut eyes, and a mouth');
+    assert.equal(n('W') > 0, pose.eyes !== 'shut');
+  }
+});
+
+test('hanging, his hands reach the very top; standing, his feet are on the bottom row', () => {
+  for (const { pose } of HANG) assert.match(draw(pose)[0], /BB/);
+  assert.doesNotMatch(draw(STAND.pose)[0], /B/);
+  for (const { pose } of [STAND, LAND, ...ACTS.dance, ...ACTS.juggle]) assert.match(draw(pose)[ROWS - 1], /BB/);
+});
+
+test('a path covers exactly the squares of its colour', () => {
+  assert.equal(pathOf(['.BB', 'K.B'], 'B'), 'M1 0h2v1h-2zM2 1h1v1h-1z');
+  assert.equal(pathOf(['...'], 'W'), '');
+});
+
+test('acts: short, never the same twice running, and dozing late at night', () => {
+  for (const a of ['dance', 'juggle', 'wave', 'doze'] as const) assert.ok(actMs(a) > 1000 && actMs(a) < 2200, a);
+  for (const roll of [0, 0.3, 0.6, 0.9999, 1]) {
+    for (const b of ['dance', 'juggle', 'wave'] as const) assert.notEqual(pickAct(false, b, roll), b);
+    assert.equal(pickAct(true, null, roll), 'doze');
+  }
+  assert.equal(starsAt(0).length, 3);
+});
+
+test('a short pull is search, a long one Buddy, and pushing back up changes your mind', () => {
+  const o = { pull: 60, fromTop: true, ready: false, armed: true, movingDown: false };
+  assert.equal(onLetGo(o), 'search');
+  assert.equal(onLetGo({ ...o, pull: 30, armed: false, movingDown: true }), 'search'); // a quick flick
+  assert.equal(onLetGo({ ...o, pull: 30, armed: false }), null);
+  assert.equal(onLetGo({ ...o, pull: 10 }), null); // pushed back to the top
+  assert.equal(onLetGo({ ...o, pull: 120, ready: true }), 'buddy');
+  assert.equal(onLetGo({ ...o, pull: 120, ready: true, fromTop: false }), null);
+  assert.equal(dropReady(DROP - 1, false), false);
+  assert.equal(dropReady(DROP, false), true);
+  assert.equal(dropReady(SHOWN + 1, true), true); // doesn't flicker at the edge
+  assert.equal(dropReady(SHOWN - 1, true), false);
+  assert.ok(SEARCH < PEEK && PEEK < SHOWN && SHOWN < DROP && GAP < SHOWN);
+});
