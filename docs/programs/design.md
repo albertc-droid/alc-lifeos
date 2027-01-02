@@ -7,6 +7,7 @@ _Proposed 2026-11-30, **built 2026-11-30 (commit `f9f9668`)**. Mockups: [LifeOS 
 - Hangs by his hands from under the clock and stretches a little with the pull; falls in 190 ms, lands with a squash and a light tap, acts at 110–170 ms a drawing (jerky on purpose, like a sprite; everything that travels is smooth), crouches, leaps out as the gap closes in 300 ms.
 - **The gap (76 points)** is held by moving the scroll view down by whatever its own spring-back takes away, on the native driver, switched on while the finger is still down and the page is lower than the gap, so nothing jumps. The scroll view is moved, not its content, because a view that changes size while animated jolts (see Search window).
 - The magnifier fades out as his feet appear and stays away while he's in. Reduce Motion: he stands there, no falling or leaping.
+- **Android (v1.83.0):** the same look and distances. The pull follows the finger at 60 % at first, then less, so it feels elastic; letting go springs back in 250 ms. There it's the content that moves, not the scroll view, which measures the finger against itself.
 - **His outfits (v1.82.0)** use `BuddyArt`'s colours except where they'd vanish into a page: lighter brown hair and moustache, a blue-grey pompom, shades kept inside his outline.
 
 ## Seven more (v1.72.0)

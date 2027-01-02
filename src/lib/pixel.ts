@@ -186,3 +186,17 @@ export function onLetGo(o: { pull: number; fromTop: boolean; ready: boolean; arm
   if (o.ready) return 'buddy';
   return o.pull > SEARCH_MOVING && (o.armed || o.movingDown) ? 'search' : null;
 }
+
+// ---- Android (v1.83.0) ----
+// Its pages stop dead at the top, so the ones that can be pulled have room above them, out of sight, that a pull scrolls into.
+/** How much room, in points of finger travel. */
+export const HEADROOM = 360;
+/** How far the page follows: [finger, page]. It gives less and less, like the iPhone's. */
+export const GIVE = [[0, 0], [80, 48], [210, 108], [HEADROOM, 150]] as const;
+/** How far down the page is when the finger has pulled this far. */
+export function give(pull: number): number {
+  const p = Math.max(0, Math.min(HEADROOM, pull));
+  const i = Math.max(1, GIVE.findIndex(([f]) => p <= f));
+  const [f0, d0] = GIVE[i - 1], [f1, d1] = GIVE[i];
+  return d0 + ((p - f0) / (f1 - f0)) * (d1 - d0);
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EGGS, PRIZES } from '../src/lib/eggs.ts';
 import { DYES, drawWear, HEAD, wears } from '../src/lib/pixelHats.ts';
-import { ACTS, actMs, COLS, draw, DROP, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt } from '../src/lib/pixel.ts';
+import { ACTS, actMs, COLS, draw, DROP, dropReady, FALL, GAP, give, HANG, HEADROOM, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt } from '../src/lib/pixel.ts';
 
 const things = [...EGGS, ...PRIZES];
 const all = [...HANG, FALL, LAND, LEAP, STAND, ...Object.values(ACTS).flat()];
@@ -73,4 +73,20 @@ test('a hat leaves his head while he falls; what is stuck on stays', () => {
   const first = (id: 'party' | 'shades', falling: boolean) => drawWear(id, FALL.pose, falling).findIndex((r) => /[^.]/.test(r));
   assert.equal(first('party', false) - first('party', true), HEAD);
   assert.equal(first('shades', false), first('shades', true));
+});
+
+test('Android: the page gives less and less, a pull the iPhone needs is enough, and nothing jumps', () => {
+  assert.equal(give(0), 0);
+  assert.equal(give(-20), 0);
+  assert.equal(give(HEADROOM + 50), give(HEADROOM));
+  let last = 0, step = Infinity;
+  for (let f = 1; f <= HEADROOM; f++) {
+    const d = give(f) - last;
+    assert.ok(d > 0 && d < 0.7, `${f}`); // always moves, never faster than the finger
+    assert.ok(d <= step + 1e-9);
+    last = give(f); step = d;
+  }
+  const finger = (page: number) => { let f = 0; while (give(f) < page) f++; return f; };
+  assert.ok(finger(SEARCH) < 85 && finger(DROP) > 180 && finger(DROP) < 230); // the iPhone: about 84 and 229
+  assert.ok(give(HEADROOM) > DROP + 30); // room to spare past the drop
 });

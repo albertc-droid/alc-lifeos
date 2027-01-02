@@ -4,6 +4,11 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.83.0 (2027-01-02)
+- **Little Buddy is on Android too.** Pull a main page down a long way and he hangs from the top, drops in, plays while everything syncs and leaps out, in whatever he has on.
+- **A short pull opens search on Android**, like on the iPhone.
+- No reinstall needed if the phone already has 1.74.0 or newer.
+
 ## 1.82.1 (2027-01-02)
 - **The sidebar on the computer scrolls now.** In a short window its last rows were cut off at the bottom, with no way to reach them. Buddy’s name and **Search** stay at the top, everything under them scrolls, and a soft fade shows when there’s more.
 
