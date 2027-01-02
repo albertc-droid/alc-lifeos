@@ -4,7 +4,7 @@ Everything `STATUS.md` said until 2027-01-02, word for word. **Not needed to sta
 
 ## Moved here later
 
-_(Nothing yet.)_
+- **Arrange the Hub (2027-01-01, v1.78.0).** User: "I think the tiles in the hub tab should be movable like arranging an iphone's home screen". Hold, drag, Done; pinning is part of it now (drag up top, or the pin badge). Per `programs/app.md` → Arranging the Hub, `programs/design.md` → Arranging the Hub; DECISIONS 2027-01-01. JS only, no database or server change. Numbered 1.78.0 because 1.72.0, 1.74.0 and 1.77.0 merged first. Verified: typecheck, 469 tests, web build, click-through 38/38 with real touch and mouse events (phone light / dark / evening, desktop, Reduce Motion). On GitHub's iPhone simulator the walk opens the Hub and arranges it (pictures looked at: the tiles glide and settle, pins and Done show), but it can't drag. **User, asked how dragging feels on the iPhone: "Dragging feels good"** (2027-01-02; they didn't mention the haptics, scrolling at the edges or Android). The claude.ai Project copy of the docs was not updated (no tool for it here). **Released** as merge `36884d6` (PR #241; Android build, iPhone build and `sim` all green on `981ca20` before merging, the two iPhone ones after one re-run each for a missing macOS runner). Android `apk-349`, iPhone `ios-316` (also `ios-newest`), both main builds passed with their over-the-air check (runtimes unchanged: ios `beb9a813…`, android `75f605da…`, so the Android phone needs the 1.74.0 reinstall first).
 
 ---
 
