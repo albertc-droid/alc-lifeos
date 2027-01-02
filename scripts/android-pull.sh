@@ -72,9 +72,11 @@ new | grep -qE 'search|buddy' && bad "pushing back did something: $(new | tr '\n
 rests Goals "$T" "after pushing back"
 
 say "--- quick flicks down from the top"
-adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 16 /sdcard/flick.mp4 & REC=$!
+adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 20 /sdcard/flick.mp4 & REC=$!
 sleep 2; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 90))) 80; heard search && say "a short flick: $(new | head -1)" || bad "a short flick did not open search: $(new | tr '\n' ';')"
-open goals 3; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 300))) 250; heard 'buddy is in' && say "a long flick: $(new | head -1)" || bad "a long flick did not bring Buddy in: $(new | tr '\n' ';')"
+# Long and not too quick: the emulator draws about 10 pictures a second, and Android leaves out what the finger does before the
+# first one (up to 130 ms of it, measured), so a short quick one can lose a third of its way here. A real phone draws 60 or more.
+open goals 5; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 400))) 450; heard 'buddy is in' && say "a long flick: $(new | head -1)" || bad "a long flick did not bring Buddy in: $(new | tr '\n' ';')"
 wait $REC
 adb pull /sdcard/flick.mp4 shots/flick.mp4 > /dev/null
 open goals 6; rests Goals "$T" "after the flicks"
