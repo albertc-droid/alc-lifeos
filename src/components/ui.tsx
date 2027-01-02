@@ -58,17 +58,19 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
   const insets = useSafeAreaInsets();
   const max = aside && wide ? PAGE + 48 + 300 : PAGE;
   const locked = useScrollLock((x) => x.locked);
-  const pullOn = Platform.OS === 'ios' && !back;
-  const pull = usePagePull(pullOn, openSearch);
-  // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
   const own = useRef<ScrollViewInstance>(null);
   const scroller = given ?? own;
-  useScrollToTop(scroller);
+  const pullOn = Platform.OS !== 'web' && !back;
+  const pull = usePagePull(pullOn, openSearch, scroller);
+  // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
+  // On Android the page's top isn't 0: there's room above it to pull into.
+  const top = useRef({ scrollToTop: () => pull.toTop(true) });
+  useScrollToTop(pull.room ? top : scroller);
   const shownFor = useRef(topOn);
   useEffect(() => {
     if (shownFor.current === topOn) return;
     shownFor.current = topOn;
-    scroller.current?.scrollTo({ y: 0, animated: true });
+    pull.toTop(true);
   }, [topOn]);
   return (
     // Keyboard: iOS insets the scroll view itself; Android (edge-to-edge, window doesn't resize) shrinks it
@@ -76,20 +78,21 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.ground }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
     <Animated.ScrollView
       ref={scroller}
-      style={[{ backgroundColor: t.ground }, pull.style]}
+      style={[{ backgroundColor: t.ground }, pull.page]}
       automaticallyAdjustKeyboardInsets
       scrollEnabled={!locked}
       contentContainerStyle={{
-        paddingTop: insets.top + (wide ? 48 : 22),
+        paddingTop: pull.room + insets.top + (wide ? 48 : 22),
+        minHeight: pull.minHeight,
         // Room for the floating bar, + and Buddy buttons on phones.
         paddingBottom: (wide ? 64 : insets.bottom + 190) + (float ? 40 : 0),
         paddingHorizontal: wide ? 32 : 22,
       }}
       keyboardShouldPersistTaps="handled"
-      // iPhone: a short pull down from the top opens search, a long one brings out Little Buddy.
+      // Phones: a short pull down from the top opens search, a long one brings out Little Buddy.
       {...pull.props}
     >
-      <View style={{ maxWidth: max, width: '100%', alignSelf: 'center', gap: 28 }}>
+      <Animated.View style={[{ maxWidth: max, width: '100%', alignSelf: 'center', gap: 28 }, pull.content]}>
         {back ? (
           <View style={{ alignItems: 'flex-start', marginBottom: -12 }}>
             <GlassIconButton icon="chevron-back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
@@ -114,7 +117,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
             {aside}
           </>
         )}
-      </View>
+      </Animated.View>
     </Animated.ScrollView>
     {float ? (
       <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 12, alignItems: 'center' }}>

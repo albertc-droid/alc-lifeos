@@ -11,6 +11,7 @@ import { isStill } from '@/lib/still';
 import { radius, type, useTheme } from '@/theme';
 import { Press } from './Press';
 import { Badge, badgeKey } from './Shortcuts';
+import { ROOM } from './LittleBuddy';
 import { useScrollLock, type IconName } from './ui';
 
 export interface Tile {
@@ -153,7 +154,7 @@ export function HubBoard({ tiles, order, cols, onOrder, onPin, scroller }: {
       const n = now.current;
       const up = n.top + EDGE_TOP - g.py, down = g.py - (n.screenH - EDGE_BOTTOM);
       const want = up > 0 ? -Math.min(11, 2 + up / 8) : down > 0 ? Math.min(11, 2 + down / 8) : 0;
-      const to = Math.max(Math.min(0, g.at), Math.min(g.max, g.at + want));
+      const to = Math.max(Math.min(ROOM, g.at), Math.min(g.max, g.at + want));
       if (!want || to === g.at) return;
       g.oy -= to - g.at;
       g.at = to;

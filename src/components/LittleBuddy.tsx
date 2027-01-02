@@ -1,14 +1,17 @@
-// Little Buddy (v1.79.0, after the user's recording of the crab in Claude's app): pull a tab page a long way down on the
-// iPhone and a tiny pixel Buddy hangs from under the clock. Let go and he drops into the gap, does something silly while everything
+// Little Buddy (v1.79.0, after the user's recording of the crab in Claude's app): pull a tab page a long way down on a
+// phone and a tiny pixel Buddy hangs from under the clock. Let go and he drops into the gap, does something silly while everything
 // syncs, and leaps back up. Poses and distances: src/lib/pixel.ts.
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Platform, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  Animated, Dimensions, Easing, Keyboard, Platform, View,
+  type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { create } from 'zustand';
 import { tap, tick } from '@/lib/haptics';
-import { ACTS, actMs, COLS, draw, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt, type Act, type Frame } from '@/lib/pixel';
+import { ACTS, actMs, COLS, draw, dropReady, FALL, GAP, give, GIVE, HANG, HEADROOM, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt, type Act, type Frame } from '@/lib/pixel';
 import { DYE_IDS, DYES, drawWear, faceFor, HEAD, isTall, wears } from '@/lib/pixelHats';
 import type { WearId } from '@/lib/eggs';
 import { isStill } from '@/lib/still';
@@ -36,34 +39,74 @@ type Scroll = NativeSyntheticEvent<NativeScrollEvent>;
 type Scene = 'away' | 'hang' | 'fall' | 'land' | 'act' | 'leap';
 let lastAct: Act | null = null;
 
+/** The room above a page that can be pulled down (Android; see HEADROOM). The page's own top is this far into its scroll view. */
+export const ROOM = Platform.OS === 'android' ? HEADROOM : 0;
+const START = { x: 0, y: ROOM };
+/** Said out loud only in the test build that real swipes are tried on (scripts/android-pull.sh). */
+const note = (text: string) => { if (process.env.EXPO_PUBLIC_SIM_CHECK === '1') console.log(`sim-pull: ${text}`); };
+
 /**
- * Pulling an iPhone tab page down past the top: a short pull opens search, like the home screen's Spotlight, a long one drops
+ * Pulling a tab page on a phone down past the top: a short pull opens search, like the iPhone's Spotlight, a long one drops
  * Buddy in. Each gives a tick once letting go would do it. Nothing opens while the finger is down (v1.35.3: the keyboard then
  * popped up in one frame and the page went on moving under it), and only a pull that starts at the very top counts.
+ *
+ * The iPhone stretches a page past its top by itself. Android doesn't, so there a pull scrolls into ROOM above the page, and
+ * the page's content is moved so that it gives less and less, like the iPhone's. All of it is ordinary scrolling, so there is no
+ * fight over the finger.
  */
-export function usePagePull(on: boolean, search: () => void) {
-  const [v] = useState(() => ({
-    y: new Animated.Value(0),
+export function usePagePull(on: boolean, search: () => void, scroller: RefObject<ScrollViewInstance | null>) {
+  const room = on ? ROOM : 0;
+  const [v] = useState(() => {
+    const raw = new Animated.Value(room);
+    /** Android: 0 while the finger began further down the page, so a fling back to the top stops there instead of running into the room. */
+    const live = new Animated.Value(1);
     /** 1 while the gap is kept open. */
-    hold: new Animated.Value(0),
-  }));
-  const g = useRef({ dragging: false, fromTop: false, armed: false, ready: false, peeking: false, busy: false });
+    const hold = new Animated.Value(0);
+    /** How far the page is pulled down, as a negative number, like the iPhone's own. */
+    const y = (!room ? raw : Animated.multiply(live, raw.interpolate({
+      inputRange: GIVE.map(([f]) => room - f).reverse(), outputRange: GIVE.map(([, d]) => -d).reverse(), extrapolate: 'clamp',
+    }))) as Animated.Value; // only ever read from
+    return { raw, live, hold, y };
+  });
+  const g = useRef({ dragging: false, fromTop: false, armed: false, ready: false, peeking: false, busy: false, live: true });
   const tell = useRef<{ peek: (on: boolean) => void; go: () => void } | null>(null);
   const open = useRef(search);
   open.current = search;
-  // Keeps the page exactly GAP down: as the scroll view springs back under it, the page moves down by what's missing. The scroll
-  // view itself moves (it never changes size), not its content: see the search card in docs/programs/design.md.
-  const style = useMemo(() => ({
-    transform: [{ translateY: Animated.multiply(v.hold, v.y.interpolate({ inputRange: [-GAP, 0], outputRange: [0, GAP], extrapolate: 'clamp' })) }],
-  }), [v]);
+  const rest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(rest.current), []);
+
+  const look = useMemo(() => {
+    // Keeps the page exactly GAP down: as the page springs back, it is moved down by what's missing.
+    const held = Animated.multiply(v.hold, v.y.interpolate({ inputRange: [-GAP, 0], outputRange: [0, GAP], extrapolate: 'clamp' }));
+    // iPhone: the scroll view itself moves (it never changes size), not its content: see the search card in docs/programs/design.md.
+    if (!room) return { page: { transform: [{ translateY: held }] }, content: undefined };
+    // Android: the content moves. Its scroll view measures the finger against itself, so moving that would run away from the finger.
+    const unscroll = v.raw.interpolate({ inputRange: [0, room], outputRange: [-room, 0], extrapolate: 'clamp' });
+    return { page: undefined, content: { transform: [{ translateY: Animated.add(unscroll, Animated.add(Animated.multiply(v.y, -1), held)) }] } };
+  }, [v, room]);
+
+  /** Back to the page's own top (not into the room). */
+  const toTop = useCallback((animated: boolean) => scroller.current?.scrollTo({ y: room, animated }), [scroller, room]);
+
   const props = useMemo(() => {
     const p = () => g.current;
+    const setLive = (live: boolean) => { if (p().live !== live) { p().live = live; v.live.setValue(live ? 1 : 0); } };
+    /** Android: nobody is holding the page and it's in the room above its top. */
+    const goBack = (animated: boolean) => { clearTimeout(rest.current); toTop(animated); };
+    const pulled = (e: Scroll) => (!room ? -e.nativeEvent.contentOffset.y : p().live ? give(room - e.nativeEvent.contentOffset.y) : 0);
     return {
       scrollEventThrottle: 16,
-      onScroll: Animated.event([{ nativeEvent: { contentOffset: { y: v.y } } }], {
+      onScroll: Animated.event([{ nativeEvent: { contentOffset: { y: v.raw } } }], {
         useNativeDriver: native,
         listener: (e: Scroll) => {
-          const pull = -e.nativeEvent.contentOffset.y;
+          const pull = pulled(e);
+          if (room && !p().dragging) {
+            const into = room - e.nativeEvent.contentOffset.y;
+            clearTimeout(rest.current);
+            if (into > 0.5 && !p().live) goBack(false);
+            else if (into > 0.5) rest.current = setTimeout(() => goBack(true), 160); // stopped half way, whatever the reason
+            else if (into > -1) setLive(true);
+          }
           const mine = p().dragging && p().fromTop;
           if (mine && !p().armed && pull > SEARCH) { p().armed = true; tick(); }
           if (p().busy) return;
@@ -79,18 +122,36 @@ export function usePagePull(on: boolean, search: () => void) {
         },
       }),
       onScrollBeginDrag: (e: Scroll) => {
-        Object.assign(p(), { dragging: true, fromTop: e.nativeEvent.contentOffset.y <= 2, armed: false });
+        clearTimeout(rest.current);
+        Object.assign(p(), { dragging: true, fromTop: e.nativeEvent.contentOffset.y <= room + 2, armed: false });
+        if (room) setLive(p().fromTop);
       },
       onScrollEndDrag: (e: Scroll) => {
-        // iOS reports a pull still moving down as a negative velocity.
-        const does = onLetGo({ ...p(), pull: -e.nativeEvent.contentOffset.y, movingDown: (e.nativeEvent.velocity?.y ?? 0) < 0 });
+        // A pull still moving down when let go: the iPhone reports it as a negative velocity, Android as a positive one.
+        const speed = (e.nativeEvent.velocity?.y ?? 0) * (room ? -1 : 1);
+        const does = onLetGo({ ...p(), pull: pulled(e), movingDown: speed < 0 });
+        note(`let go at ${Math.round(pulled(e))}: ${does ?? 'nothing'}`);
         Object.assign(p(), { dragging: false, ready: false });
+        if (room && e.nativeEvent.contentOffset.y < room - 0.5) goBack(p().live);
         if (does === 'buddy') tell.current?.go();
         if (does === 'search') { if (!p().armed) tick(); open.current(); }
       },
     };
-  }, [v]);
-  return { on, ...v, g, tell, style: on ? style : undefined, props: on ? props : {} };
+  }, [v, room, toTop]);
+
+  // Android: a short page must still be tall enough to hide the room above it.
+  const [tall, setTall] = useState(() => Dimensions.get('screen').height);
+  const android = useMemo(() => ({
+    contentOffset: START,
+    // Its thumb would start a third of the way down.
+    showsVerticalScrollIndicator: false,
+    onLayout: (e: LayoutChangeEvent) => { const h = e.nativeEvent.layout.height; if (!Keyboard.isVisible()) setTall(h); },
+  }), []);
+  return {
+    ...v, g, tell, toTop, page: on ? look.page : undefined, content: on ? look.content : undefined,
+    room, minHeight: room ? tall + room : undefined,
+    props: !on ? {} : room ? { ...props, ...android } : props,
+  };
 }
 
 export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull>; top: number }) {
@@ -117,6 +178,7 @@ export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull
     run.current = async (pulled) => {
       if (g.current.busy) return;
       g.current.busy = true;
+      note('buddy is in');
       const calm = isStill();
       if (!pulled) void move(hold, 1, 260, Easing.out(Easing.cubic));
       const began = Date.now();
@@ -162,6 +224,7 @@ export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull
       m.at.setValue(0);
       g.current.busy = false;
       g.current.peeking = false;
+      note('buddy is out');
     };
     tell.current = {
       peek: (on) => { if (!g.current.busy) show(on ? 'hang' : 'away', HANG); },

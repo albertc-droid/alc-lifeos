@@ -1,0 +1,84 @@
+# Tries Little Buddy and pull-to-search on Android emulators with real swipes (v1.83.0). The test itself is scripts/android-pull.sh.
+#
+# Android has no stretch at the top of a page, so Buddy's pages have room above them to pull into; this proves that the room
+# stays out of sight, on an older Android and a new one. Only on pull requests that touch it, and with the "Run workflow" button.
+name: Android pull check
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/LittleBuddy.tsx'
+      - 'src/components/ui.tsx'
+      - 'src/components/HubBoard.tsx'
+      - 'src/lib/pixel.ts'
+      - 'scripts/android-pull.sh'
+      - '.github/workflows/android-pull.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-pull-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pull-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_PUBLIC_SIM_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: Build for the emulator
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+
+  pull:
+    needs: pull-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd # the tools disagree about the usual place
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [33, 36]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+      - name: Start an Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK=$ANDROID_HOME/cmdline-tools/latest/bin; IMG="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          yes | $SDK/sdkmanager --install "$IMG" emulator platform-tools > sdk.log 2>&1 || { tail -20 sdk.log; exit 1; }
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | $SDK/avdmanager create avd -n phone -k "$IMG" -d pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup $ANDROID_HOME/emulator/emulator -avd phone -no-window -gpu swiftshader_indirect -no-audio -no-snapshot -no-boot-anim -memory 4096 > emulator.log 2>&1 &
+          sleep 20; pgrep -f 'avd phone' > /dev/null || { cat emulator.log; exit 1; }
+          timeout 600 $ANDROID_HOME/platform-tools/adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -30 emulator.log; exit 1; }
+          sleep 15
+      - name: Pull, flick and fling
+        run: scripts/android-pull.sh app-release.apk ${{ matrix.api }}
