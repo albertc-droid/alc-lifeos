@@ -13,7 +13,7 @@ import { TELOS_SECTIONS, telosText } from './telos.ts';
 import type { Area, BigThree, Goal, Habit, ID, Note, Priority, Task, Telos } from './types.ts';
 
 /** The public id of the one app allowed to ask for access: Claude. Not a secret; typed in when adding the connector. */
-export const CLAUDE_CLIENT_ID = '';
+export const CLAUDE_CLIENT_ID = 'eaefc6b2-3529-454d-ba2d-5785273bc92f';
 /** Where Claude finds Buddy, given the Supabase address. */
 export const connectorUrl = (supabaseUrl: string) => `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/mcp`;
 
