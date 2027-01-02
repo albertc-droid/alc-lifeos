@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Platform, Pressable, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
 import { tap, tick } from '@/lib/haptics';
@@ -55,7 +55,8 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
     const mac = isMac();
     return (
       <View style={{ paddingTop: insets.top + 20, paddingLeft: insets.left + 20, paddingBottom: 20, backgroundColor: t.ground }}>
-        <Glass radius={22} style={{ width: 232, paddingVertical: 14, paddingHorizontal: 10, gap: 2 }}>
+        {/* Never taller than the window (v1.82.1): the name and Search stay put, the rows under them scroll. */}
+        <Glass radius={SIDE_RADIUS} style={{ width: 232, flexShrink: 1, paddingTop: 14, paddingHorizontal: SIDE_PAD, gap: 2 }}>
           <View accessibilityRole="header" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 14 }}>
             {/* Tapping Buddy opens the chat. */}
             <Pressable onPress={openBuddy} accessibilityRole="button" accessibilityLabel="Talk to Buddy" hitSlop={6}>
@@ -66,34 +67,35 @@ export function NavBar({ state, emitter, navigateToTab, insets }: BottomTabBarPr
           {/* Search (v1.32.0), like Spotlight: ⌘K / Ctrl K works on the website even with the other keys switched off. */}
           <SideRow label="Search" onPress={openSearch} icon={<Ionicons name="search" size={18} color={t.ink2} />}
             hint={web ? keyLabel('spotlight', mac) : undefined} always badge={keys ? badgeKey('spotlight') : undefined} />
-          <View style={{ height: 6 }} />
-          <View accessibilityRole="tablist" style={{ gap: 2 }}>
-            {state.routes.map((r, i) => {
-              const focused = i === state.index;
-              const tab = TABS.find((x) => x.name === r.name);
-              if (!tab) return null;
-              return (
-                <SideRow key={r.key} role="tab" selected={focused} label={tab.title} onPress={() => press(r.key, focused)}
-                  icon={<Ionicons name={iconFor(r.name, focused)} size={18} color={focused ? t.ink : t.ink2} />}
-                  hint={keys ? keyLabel(r.name === 'index' ? 'today' : (r.name as ShortcutAction), mac) : undefined}
-                  badge={keys ? badgeKey(r.name === 'index' ? 'today' : (r.name as ShortcutAction)) : undefined} />
-              );
-            })}
-          </View>
-          <View style={{ height: 1, backgroundColor: t.selected, marginVertical: 10, marginHorizontal: 8 }} />
-          <SideRow label="Ask Buddy" onPress={openBuddy} icon={<View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>}
-            hint={keys ? keyLabel('buddy', mac) : undefined} badge={keys ? badgeKey('buddy') : undefined} />
-          <SideRow label="Quick capture" onPress={openCapture} icon={<Ionicons name="add" size={18} color={t.ink2} />}
-            hint={keys ? keyLabel('capture', mac) : undefined} badge={keys ? badgeKey('capture') : undefined} />
-          {PAGES.map((p) => (
-            <SideRow key={p.action} label={p.label} onPress={() => router.push(p.href)} icon={<Ionicons name={p.icon} size={18} color={t.ink2} />}
-              hint={keys ? keyLabel(p.action, mac) : undefined} badge={keys ? badgeKey(p.action) : undefined} />
-          ))}
-          {web ? (
-            <SideRow label="Keyboard shortcuts" onPress={() => router.push('/shortcuts')} icon={<Ionicons name="keypad-outline" size={18} color={t.ink2} />}
-              hint="?" always={keys} badge={keys ? '?' : undefined} />
-          ) : null}
-          <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>Buddy: a LifeOS v{APP_VERSION}</Text>
+          <SideScroll>
+            <View accessibilityRole="tablist" style={{ gap: 2 }}>
+              {state.routes.map((r, i) => {
+                const focused = i === state.index;
+                const tab = TABS.find((x) => x.name === r.name);
+                if (!tab) return null;
+                return (
+                  <SideRow key={r.key} role="tab" selected={focused} label={tab.title} onPress={() => press(r.key, focused)}
+                    icon={<Ionicons name={iconFor(r.name, focused)} size={18} color={focused ? t.ink : t.ink2} />}
+                    hint={keys ? keyLabel(r.name === 'index' ? 'today' : (r.name as ShortcutAction), mac) : undefined}
+                    badge={keys ? badgeKey(r.name === 'index' ? 'today' : (r.name as ShortcutAction)) : undefined} />
+                );
+              })}
+            </View>
+            <View style={{ height: 1, backgroundColor: t.selected, marginVertical: 10, marginHorizontal: 8 }} />
+            <SideRow label="Ask Buddy" onPress={openBuddy} icon={<View style={{ width: 18, alignItems: 'center' }}><BuddyFace size={22} /></View>}
+              hint={keys ? keyLabel('buddy', mac) : undefined} badge={keys ? badgeKey('buddy') : undefined} />
+            <SideRow label="Quick capture" onPress={openCapture} icon={<Ionicons name="add" size={18} color={t.ink2} />}
+              hint={keys ? keyLabel('capture', mac) : undefined} badge={keys ? badgeKey('capture') : undefined} />
+            {PAGES.map((p) => (
+              <SideRow key={p.action} label={p.label} onPress={() => router.push(p.href)} icon={<Ionicons name={p.icon} size={18} color={t.ink2} />}
+                hint={keys ? keyLabel(p.action, mac) : undefined} badge={keys ? badgeKey(p.action) : undefined} />
+            ))}
+            {web ? (
+              <SideRow label="Keyboard shortcuts" onPress={() => router.push('/shortcuts')} icon={<Ionicons name="keypad-outline" size={18} color={t.ink2} />}
+                hint="?" always={keys} badge={keys ? '?' : undefined} />
+            ) : null}
+            <Text style={[type.meta, { color: t.faint, paddingHorizontal: 10, paddingTop: 8 }]}>Buddy: a LifeOS v{APP_VERSION}</Text>
+          </SideScroll>
         </Glass>
       </View>
     );
@@ -320,6 +322,49 @@ const PAGES: { action: ShortcutAction; label: string; href: Href; icon: IconName
   { action: 'notes', label: 'Notes', href: '/notes', icon: 'bulb-outline' },
   { action: 'settings', label: 'Settings', href: '/settings', icon: 'settings-outline' },
 ];
+
+const SIDE_RADIUS = 22;
+const SIDE_PAD = 10;
+/** How far the rows fade out at an edge of the sidebar that has more behind it. */
+const SIDE_FADE = 28;
+
+/**
+ * The sidebar's rows, scrolling when the window is too short for all of them (v1.82.1). On the website the rows fade out
+ * at an edge with more behind it, because a Mac shows no scroll bar until you scroll; the fade shrinks to nothing as
+ * that end is reached. It spans the card's full width, so a row's focus ring isn't clipped at the sides.
+ */
+function SideScroll({ children }: { children: ReactNode }) {
+  const web = Platform.OS === 'web';
+  const at = useRef({ y: 0, view: 0, content: 0 });
+  const [edge, setEdge] = useState({ top: 0, bottom: 0 });
+  const update = (next: Partial<typeof at.current>) => {
+    if (!web) return;
+    const { y, view, content } = Object.assign(at.current, next);
+    const px = (left: number) => Math.round(Math.min(Math.max(left, 0), SIDE_FADE));
+    const top = px(y);
+    const bottom = view ? px(content - view - y) : 0;
+    setEdge((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+  };
+  const mask = `linear-gradient(to bottom, transparent, #000 ${edge.top}px, #000 calc(100% - ${edge.bottom}px), transparent)`;
+  return (
+    <ScrollView
+      style={[
+        { flexGrow: 0, flexShrink: 1, marginHorizontal: -SIDE_PAD, borderBottomLeftRadius: SIDE_RADIUS - 1, borderBottomRightRadius: SIDE_RADIUS - 1 },
+        web && (edge.top || edge.bottom) ? ({ maskImage: mask, WebkitMaskImage: mask } as object) : null,
+      ]}
+      contentContainerStyle={{ gap: 2, paddingHorizontal: SIDE_PAD, paddingTop: 8, paddingBottom: 14 }}
+      showsVerticalScrollIndicator={false}
+      alwaysBounceVertical={false}
+      keyboardShouldPersistTaps="handled"
+      scrollEventThrottle={16}
+      onScroll={(e) => update({ y: e.nativeEvent.contentOffset.y })}
+      onLayout={(e) => update({ view: e.nativeEvent.layout.height })}
+      onContentSizeChange={(_, h) => update({ content: h })}
+    >
+      {children}
+    </ScrollView>
+  );
+}
 
 /**
  * One sidebar row. `hint` is its keyboard shortcut, shown faintly at the right end while the row is hovered or
