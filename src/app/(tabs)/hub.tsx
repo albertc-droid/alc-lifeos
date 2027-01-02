@@ -255,7 +255,7 @@ function useTiles(d: string): Tile[] {
     tile({
       id: 'people', title: 'People', icon: 'people-outline', color: '#F43F5E', alert: !!ro,
       glance: ro ? ro.text : people.length ? 'Everyone\'s up to date' : 'Add the people who matter',
-      // The tile always opens the list; whoever is due is on the button (v1.78.1: it used to open them straight away, so the list was out of reach).
+      // The tile always opens the list; whoever is due is on the button (v1.79.1: it used to open them straight away, so the list was out of reach).
       open: () => router.push('/people'),
       action: ro ? { label: ro.person.name, icon: 'arrow-forward', run: () => router.push({ pathname: '/person', params: { id: ro.person.id } }) } : undefined,
     }),

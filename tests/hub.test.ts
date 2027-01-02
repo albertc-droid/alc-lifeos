@@ -99,7 +99,7 @@ test('hub: the finger decides: on a tile takes its place, above everything pins,
   assert.equal(spotAt(none, flat, 60, 60)?.zone, 'rest');
 });
 
-test('hub: the People and Trips tiles open their list, never one person or trip (v1.78.1)', () => {
+test('hub: the People and Trips tiles open their list, never one person or trip (v1.79.1)', () => {
   const src = readFileSync(new URL('../src/app/(tabs)/hub.tsx', import.meta.url), 'utf8');
   for (const page of ['/people', '/trips']) assert.ok(src.includes(`open: () => router.push('${page}'),`), page);
   assert.doesNotMatch(src, /^\s*open: .*'\/(person|trip)'/m);

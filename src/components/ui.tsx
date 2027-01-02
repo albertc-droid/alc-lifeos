@@ -18,6 +18,7 @@ import { withClock } from '@/lib/timeWords';
 import type { Area, Goal, Task } from '@/lib/types';
 import { font, PAGE, radius, type, useTheme, useWide, type Theme } from '@/theme';
 import { Glass } from './Glass';
+import { LittleBuddy, PullMagnifier, usePagePull } from './LittleBuddy';
 import { Press, Rise, useOnOff } from './Press';
 
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -43,52 +44,6 @@ export const useScrollLock = create<{ locked: boolean }>(() => ({ locked: false 
 /** Search, like Spotlight (v1.32.0): ⌘K on the website, the search button or a pull down on phones. */
 export const openSearch = () => router.push('/search');
 
-/**
- * iPhone: pulling a tab page down past the top opens search, like the home screen's Spotlight (v1.33.1: lighter).
- * Passing PULL_FOR_SEARCH gives a tick, and search opens when the finger lets go (v1.35.3; it used to open while the
- * finger was still down, and then the keyboard popped up in one frame instead of sliding, and the page went on moving
- * under it). A shorter pull that was still moving down when let go opens it too. Only a pull that starts at the very
- * top counts, so scrolling back up never opens it.
- */
-const PULL_FOR_SEARCH = 44;
-const PULL_ON_RELEASE = 26;
-
-/** The pull-to-search gesture for an iPhone ScrollView, and the little magnifier that grows in as you pull. */
-function usePullToSearch(on: boolean) {
-  const y = useRef(new Animated.Value(0)).current;
-  const g = useRef({ fromTop: false, dragging: false, fired: false, armed: false });
-  const fire = () => { if (g.current.fired) return; g.current.fired = true; openSearch(); };
-  if (!on) return { y, props: {} };
-  return {
-    y,
-    props: {
-      scrollEventThrottle: 16,
-      onScroll: Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
-        useNativeDriver: true,
-        listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-          const now = e.nativeEvent.contentOffset.y;
-          const p = g.current;
-          if (p.dragging && p.fromTop && !p.armed && now < -PULL_FOR_SEARCH) { p.armed = true; tick(); }
-        },
-      }),
-      onScrollBeginDrag: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-        g.current = { fromTop: e.nativeEvent.contentOffset.y <= 2, dragging: true, fired: false, armed: false };
-      },
-      onScrollEndDrag: (e: { nativeEvent: { contentOffset: { y: number }; velocity?: { y: number } } }) => {
-        const { fromTop, armed } = g.current;
-        g.current.dragging = false;
-        // iOS reports a pull still moving down as a negative velocity.
-        const pulling = (e.nativeEvent.velocity?.y ?? 0) < 0;
-        // Pushed back up near the top before letting go: changed their mind, so nothing opens.
-        if (fromTop && e.nativeEvent.contentOffset.y < -PULL_ON_RELEASE && (armed || pulling)) {
-          if (!armed) tick();
-          fire();
-        }
-      },
-    },
-  };
-}
-
 export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, scroller: given, children }: {
   eyebrow?: string; title: string; sub?: string; right?: ReactNode; back?: boolean; aside?: ReactNode; children: ReactNode;
   /** A button that stays at the bottom of the page, under the thumb (Money's Log a spend). */
@@ -104,7 +59,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
   const max = aside && wide ? PAGE + 48 + 300 : PAGE;
   const locked = useScrollLock((x) => x.locked);
   const pullOn = Platform.OS === 'ios' && !back;
-  const pull = usePullToSearch(pullOn);
+  const pull = usePagePull(pullOn, openSearch);
   // Tapping the tab you're already on glides the page back to the top (v1.48.1), on Apple's bar and Buddy's own.
   const own = useRef<ScrollViewInstance>(null);
   const scroller = given ?? own;
@@ -121,7 +76,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.ground }} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
     <Animated.ScrollView
       ref={scroller}
-      style={{ backgroundColor: t.ground }}
+      style={[{ backgroundColor: t.ground }, pull.style]}
       automaticallyAdjustKeyboardInsets
       scrollEnabled={!locked}
       contentContainerStyle={{
@@ -131,7 +86,7 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
         paddingHorizontal: wide ? 32 : 22,
       }}
       keyboardShouldPersistTaps="handled"
-      // iPhone: pull a tab page down from the top to open search, like Spotlight on the home screen.
+      // iPhone: a short pull down from the top opens search, a long one brings out Little Buddy.
       {...pull.props}
     >
       <View style={{ maxWidth: max, width: '100%', alignSelf: 'center', gap: 28 }}>
@@ -167,16 +122,10 @@ export function Screen({ eyebrow, title, sub, right, back, aside, float, topOn, 
       </View>
     ) : null}
     {pullOn ? (
-      // The magnifier that fades and grows in above the title as the page is pulled down.
-      <Animated.View pointerEvents="none" style={{
-        position: 'absolute', top: insets.top + 4, alignSelf: 'center',
-        opacity: pull.y.interpolate({ inputRange: [-PULL_FOR_SEARCH, -8], outputRange: [1, 0], extrapolate: 'clamp' }),
-        transform: [{ scale: pull.y.interpolate({ inputRange: [-PULL_FOR_SEARCH, -8], outputRange: [1, 0.5], extrapolate: 'clamp' }) }],
-      }}>
-        <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: t.field }}>
-          <Ionicons name="search" size={17} color={t.ink2} />
-        </View>
-      </Animated.View>
+      <>
+        <PullMagnifier pull={pull} top={insets.top} />
+        <LittleBuddy pull={pull} top={insets.top} />
+      </>
     ) : null}
     {/* Status-bar strip: the app draws edge to edge on phones, so without it the page scrolls under the clock. */}
     {insets.top > 0 ? (
