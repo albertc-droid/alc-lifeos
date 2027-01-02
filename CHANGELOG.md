@@ -21,6 +21,10 @@ Five new things in the toy box. No rush, as always.
 - **Birthdays a week ahead.** Your phone’s morning note comes seven days early too, and the person’s page shows the gift ideas you saved: tap one and it’s a task, in time.
 - No reinstall needed if the phone already has the newest one.
 
+## 1.79.1 (2027-01-02)
+- **The People tile on the Hub opens your whole list again.** When someone’s birthday was close or a catch-up was due, it jumped straight to that person every time, so you couldn’t get to anyone else. They now have their own button on the tile.
+- **Trips** works the same way: the tile opens all your trips, and the current one is on the button.
+
 ## 1.79.0 (2027-01-01)
 - **Little Buddy (iPhone).** Pull a tab page down a long way and a tiny pixel Buddy hangs from under the clock, feet dangling. Let go and he drops in, dances, juggles or waves while everything syncs, then leaps back out. Late at night he dozes off.
 - **A short pull still opens search**, as before. You feel a second, firmer tap once the pull is long enough for Buddy.

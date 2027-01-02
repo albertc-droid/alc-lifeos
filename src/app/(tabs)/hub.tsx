@@ -278,12 +278,15 @@ function useTiles(d: string): Tile[] {
     tile({
       id: 'people', title: 'People', icon: 'people-outline', color: '#F43F5E', alert: !!ro,
       glance: ro ? ro.text : people.length ? 'Everyone\'s up to date' : 'Add the people who matter',
-      open: () => router.push(ro ? { pathname: '/person', params: { id: ro.person.id } } : '/people'),
+      // The tile always opens the list; whoever is due is on the button (v1.79.1: it used to open them straight away, so the list was out of reach).
+      open: () => router.push('/people'),
+      action: ro ? { label: ro.person.name, icon: 'arrow-forward', run: () => router.push({ pathname: '/person', params: { id: ro.person.id } }) } : undefined,
     }),
     tile({
       id: 'trips', title: 'Trips', icon: 'airplane-outline', color: '#0EA5E9',
       glance: trip ? `${trip.name} · ${tripPhase(trip, d) === 'on' ? 'on now' : 'soon'}` : 'One budget for a holiday',
-      open: () => router.push(trip ? { pathname: '/trip', params: { id: trip.id } } : '/trips'),
+      open: () => router.push('/trips'),
+      action: trip ? { label: trip.name, icon: 'arrow-forward', run: () => router.push({ pathname: '/trip', params: { id: trip.id } }) } : undefined,
     }),
     tile({
       id: 'letters', title: 'Letters', icon: 'mail-outline', color: '#A855F7', alert: !!ready,
