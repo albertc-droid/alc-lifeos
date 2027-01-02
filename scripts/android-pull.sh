@@ -61,7 +61,7 @@ heard 'buddy is in' && say "$(new | head -1)" || bad "a long pull did not bring 
 heard 'buddy is out' || bad "Buddy did not leave"; sleep 1; rests Goals "$T" "after Buddy"
 
 say "--- a short pull"; mark
-finger 10 30 50 70 85; sleep 0.5; shot 6-magnifier; up
+finger 10 30 50 70 90 105; sleep 0.5; shot 6-magnifier; up
 heard 'search' && say "$(new | head -1)" || bad "a short pull did not open search: $(new | tr '\n' ';')"
 sleep 3; shot 7-search; adb shell input keyevent KEYCODE_BACK; sleep 1; [ -n "$(where Goals)" ] || { adb shell input keyevent KEYCODE_BACK; sleep 2; }
 open goals; rests Goals "$T" "after search"

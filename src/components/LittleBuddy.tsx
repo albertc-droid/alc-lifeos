@@ -68,7 +68,7 @@ export function usePagePull(on: boolean, search: () => void, scroller: RefObject
     }))) as Animated.Value; // only ever read from
     return { raw, live, hold, y };
   });
-  const g = useRef({ dragging: false, fromTop: false, armed: false, ready: false, peeking: false, busy: false, live: true });
+  const g = useRef({ dragging: false, fromTop: false, armed: false, ready: false, peeking: false, busy: false, live: true, at: 0, downAt: 0 });
   const tell = useRef<{ peek: (on: boolean) => void; go: () => void } | null>(null);
   const open = useRef(search);
   open.current = search;
@@ -107,6 +107,8 @@ export function usePagePull(on: boolean, search: () => void, scroller: RefObject
             else if (into > 0.5) rest.current = setTimeout(() => goBack(true), 160); // stopped half way, whatever the reason
             else if (into > -1) setLive(true);
           }
+          if (pull > p().at + 0.5) p().downAt = Date.now();
+          p().at = pull;
           const mine = p().dragging && p().fromTop;
           if (mine && !p().armed && pull > SEARCH) { p().armed = true; tick(); }
           if (p().busy) return;
@@ -127,9 +129,10 @@ export function usePagePull(on: boolean, search: () => void, scroller: RefObject
         if (room) setLive(p().fromTop);
       },
       onScrollEndDrag: (e: Scroll) => {
-        // A pull still moving down when let go: the iPhone reports it as a negative velocity, Android as a positive one.
-        const speed = (e.nativeEvent.velocity?.y ?? 0) * (room ? -1 : 1);
-        const does = onLetGo({ ...p(), pull: pulled(e), movingDown: speed < 0 });
+        // A pull still moving down when let go: the iPhone reports it as a negative velocity. Android often reports none for a quick
+        // flick, so there it's whether the page was still on its way down a moment ago.
+        const movingDown = room ? pulled(e) >= p().at - 0.5 && Date.now() - p().downAt < 120 : (e.nativeEvent.velocity?.y ?? 0) < 0;
+        const does = onLetGo({ ...p(), pull: pulled(e), movingDown });
         note(`let go at ${Math.round(pulled(e))}: ${does ?? 'nothing'}`);
         Object.assign(p(), { dragging: false, ready: false });
         if (room && e.nativeEvent.contentOffset.y < room - 0.5) goBack(p().live);
