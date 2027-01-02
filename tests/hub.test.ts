@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { DEFAULT_PINNED, HUB_IDS, hubLayout, hubOrder, MAX_PINNED, nudge, place, sameOrder, spotAt, togglePin, type HubArrangement, type HubId } from '../src/lib/hub.ts';
 
 test('hub: pinned first, the rest in resting order; unknown ids ignored', () => {
@@ -96,4 +97,10 @@ test('hub: the finger decides: on a tile takes its place, above everything pins,
   const flat = hubLayout(none, 346, 2, tall).rects;
   assert.deepEqual(spotAt(none, flat, 100, -5), { zone: 'pinned', index: 0 });
   assert.equal(spotAt(none, flat, 60, 60)?.zone, 'rest');
+});
+
+test('hub: the People and Trips tiles open their list, never one person or trip (v1.79.1)', () => {
+  const src = readFileSync(new URL('../src/app/(tabs)/hub.tsx', import.meta.url), 'utf8');
+  for (const page of ['/people', '/trips']) assert.ok(src.includes(`open: () => router.push('${page}'),`), page);
+  assert.doesNotMatch(src, /^\s*open: .*'\/(person|trip)'/m);
 });
