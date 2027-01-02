@@ -67,25 +67,28 @@ sleep 3; shot 7-search; adb shell input keyevent KEYCODE_BACK; sleep 1; [ -n "$(
 open goals; rests Goals "$T" "after search"
 
 say "--- pulled, then pushed back"; mark
-finger 30 90 150 210 250 200 140 80 30 5; up; sleep 2
+finger 10 30 90 150 210 250 200 140 80 40 30; up; sleep 2 # back to where the page began to move
 new | grep -qE 'search|buddy' && bad "pushing back did something: $(new | tr '\n' ';')" || say "$(new | head -1)"
 rests Goals "$T" "after pushing back"
 
 say "--- quick flicks down from the top"
-adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 14 /sdcard/flick.mp4 & REC=$!
-sleep 2; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 60))) 70; sleep 2; say "a short flick: $(new | tr '\n' ';')"
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 1
-mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 300))) 250; wait $REC; say "a long flick: $(new | tr '\n' ';')"
+adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 16 /sdcard/flick.mp4 & REC=$!
+sleep 2; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 90))) 80; heard search && say "a short flick: $(new | head -1)" || bad "a short flick did not open search: $(new | tr '\n' ';')"
+open goals 3; mark; adb shell input swipe "$X" "$Y0" "$X" $((Y0 + $(px 300))) 250; heard 'buddy is in' && say "a long flick: $(new | head -1)" || bad "a long flick did not bring Buddy in: $(new | tr '\n' ';')"
+wait $REC
 adb pull /sdcard/flick.mp4 shots/flick.mp4 > /dev/null
 open goals 6; rests Goals "$T" "after the flicks"
 
-say "--- down the page and flung back up, hard"; mark
-adb shell input swipe "$X" $((H * 8 / 10)) "$X" $((H * 2 / 10)) 150; sleep 2; D=$(top Goals); say "down the page: Goals at ${D:-gone}"
-[ -z "$D" ] || [ "$D" -lt "$T" ] || bad "the page did not scroll down"
-adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 5 /sdcard/fling.mp4 & REC=$!
-sleep 1; adb shell input swipe "$X" $((H * 3 / 10)) "$X" $((H * 8 / 10)) 80; wait $REC; adb pull /sdcard/fling.mp4 shots/fling.mp4 > /dev/null
+say "--- down the page and flung back up, hard" # on the Hub: a finger that starts on a text box doesn't always scroll
+open hub; V=$(top Hub); mark
+adb shell input swipe "$X" $((H * 8 / 10)) "$X" $((H * 4 / 10)) 200; sleep 2; D=$(top Hub); say "down the page: Hub at $D"
+[ "$D" -lt "$V" ] || [ "$D" -gt $((H / 2)) ] || bad "the page did not scroll down" # low on the screen = only the tab is left of that name
+adb shell screenrecord --size 540x1200 --bit-rate 3000000 --time-limit 6 /sdcard/fling.mp4 & REC=$!
+sleep 2; adb shell input swipe "$X" $((H * 3 / 10)) "$X" $((H * 8 / 10)) 90; wait $REC; adb pull /sdcard/fling.mp4 shots/fling.mp4 > /dev/null
 new | grep -qE 'search|buddy' && bad "a fling back to the top did something: $(new | tr '\n' ';')" || say "nothing opened"
-rests Goals "$T" "after the fling"
+rests Hub "$V" "after the fling"
+adb shell input swipe "$X" $((H * 3 / 10)) "$X" $((H * 8 / 10)) 90; heard buddy && say "the next pull works" || bad "after a fling to the top the next pull did nothing: $(new | tr '\n' ';')"
+heard 'buddy is out'; open goals
 
 say "--- the tab you're on brings you to the top"
 adb shell input swipe "$X" $((H * 8 / 10)) "$X" $((H * 2 / 10)) 150; sleep 2
