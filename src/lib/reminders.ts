@@ -5,7 +5,7 @@
 //   Days with nothing get nothing, and several things on one day share one notification.
 import { addDays, daysBetween, isValidYmd, toDate } from './dates.ts';
 import { addMonths, fmtMonth, monthOf } from './money.ts';
-import { nextBirthday } from './people.ts';
+import { BIRTHDAY_AHEAD, entries, nextBirthday } from './people.ts';
 import { baseOf, comingDays } from './repeat.ts';
 import { flatten, warnOf, whenText } from './renewals.ts';
 import { clockMinutes } from './timeWords.ts';
@@ -97,7 +97,11 @@ export function headsUpLines(d: Omit<ReminderData, 'tasks' | 'areas'>, today: st
   for (const p of d.people) {
     if (p.deleted) continue;
     const b = nextBirthday(p.birthday, today);
-    if (b) add(b.date, `${p.name}’s birthday is today`, `/person?id=${encodeURIComponent(p.id)}`);
+    if (!b) continue;
+    add(b.date, `${p.name}’s birthday is today`, `/person?id=${encodeURIComponent(p.id)}`);
+    // A week ahead too (v1.80.0). Only how many gift ideas there are: they may be looking at this very screen.
+    const ideas = entries(p, 'gifts').filter((e) => e.text.trim()).length;
+    add(addDays(b.date, -BIRTHDAY_AHEAD), `${p.name}’s birthday is in a week${ideas ? ` (you saved ${ideas === 1 ? 'a gift idea' : `${ideas} gift ideas`})` : ''}`, `/person?id=${encodeURIComponent(p.id)}`);
   }
   for (const x of d.decisions) {
     if (x.deleted || x.review || !x.reviewOn || !isValidYmd(x.reviewOn)) continue;

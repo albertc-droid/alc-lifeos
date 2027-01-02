@@ -4,6 +4,13 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.80.0 (2027-01-02)
+- **Restore from a backup.** **Settings → Download my stuff → Restore from a backup**: pick a full backup and Buddy shows what it would bring back before touching anything. Things you deleted can come back, older versions only if you ask, and nothing you made since is removed. One tap undoes it all.
+- **Trips in other money.** On a trip, pick the currency and type once what it’s worth. Then “1200 yen ramen” logs in your own money and shows both, in the spend box, on a receipt photo, in a split bill, or told to Buddy.
+- **No more wrong numbers.** If Buddy doesn’t know a currency’s rate, he says so instead of logging 1200 of the wrong thing.
+- **Birthdays a week ahead.** Your phone’s morning note comes seven days early too, and the person’s page shows the gift ideas you saved: tap one and it’s a task, in time.
+- No reinstall needed if the phone already has the newest one.
+
 ## 1.78.0 (2027-01-01)
 - **Arrange the Hub like your iPhone’s home screen.** Hold any tile: it lifts, the others wiggle, and you can drag it wherever you like while they make room. Hold it near the top or bottom edge and the page scrolls along. Tap **Done** when you’re happy.
 - **Pinning moved in there too.** Drag a tile up into the top rows, or tap its little pin. (Holding a tile used to pin it straight away.) Four still fit; when they’re full, the last one makes room instead of the first.

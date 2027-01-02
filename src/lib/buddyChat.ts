@@ -1,7 +1,7 @@
 // Talking to Buddy: send a message, read the reply, and do a suggested change once the user taps "Do it".
 import { router } from 'expo-router';
 import { askAI, lookUp, type AiReply } from './ai';
-import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkReading, linkSpendsToDrift, type ActionData, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
+import { ACTS_NOW, BUDDY_SYSTEM, LEAN_NOTE, LOOKUP_RULES, MAX_ACTS, MAX_LOOKUPS, actsNow, gatherCalls, linkAbroad, linkReading, linkSpendsToDrift, type ActionData, brainFor, buddyContext, buddyTools, lookupQuery, mayActOn, lookupResultMessage, parseAction, stripIds, toApiMessages, type ActionItem, type ApiMessage, type BuddyAction, type ChatMsg, type LookupDone, type Undo } from './buddy';
 import { useBuddy } from './buddyStore';
 import { replyNote } from './fallback';
 import { matchSource } from './bigThree';
@@ -11,6 +11,8 @@ import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { addItems } from './checklist';
+import { convertLine, curOf, stuckOnRate } from './abroad';
+import { currentTrip } from './trips';
 import { historyAnswer, historyAsk, type HistoryAsk } from './history';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
 import { addToLog } from './drift';
@@ -57,7 +59,7 @@ export function lifeSnapshot(day: string, includeEntries = useBuddy.getState().r
       decisions: Object.values(s.decisions ?? {}),
       experiments: Object.values(s.experiments ?? {}),
       facts: Object.values(s.facts ?? {}),
-      said: useBuddy.getState().chat.filter((m) => m.role === 'user').slice(-3).map((m) => m.text).join('\n'),
+      said: useBuddy.getState().chat.filter((m) => m.role === 'user').slice(-3).map((m) => m.home ?? m.text).join('\n'),
     },
     { now: new Date(), day, today: today(), includeEntries, lean, local },
   );
@@ -85,11 +87,16 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   const msg = text.trim();
   if (!msg || b.busy) return;
   const secret = privateFactSaid(msg);
-  b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(opts?.voice ? { voice: true } : {}), ...(secret ? { sealed: true } : {}) });
+  // On a trip: "spent 1200 yen on ramen" becomes money from home before anyone reads it, so every AI route gets it right.
+  const there = toHomeMoney(msg);
+  const home = there.paid.length ? there.text : msg;
+  b.push({ id: uid(), role: 'user', text: msg, at: Date.now(), ...(home !== msg ? { home } : {}), ...(opts?.voice ? { voice: true } : {}), ...(secret ? { sealed: true } : {}) });
   if (secret) { keepPrivate(secret, day, !!opts?.voice); return; }
   const egg = eggSaid(msg);
   if (egg) { answerEgg(egg); return; }
-  const asked = affordQuestion(msg);
+  const noRate = stuckOnRate(msg, there, getMoney().currency);
+  if (noRate) { askRate(noRate); return; }
+  const asked = affordQuestion(home);
   if (asked) { answerAfford(asked); return; }
   if (weatherAsk(msg)) { answerWeather(); return; }
   const free = spareAsk(msg);
@@ -101,6 +108,18 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
   const past = historyAsk(msg, today());
   if (past && answerHistory(past)) return;
   await runBuddy(day);
+}
+
+/** Amounts in a trip's own money, turned into money from home at the rate on that trip (v1.80.0). */
+const toHomeMoney = (text: string) => convertLine(text, Object.values(useStore.getState().trips ?? {}), today(), getMoney().currency);
+
+function askRate(code: string): void {
+  const home = getMoney().currency ?? '';
+  const trip = currentTrip(Object.values(useStore.getState().trips ?? {}), today(), 60);
+  tap();
+  say(`I haven’t logged that: I don’t know what ${curOf(code)?.name ?? code} is worth in ${home}. Set the rate once on your trip and I’ll do the sums from then on. Or tell me what it cost in ${home}.`, {
+    open: trip ? { label: `Open ${trip.name}`, path: '/trip', params: { id: trip.id } } : { label: 'Add a trip', path: '/trips' },
+  });
 }
 
 /** "Can I afford…?", or the price after Buddy asked for it (v1.51.0). */
@@ -259,7 +278,9 @@ async function runBuddy(day: string): Promise<void> {
   b.set({ busy: true });
   try {
     const chat = useBuddy.getState().chat;
-    const last = [...chat].reverse().find((m) => m.role === 'user')?.text ?? '';
+    const mineLast = [...chat].reverse()
+      .find((m) => m.role === 'user');
+    const last = mineLast?.home ?? mineLast?.text ?? '';
     const online = lookupsOn();
     const system = buddySystem(day, online);
     const messages: ApiMessage[] = toApiMessages(chat);
@@ -319,7 +340,7 @@ async function runBuddy(day: string): Promise<void> {
     let acted = 0;
     const parsed = reply.calls.map((c) => ({ c, action: parseAction(c.name, c.input, data) }));
     // A spend that is a drift item resets it once per message (v1.39.0), whichever brain answered.
-    const linked = linkReading(linkSpendsToDrift(parsed.flatMap((p) => (p.action ? [p.action] : []))), last);
+    const linked = linkAbroad(linkReading(linkSpendsToDrift(parsed.flatMap((p) => (p.action ? [p.action] : []))), last), toHomeMoney(mineLast?.text ?? ''));
     let n = 0;
     for (const { c, action: raw } of parsed) {
       if (!raw) { if (ACTS_NOW.includes(c.name)) missed++; continue; }
@@ -495,7 +516,7 @@ export function applyAction(a: BuddyAction, day: string): Undo | undefined {
     }
     case 'log_spend': {
       const id = uid();
-      s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, ...(a.split ? { split: a.split } : {}), createdAt: now, updatedAt: now });
+      s.upsert('spends', { id, amount: a.amount, categoryId: a.categoryId, note: a.note || undefined, date: a.date, ...(a.split ? { split: a.split } : {}), ...(a.abroad ? { abroad: a.abroad } : {}), createdAt: now, updatedAt: now });
       // A spend that is a drift item resets it too (v1.39.0); one Undo takes back both.
       const d = a.driftId ? s.drift?.[a.driftId] : undefined;
       if (d && !d.deleted && !(d.log ?? []).includes(a.date)) {

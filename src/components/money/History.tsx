@@ -8,6 +8,7 @@ import { useMoney, useMoneyFmt } from '@/components/Money';
 import { tick } from '@/lib/haptics';
 import { addMonths, byDay, calendarRows, dayTotals, fmtMonth, monthOf, searchSpends } from '@/lib/money';
 import { splitLine } from '@/lib/split';
+import { fmtPaid } from '@/lib/abroad';
 import { smooth } from '@/lib/moneyActions';
 import { selectIncomes, selectSpends, useStore } from '@/lib/store';
 import type { Income, Spend } from '@/lib/types';
@@ -71,6 +72,7 @@ function SpendLine({ s }: { s: Entry }) {
           {!s.income && s.billId ? <M s={11} c={k.grey}>Bill</M> : null}
           <M s={15} w={700} lines={1}>{name}</M>
           {s.note ? <M s={13} c={k.sub} lines={1}>{s.note}</M> : null}
+          {!s.income && s.abroad ? <M s={12} c={k.sub} lines={1}>{fmtPaid(s.abroad)}</M> : null}
           {!s.income && s.split ? <M s={12} c={k.brown} lines={1}>{splitLine(s.amount, s.split, f)}</M> : null}
         </View>
         <M s={15} w={700} c={s.income ? k.green : undefined}>{amount}</M>

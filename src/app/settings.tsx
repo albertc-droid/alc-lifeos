@@ -21,6 +21,7 @@ import { canLock, lockSupported } from '@/lib/deviceLock';
 import { LOCK_AFTER } from '@/lib/lock';
 import { backupJson, readableHtml, type Tables } from '@/lib/exportData';
 import { saveFile } from '@/lib/saveFile';
+import { Restore } from '@/components/Restore';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
 import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/lib/ota';
@@ -859,6 +860,7 @@ function Backup() {
         <Btn kind="ghost" label="Full backup" icon="download-outline" onPress={() => void save('backup')} />
       </Row>
       {msg ? <Muted>{msg}</Muted> : null}
+      <Restore />
     </Section>
   );
 }

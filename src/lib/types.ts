@@ -383,6 +383,8 @@ export interface Spend extends Base {
   via?: 'screen';
   /** A split bill (v1.49.0): `amount` is then my share only */
   split?: SpendSplit | null;
+  /** What was paid there, when it was in another currency (v1.80.0); `amount` is always money from home */
+  abroad?: { amount: number; currency: string } | null;
   /** Left out of the trip whose days it falls on (Trip mode, v1.61.0) */
   noTrip?: boolean;
 }
@@ -394,6 +396,9 @@ export interface Trip extends Base {
   from: string;
   to: string;
   budget?: number | null;
+  /** The money used there (v1.80.0): an ISO code, and what one of it is worth in money from home */
+  currency?: string | null;
+  rate?: number | null;
   /** Booking codes, flight times, the hotel's address (v1.72.0) */
   notes?: string;
   createdAt: number;

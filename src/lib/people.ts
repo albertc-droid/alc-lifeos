@@ -71,6 +71,15 @@ export function nextBirthday(b: string | null | undefined, today: string): { dat
   return null;
 }
 
+/** A birthday is mentioned this many days ahead too (v1.80.0), while there's still time for a present. */
+export const BIRTHDAY_AHEAD = 7;
+
+/** A task for before someone's birthday: "Get Sam a present: the blue mug", two days ahead (never in the past). */
+export function birthdayTask(name: string, birthday: string, today: string, gift?: string): { title: string; due: string } {
+  const due = addDays(birthday, -2);
+  return { title: gift ? `Get ${name} a present: ${gift.replace(/\s+/g, ' ').trim().slice(0, 80)}` : `Plan something for ${name}’s birthday`, due: due < today ? today : due };
+}
+
 export const lastCatchUp = (p: Pick<Person, 'log'>): string | null =>
   (p.log ?? []).reduce<string | null>((best, c) => (!best || c.date > best ? c.date : best), null);
 

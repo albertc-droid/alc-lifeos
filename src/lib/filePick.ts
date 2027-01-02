@@ -55,3 +55,6 @@ export function dropLocal(_uri: string): void {}
 export async function openSigned(url: string, _f: { id: string; ext?: string; name: string; mime?: string }, _headers?: () => Promise<Record<string, string>>, _elsewhere?: string): Promise<void> {
   if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
 }
+
+/** The words in a picked file (v1.80.0, a backup). */
+export const readText = (p: Picked): Promise<string> => (typeof p.src === 'string' ? Promise.reject(new Error('no file')) : p.src.text());
