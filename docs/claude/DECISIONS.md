@@ -241,3 +241,4 @@
 | 2027-01-02 | **Missions never nag: an envelope can be left shut, an open one just disappears after three days, and nothing counts what was missed on Today.** | The user wants a toy box to explore in their own time. |
 | 2027-01-02 | **Buddy's bets are made by the app from four weeks of records, not by an AI.** | Fair, the same on every device, and no record leaves the phone. |
 | 2027-01-02 | **STATUS.md holds only what's true now and the last few releases; everything older is in STATUS-ARCHIVE.md, word for word.** | Every chat reads STATUS first. At 228 KB it used up a large part of each session on the user's plan. |
+| 2027-01-02 | **Little Buddy wears everything wearable in the wardrobe (fourteen things), not only the hats, and always the same as big Buddy.** | User: "Let him wear the hats from his wardrobe". A separate pick for the small one would be one more setting for no fun gained. |

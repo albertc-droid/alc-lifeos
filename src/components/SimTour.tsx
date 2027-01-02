@@ -7,7 +7,7 @@ import { useArranging } from '@/components/HubBoard';
 import { startRoutine } from '@/components/Routines';
 import { useBuddy } from '@/lib/buddyStore';
 import { simUpload } from '@/lib/simUpload';
-import { useStore, type Settings } from '@/lib/store';
+import { today, useStore, type Settings } from '@/lib/store';
 
 /**
  * Only in the iPhone simulator check's build (EXPO_PUBLIC_SIM_CHECK, .github/workflows/ios-sim-check.yml): once the
@@ -31,7 +31,7 @@ const look = (settings: Partial<Settings>) => useStore.getState().setSettings(se
 const STEPS: [string, () => void][] = [
   ['daylight', () => look({ eveningFrom: null, appearance: 'light' })],
   ['goals', () => router.navigate('/goals')],
-  ['little buddy drops in', () => visit()],
+  ['little buddy drops in', () => { look({ outfit: { id: 'party', on: today() } }); visit(); setTimeout(() => look({ outfit: null }), 5000); }],
   ['hub', () => router.navigate('/hub')],
   ['hub arranging', () => { useArranging.setState({ on: true }); useStore.getState().upsert('prefs', { id: 'main', updatedAt: 0, hubPinned: ['money', 'time'], hubRest: ['files', 'notes', 'habits'] }); }],
   ['search', () => router.push('/search')],

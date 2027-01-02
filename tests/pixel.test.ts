@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { EGGS, PRIZES } from '../src/lib/eggs.ts';
+import { DYES, drawWear, HEAD, wears } from '../src/lib/pixelHats.ts';
 import { ACTS, actMs, COLS, draw, DROP, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt } from '../src/lib/pixel.ts';
 
+const things = [...EGGS, ...PRIZES];
 const all = [...HANG, FALL, LAND, LEAP, STAND, ...Object.values(ACTS).flat()];
 
 test('every drawing fits its box, with both eyes, a mouth and his hands not cut off', () => {
@@ -48,4 +51,26 @@ test('a short pull is search, a long one Buddy, and pushing back up changes your
   assert.equal(dropReady(SHOWN + 1, true), true); // doesn't flicker at the edge
   assert.equal(dropReady(SHOWN - 1, true), false);
   assert.ok(SEARCH < PEEK && PEEK < SHOWN && SHOWN < DROP && GAP < SHOWN);
+});
+
+test('everything wearable in the wardrobe has a pixel version, fully on the grid in every pose', () => {
+  for (const e of things) assert.equal(wears(e.id), !!e.wear, e.id);
+  for (const e of things.filter((x) => x.wear)) {
+    const count = (falling: boolean, pose = STAND.pose) => drawWear(e.id, pose, falling).join('').replace(/\./g, '').length;
+    const whole = count(false);
+    assert.ok(whole > 10, e.id);
+    for (const { pose } of all) for (const falling of [false, true]) {
+      const g = drawWear(e.id, pose, falling);
+      assert.equal(g.length, ROWS + HEAD);
+      assert.ok(g.every((r) => r.length === COLS && [...r].every((c) => c === '.' || c in DYES)));
+      assert.equal(count(falling, pose), whole, `${e.id} is cut off`);
+    }
+  }
+  assert.equal(wears(null), false);
+});
+
+test('a hat leaves his head while he falls; what is stuck on stays', () => {
+  const first = (id: 'party' | 'shades', falling: boolean) => drawWear(id, FALL.pose, falling).findIndex((r) => /[^.]/.test(r));
+  assert.equal(first('party', false) - first('party', true), HEAD);
+  assert.equal(first('shades', false), first('shades', true));
 });
