@@ -4,6 +4,10 @@ Every update to Buddy: a LifeOS gets a new version number here and in `app.json`
 
 Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last one for fixes and small changes (1.3.0 → 1.3.1).
 
+## 1.82.0 (2027-01-02)
+- **Little Buddy dresses up (iPhone).** Whatever Buddy has on from his wardrobe, the tiny one who drops in on a long pull wears too: party hat, crown, wizard hat, halo, nightcap, laurel wreath, shades, moustache, fresh cut.
+- Loose hats come off his head as he falls and land back on it. In his nightcap he dozes, whatever the hour.
+
 ## 1.79.1 (2027-01-02)
 - **The People tile on the Hub opens your whole list again.** When someone’s birthday was close or a catch-up was due, it jumped straight to that person every time, so you couldn’t get to anyone else. They now have their own button on the tile.
 - **Trips** works the same way: the tile opens all your trips, and the current one is on the button.

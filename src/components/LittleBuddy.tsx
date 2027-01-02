@@ -9,6 +9,8 @@ import Svg, { Path } from 'react-native-svg';
 import { create } from 'zustand';
 import { tap, tick } from '@/lib/haptics';
 import { ACTS, actMs, COLS, draw, dropReady, FALL, GAP, HANG, LAND, LEAP, onLetGo, pathOf, PEEK, pickAct, ROWS, SEARCH, SHOWN, STAND, starsAt, type Act, type Frame } from '@/lib/pixel';
+import { DYE_IDS, DYES, drawWear, faceFor, HEAD, isTall, wears } from '@/lib/pixelHats';
+import type { EggId } from '@/lib/eggs';
 import { isStill } from '@/lib/still';
 import { syncNow, useSyncStatus } from '@/lib/sync';
 import { useMood } from '@/lib/useMood';
@@ -94,7 +96,7 @@ export function usePagePull(on: boolean, search: () => void) {
 export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull>; top: number }) {
   const { y, hold, g, tell } = pull;
   const mood = useMood();
-  const { golden } = useOutfit();
+  const { outfit, golden } = useOutfit();
   const [scene, setScene] = useState<Scene>('away');
   const [frames, setFrames] = useState<Frame[]>(HANG);
   const [say, setSay] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull
   const [m] = useState(() => ({ follow: new Animated.Value(1), at: new Animated.Value(0), squash: new Animated.Value(0) }));
   const alive = useRef(true);
   const sleepy = useRef(false);
-  sleepy.current = mood === 'sleepy';
+  sleepy.current = mood === 'sleepy' || outfit === 'nightcap'; // like his big face
   const run = useRef<(pulled: boolean) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -186,7 +188,7 @@ export function LittleBuddy({ pull, top }: { pull: ReturnType<typeof usePagePull
   return (
     <View pointerEvents="none" aria-hidden style={{ position: 'absolute', top, left: 0, right: 0, height: TALL, alignItems: 'center' }}>
       <Animated.View testID="little-buddy" style={[{ width: COLS * PX, height: TALL }, look]}>
-        {scene === 'away' ? null : <Sprite frames={frames} body={golden ? INK.gold : INK.B} />}
+        {scene === 'away' ? null : <Sprite frames={frames} body={golden ? INK.gold : INK.B} outfit={wears(outfit) ? outfit : null} falling={scene === 'fall'} />}
       </Animated.View>
       {say ? (
         <View style={{ position: 'absolute', top: FLOOR - 30, left: '50%', marginLeft: (COLS * PX) / 2 + 8 }}>
@@ -229,7 +231,7 @@ function Visits({ run }: { run: { current: (pulled: boolean) => Promise<void> } 
 }
 
 /** Plays the frames round and round. Only this small drawing re-renders, never the page. */
-function Sprite({ frames, body }: { frames: Frame[]; body: string }) {
+function Sprite({ frames, body, outfit, falling }: { frames: Frame[]; body: string; outfit: EggId | null; falling: boolean }) {
   const [i, setI] = useState(0);
   useEffect(() => { setI(0); }, [frames]);
   const frame = frames[i] ?? frames[0];
@@ -238,7 +240,15 @@ function Sprite({ frames, body }: { frames: Frame[]; body: string }) {
     const id = setTimeout(() => setI((n) => (n + 1) % frames.length), frame.ms);
     return () => clearTimeout(id);
   }, [frames, frame, i]);
-  const paths = useMemo(() => { const grid = draw(frame.pose); return { B: pathOf(grid, 'B'), W: pathOf(grid, 'W'), K: pathOf(grid, 'K') }; }, [frame]);
+  const paths = useMemo(() => {
+    const grid = draw(faceFor(frame.pose, outfit));
+    const on = outfit ? drawWear(outfit, frame.pose, falling) : [];
+    return {
+      B: pathOf(grid, 'B'), W: pathOf(grid, 'W'), K: pathOf(grid, 'K'),
+      wear: DYE_IDS.map((id) => ({ id, d: pathOf(on, id) })).filter((x) => x.d),
+    };
+  }, [frame, outfit, falling]);
+  const over = isTall(outfit) ? -HEAD : 0;
   return (
     <>
       <Svg width={COLS * PX} height={TALL} viewBox={`0 0 ${COLS} ${ROWS}`}>
@@ -246,8 +256,15 @@ function Sprite({ frames, body }: { frames: Frame[]; body: string }) {
         <Path d={paths.W} fill={INK.W} />
         <Path d={paths.K} fill={INK.K} />
       </Svg>
+      {paths.wear.length ? (
+        <View testID={`little-buddy-${outfit}`} style={{ position: 'absolute', left: 0, top: -HEAD * PX }}>
+          <Svg width={COLS * PX} height={TALL + HEAD * PX} viewBox={`0 0 ${COLS} ${ROWS + HEAD}`}>
+            {paths.wear.map((x) => <Path key={x.id} d={x.d} fill={DYES[x.id]} />)}
+          </Svg>
+        </View>
+      ) : null}
       {frame.stars === undefined ? null : starsAt(frame.stars).map(([x, sy], k) => (
-        <View key={k} style={{ position: 'absolute', left: x * PX, top: sy * PX, width: 3 * PX, height: 3 * PX }}>
+        <View key={k} style={{ position: 'absolute', left: x * PX, top: (sy + over) * PX, width: 3 * PX, height: 3 * PX }}>
           <View style={{ position: 'absolute', left: PX, top: 0, width: PX, height: 3 * PX, backgroundColor: INK.star }} />
           <View style={{ position: 'absolute', left: 0, top: PX, width: 3 * PX, height: PX, backgroundColor: INK.star }} />
         </View>

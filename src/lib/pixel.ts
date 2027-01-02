@@ -15,7 +15,8 @@ export interface Pose {
   legs: 'stand' | 'left' | 'right' | 'kickL' | 'kickR';
   /** Where the pupils look, or eyes shut. */
   eyes: 'ahead' | 'left' | 'right' | 'up' | 'down' | 'shut';
-  mouth: 'smile' | 'open' | 'small';
+  /** `tucked`: a small one, low down, under a moustache. */
+  mouth: 'smile' | 'open' | 'small' | 'tucked';
   /** His body shifted over his feet. */
   lean?: -1 | 0 | 1;
 }
@@ -32,9 +33,10 @@ const BODY = [
   '.BBBBBBBBBB.',
   '..BBBBBBBB..',
 ];
-const LEFT = (COLS - BODY[0].length) / 2;
+export const LEFT = (COLS - BODY[0].length) / 2;
 const LEG = 2;
-const TOP = ROWS - LEG - BODY.length;
+/** The row his forehead is on. */
+export const TOP = ROWS - LEG - BODY.length;
 
 // Googly like the icon's: the left eye bigger than the right.
 const EYES = [{ x: 1, y: 1, rows: ['.WW.', 'WWWW', 'WWWW', '.WW.'] }, { x: 7, y: 1, rows: ['WWW', 'WWW', 'WWW'] }];
@@ -79,13 +81,13 @@ export function draw(p: Pose): string[] {
   const mx = x0 + 4, my = TOP + 6;
   if (p.mouth === 'smile') { put(mx, my, 'K'); put(mx + 3, my, 'K'); box(mx + 1, my + 1, 2, 1, 'K'); }
   else if (p.mouth === 'open') { box(mx, my, 4, 1, 'K'); box(mx + 1, my + 1, 2, 1, 'K'); }
-  else box(mx + 1, my + 1, 2, 1, 'K');
+  else box(mx + 1, my + (p.mouth === 'tucked' ? 2 : 1), 2, 1, 'K');
 
   return g.map((r) => r.join(''));
 }
 
 /** One SVG path for every square of a colour, in grid units (rows merged into runs). */
-export function pathOf(grid: string[], ink: Ink): string {
+export function pathOf(grid: string[], ink: string): string {
   const out: string[] = [];
   grid.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
