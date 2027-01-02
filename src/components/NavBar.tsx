@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type ViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { font, type, useEvening, useTheme, useWide } from '@/theme';
-import { tap, tick } from '@/lib/haptics';
+import { tap, thud, tick } from '@/lib/haptics';
 import { useKeyboardOpen } from '@/lib/keyboard';
 import { keyLabel, type ShortcutAction } from '@/lib/shortcuts';
 import { BAR_H, BAR_MARGIN, BAR_MAX, barBottom, nearestTab, TAB_GAP, tabUnits, tabWidth } from '@/lib/tabPill';
@@ -161,7 +161,7 @@ export function SearchButton({ size }: { size: number }) {
 /**
  * The phone tab bar (v1.18.0, after WhatsApp's): the selection pill slides between tabs on a soft spring. Press and it
  * lifts into a clear glass lens that follows the finger, magnifies the icon under it and ticks on each tab; let go and
- * it springs into the nearest tab and opens it. A quick tap does the same in one smooth move. A light tap is felt on
+ * it springs into the nearest tab and opens it. A quick tap does the same in one smooth move. A firm tap is felt on
  * touch and on each new tab under the finger. Reduce Motion: no lens.
  */
 function TabPill({ routes, index, onPick, iconFor }: {
@@ -196,7 +196,7 @@ function TabPill({ routes, index, onPick, iconFor }: {
 
   const over = (u: number) => {
     const i = nearestTab(u, n);
-    if (i !== lastTab.current) { lastTab.current = i; setHover(i); tap(); }
+    if (i !== lastTab.current) { lastTab.current = i; setHover(i); thud(); }
   };
 
   const pan = useMemo(() => {
@@ -211,7 +211,7 @@ function TabPill({ routes, index, onPick, iconFor }: {
         const u = at(e.nativeEvent.pageX);
         lastTab.current = nearestTab(u, n);
         setHover(lastTab.current);
-        tap(); // felt as the finger lands (v1.77.0), so letting go is quiet
+        thud(); // felt as the finger lands (v1.77.0), so letting go is quiet
         if (!still) {
           spring(lift, 1, { speed: 22, bounciness: 4 }).start();
           spring(x, u, { speed: 24, bounciness: 2 }).start(); // glide to the finger instead of jumping
