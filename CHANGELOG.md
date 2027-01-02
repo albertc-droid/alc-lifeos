@@ -11,6 +11,9 @@ Numbers: the middle number goes up for new features (1.3.0 → 1.4.0), the last 
 - **Cut it off any time** with **Disconnect** in the same place.
 - No reinstall needed if the phone already has the newest one.
 
+## 1.83.1 (2027-01-02)
+- **A stronger tap** on Buddy’s tab bar, when you touch it and on each tab as you slide.
+
 ## 1.83.0 (2027-01-02)
 - **Little Buddy is on Android too.** Pull a main page down a long way and he hangs from the top, drops in, plays while everything syncs and leaps out, in whatever he has on.
 - **A short pull opens search on Android**, like on the iPhone.
