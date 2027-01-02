@@ -14,14 +14,16 @@ import { fmtSleep, fmtSteps } from '@/lib/health';
 import { fmtDay } from '@/lib/dates';
 import { fmtMoney } from '@/lib/money';
 import { getMoney } from '@/lib/moneyActions';
-import { createAccount, signIn, signOut, syncNow, useSyncStatus } from '@/lib/sync';
+import { signOut, syncNow, useSyncStatus } from '@/lib/sync';
 import { COLLECTIONS } from '@/lib/types';
 import { checkOwner, noteTurnedOn } from '@/components/LockGate';
 import { canLock, lockSupported } from '@/lib/deviceLock';
 import { LOCK_AFTER } from '@/lib/lock';
 import { backupJson, readableHtml, type Tables } from '@/lib/exportData';
 import { saveFile } from '@/lib/saveFile';
+import { ClaudeLink } from '@/components/ClaudeLink';
 import { Restore } from '@/components/Restore';
+import { SignInForm } from '@/components/SignInForm';
 import { pad } from '@/lib/dates';
 import { EVENING_DEFAULT } from '@/lib/evening';
 import { applyUpdate, checkForUpdate, otaLabel, otaSupported, useOta } from '@/lib/ota';
@@ -48,6 +50,7 @@ export default function Settings() {
       <PhoneReminders />
       <Reminders />
       <SyncCard />
+      <ClaudeLink />
       <AppleHealth />
       <DoubleTapPay />
       <SendToBuddy />
@@ -554,16 +557,7 @@ const PAY_STEPS = [
 function SyncCard() {
   const t = useTheme();
   const { status, error, lastSync, email } = useSyncStatus();
-  const [addr, setAddr] = useState('');
-  const [pass, setPass] = useState('');
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  const ready = addr.includes('@') && pass.length >= 8;
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true); setErr(null);
-    try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
-  };
 
   if (!syncConfigured) {
     return (
@@ -575,26 +569,14 @@ function SyncCard() {
 
   return (
     <Section label="Sync across devices" gap={10} hint={email ? `Signed in as ${email}` : 'Sign in with your email and password. Same account on every device.'}>
-      {status === 'signed-out' ? (
-        <>
-          <Field label="Email" value={addr} onChangeText={setAddr} autoCapitalize="none" autoCorrect={false} keyboardType="email-address"
-            autoComplete="email" textContentType="username" placeholder="you@example.com" />
-          <Field label="Password" value={pass} onChangeText={setPass} secureTextEntry autoCapitalize="none" autoCorrect={false}
-            autoComplete="password" textContentType="password" placeholder="At least 8 characters"
-            onSubmitEditing={() => { if (ready) void run(() => signIn(addr.trim(), pass)); }} />
-          <Row wrap>
-            <Btn label="Sign in" icon="log-in-outline" disabled={busy || !ready} onPress={() => run(() => signIn(addr.trim(), pass))} />
-            <Btn kind="ghost" label="Create account" disabled={busy || !ready} onPress={() => run(() => createAccount(addr.trim(), pass))} />
-          </Row>
-        </>
-      ) : (
+      {status === 'signed-out' ? <SignInForm canCreate /> : (
         <>
           <Muted>
             {status === 'syncing' ? 'Syncing…' : status === 'error' ? `Sync error: ${error}` : lastSync ? `Last synced ${new Date(lastSync).toLocaleTimeString()}` : 'Ready'}
           </Muted>
           <Row wrap>
             <Btn label="Sync now" icon="sync-outline" disabled={status === 'syncing'} onPress={() => void syncNow()} />
-            <Btn kind="ghost" label="Sign out" onPress={() => run(signOut)} />
+            <Btn kind="ghost" label="Sign out" onPress={() => { setErr(null); void signOut().catch((e) => setErr(e instanceof Error ? e.message : String(e))); }} />
           </Row>
         </>
       )}
