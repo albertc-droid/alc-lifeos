@@ -1,7 +1,7 @@
 // The refinements of v1.80.0: restore from a backup, birthdays a week ahead, money in a trip's own currency.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { convertLine, fmtPaid, foreignIn, needsRate, paidThere, rateFrom, ratePer, ratedTrips, receiptHome, stuckOnRate } from '../src/lib/abroad.ts';
+import { aboutMoney, convertLine, fmtPaid, foreignIn, needsRate, paidThere, rateFrom, ratePer, ratedTrips, receiptHome, stuckOnRate } from '../src/lib/abroad.ts';
 import { linkAbroad, toApiMessages, type ChatMsg } from '../src/lib/buddy.ts';
 import { backupJson } from '../src/lib/exportData.ts';
 import { birthdayTask } from '../src/lib/people.ts';
@@ -49,6 +49,11 @@ test('abroad: no rate means no wrong number, unless the line says what it cost a
   assert.equal(s('remind me to pay Sam 100 usd'), null);
   assert.equal(s('should I pay 100 usd for this?'), null);
   assert.equal(s('Tokyo ramen is 1200 yen'), null);
+});
+
+test('abroad: told to Buddy, only money talk is converted; reminders and notes keep their yen', () => {
+  for (const s of ['spent 1200 yen on ramen', '1200 yen ramen', 'ramen 1200 yen', 'split 9000 yen dinner with Sam', 'can I afford a 30000 yen bag?', 'got a 500 yen refund', 'Sam owes me 800 yen']) assert.ok(aboutMoney(s), s);
+  for (const s of ['remind me to exchange 1200 yen', 'note: the metro pass costs 5000 yen', 'remember I have 3000 yen left on the card', 'the museum ticket is 1200 yen I think', 'is 1200 yen a lot?']) assert.ok(!aboutMoney(s), s);
 });
 
 test('abroad: which trip counts, and plain numbers when switched to its money', () => {

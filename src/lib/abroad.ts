@@ -2,7 +2,7 @@
 // from home before anything else reads the line, so the spend box, split bills and every AI route work as they always did.
 // Nothing is looked up online. Pure, so Node can test it.
 import { daysBetween } from './dates.ts';
-import { fmtMoney, parseAmount, SPEND_VERB } from './money.ts';
+import { fmtMoney, parseAmount, readsAsIncome, SPEND_VERB } from './money.ts';
 import type { Trip } from './types.ts';
 
 /** `per`: the round number of it people think in, for asking the rate. `words` only count after the amount ("won 50k" is luck). */
@@ -121,6 +121,18 @@ export const paidThere = (c: Pick<Converted, 'paid'>, amount: number): Paid | nu
 /** "¥1,200" */
 export const fmtPaid = (p: Paid) => fmtMoney(p.amount, p.currency);
 
+const NOT_A_SPEND = /\b(remind|remember|task|todo|note|exchange|change|withdraw|tukar|ingatkan|catatan)\b/i;
+/**
+ * A message to Buddy that is about money being spent, shared, received or weighed up: only then are amounts in it converted.
+ * "Remind me to exchange 1200 yen" and "note: the pass costs 5000 yen" keep their yen.
+ */
+export function aboutMoney(said: string): boolean {
+  if (NOT_A_SPEND.test(said)) return false;
+  return SPEND_VERB.test(said) || readsAsIncome(said) || /\b(split|patungan|afford|owes?|cost me|grab|tip)\b/i.test(said)
+    // "1200 yen ramen", "ramen 1200 yen": a short line that is an amount and what it was.
+    || (said.trim().split(/\s+/).length <= 6 && !/[?]\s*$/.test(said) && !/\b(is|are|was|costs?)\b/i.test(said));
+}
+
 /** The currency a line is stuck on: no trip has its rate, and the line has no amount from home ("100 usd for 1.6jt" does). */
 export function needsRate(line: string, c: Converted, home?: string | null): string | null {
   if (!home || !c.unknown.length || c.paid.length) return null;
@@ -130,7 +142,7 @@ export function needsRate(line: string, c: Converted, home?: string | null): str
 }
 /** The same for something told to Buddy: only when it's plainly a spend. Better to ask than to log 1,200 of the wrong thing. */
 export function stuckOnRate(said: string, c: Converted, home?: string | null): string | null {
-  if (/\?\s*$/.test(said) || !SPEND_VERB.test(said) || /\b(remind|remember|task|note|exchange|change|tukar)\b/i.test(said)) return null;
+  if (/\?\s*$/.test(said) || !SPEND_VERB.test(said) || NOT_A_SPEND.test(said)) return null;
   return needsRate(said, c, home);
 }
 

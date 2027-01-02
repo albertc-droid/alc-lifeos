@@ -11,7 +11,7 @@ import { cancelFocusEnd } from './notifications';
 import { getRunning, startFocus } from './timeActions';
 import { addDays } from './dates';
 import { addItems } from './checklist';
-import { convertLine, curOf, stuckOnRate } from './abroad';
+import { aboutMoney, convertLine, curOf, stuckOnRate } from './abroad';
 import { currentTrip } from './trips';
 import { historyAnswer, historyAsk, type HistoryAsk } from './history';
 import { affordAsk, affordBrief, affordReply, canAfford, priceReply, type AffordAsk } from './afford';
@@ -114,7 +114,7 @@ export async function sendToBuddy(text: string, day: string, opts?: { voice?: bo
 }
 
 /** Amounts in a trip's own money, turned into money from home at the rate on that trip (v1.80.0). */
-const toHomeMoney = (text: string) => convertLine(text, Object.values(useStore.getState().trips ?? {}), today(), getMoney().currency);
+const toHomeMoney = (text: string) => (aboutMoney(text) ? convertLine(text, Object.values(useStore.getState().trips ?? {}), today(), getMoney().currency) : { text, paid: [], unknown: [] });
 
 function askRate(code: string): void {
   const home = getMoney().currency ?? '';
